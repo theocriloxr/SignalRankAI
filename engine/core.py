@@ -5108,6 +5108,31 @@ def main_loop(DRY_RUN: bool = False):
                                                   "asset_class", "factor", "value", "trades", "mean_r", "q")}})
                                 continue
 
+                        # VOTE research committee (committee/, 7 Dec 2026): shadow by default, the 12 votes
+                        # are attached to the signal and counted per role; COMMITTEE_MODE=enforce lets a
+                        # committee rejection skip the setup (still tracked). Never raises.
+                        try:
+                            from committee.signalrank_adapter import blocks as _committee_blocks, review as _committee_review
+
+                            _tp_first_c = tp[0] if isinstance(tp, (list, tuple)) else tp
+                            _committee = _committee_review({**sig, "stop_loss": sl, "take_profit": _tp_first_c},
+                                                           asset, market_data)
+                            if _committee is not None and isinstance(sig, dict):
+                                sig["committee"] = {"approved": _committee.approved,
+                                                    "approvals": _committee.approvals,
+                                                    "veto_reason": _committee.veto_reason}
+                            if _committee_blocks(_committee):
+                                sig["rejection_reason"] = (f"committee {_committee.approvals}/12"
+                                                           + (f" veto: {_committee.veto_reason}" if _committee.veto else ""))[:128]
+                                _increment_engine_veto("other")
+                                _record_gate_failure(asset, "committee", sig["rejection_reason"])
+                                _post_ml_reject(sig, "committee", sig["rejection_reason"])
+                                _log_decision("skipped", sig, reason=sig["rejection_reason"],
+                                              meta={"committee": _committee.to_json()})
+                                continue
+                        except Exception:
+                            pass
+
                         # Trader-intent profile shaping: scalp/day/swing/position
                         # signals get realistic ATR-based targets, expiry, and a
                         # time-to-target score before production quality gates run.

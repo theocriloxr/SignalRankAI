@@ -1470,7 +1470,7 @@
         "db/migration_environment.py:9",
         "engine/admin_pulse.py:1110",
         "engine/core.py:1331",
-        "engine/core.py:6248",
+        "engine/core.py:6273",
         "payments/paystack_policy.py:45",
         "railway_main.py:1191",
         "signalrank_telegram/bot.py:1827",
@@ -1932,7 +1932,7 @@
       "name": "AUTO_ANALYST_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:7104",
+        "engine/core.py:7129",
         "services/automated_analyst.py:24"
       ],
       "required_by_code": true,
@@ -3296,7 +3296,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:171",
-        "engine/core.py:6524"
+        "engine/core.py:6549"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4315,7 +4315,7 @@
       "name": "DEFAULT_ACCOUNT_BALANCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5260"
+        "engine/core.py:5285"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4407,7 +4407,7 @@
       "name": "DELIVERY_AUDIENCE_ALLOWLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:6246",
+        "engine/core.py:6271",
         "payments/paystack_policy.py:71",
         "railway_main.py:2816",
         "railway_main.py:2931",
@@ -8353,7 +8353,7 @@
       "name": "ML_HIGH_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5247"
+        "engine/core.py:5272"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8447,7 +8447,7 @@
       "name": "ML_MEDIUM_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5249"
+        "engine/core.py:5274"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8693,7 +8693,7 @@
       "name": "ML_RISK_HIGH_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5248"
+        "engine/core.py:5273"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8703,7 +8703,7 @@
       "name": "ML_RISK_LOW_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5252"
+        "engine/core.py:5277"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8713,7 +8713,7 @@
       "name": "ML_RISK_MEDIUM_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5250"
+        "engine/core.py:5275"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10665,7 +10665,7 @@
       "read_locations": [
         "data/get_live_price.py:111",
         "data/get_live_price.py:650",
-        "engine/core.py:6265",
+        "engine/core.py:6290",
         "payments/paystack_policy.py:72",
         "railway_main.py:2892",
         "railway_main.py:587"
