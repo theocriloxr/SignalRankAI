@@ -222,3 +222,55 @@ def test_check_recommends_the_other_direction_when_it_is_clearly_better():
     assert "direction" not in premium and premium["advice"][0].startswith("Consider the other direction")
     free = ti.tier_view({"suggestion": out}, "free")["suggestion"]
     assert not any(a.startswith("Consider the other direction") for a in free["advice"])
+
+
+# --------------------------------------------------------------------------- 8 Dec 2026: honest chances
+def test_overlapping_windows_are_not_counted_as_independent_evidence():
+    highs, lows, closes = ti._ohlc(_candles())
+    out = ti.historical_hit_rate(highs, lows, closes, direction="long", target_pct=0.002, stop_pct=0.002, horizon=48)
+    assert out["samples"] > 100 and 1 <= out["effective_samples"] < out["samples"]
+    assert out["lower_95"] <= out["rate"] <= out["upper_95"]
+    naive = ti.wilson_lower(out["wins"], out["samples"])
+    assert out["lower_95"] <= naive  # wider (more honest) range than treating every bar as independent
+
+
+def test_a_better_looking_plan_must_hold_up_on_history_it_never_saw():
+    # Older 70 %: steady uptrend (wide targets work). Newer 30 %: choppy range (they do not).
+    up = _candles(n=300, drift=0.0004)
+    t0 = datetime.fromtimestamp(up[-1]["timestamp"] / 1000, tz=timezone.utc) + timedelta(hours=1)
+    chop = _candles(n=140, start=up[-1]["close"], drift=0.0, t0=t0)
+    highs, lows, closes = ti._ohlc(up + chop)
+    idea = ti.normalise({"asset": "EURUSD", "direction": "buy", "entry": closes[-1], "stop_loss": closes[-1] - 0.0012,
+                         "take_profit": [closes[-1] + 0.0012], "timeframe": "1h"})
+    out = ti.suggest_adjustments(idea, highs, lows, closes, atr_value=0.0012, price=closes[-1], horizon=24, trend=0)
+    if out["changed"]:
+        assert out["validated_out_of_sample"] and out["test_samples"] >= 15
+        assert out["expected_r_suggested"] >= (out["expected_r_now"] or -1.0) + 0.05
+    else:
+        assert all("Suggested change" not in a for a in out["advice"])
+
+
+def test_costs_are_part_of_the_answer():
+    fx = ti.round_trip_cost_r("EURUSD", 1.09, 0.0020)
+    crypto = ti.round_trip_cost_r("BTCUSDT", 60_000.0, 300.0)
+    assert 0 < fx < 0.1 and crypto > fx
+    idea = ti.normalise({"asset": "EURUSD", "direction": "buy", "entry": 1.0900, "stop_loss": 1.08995,
+                         "take_profit": [1.0901], "timeframe": "1h"})
+    result = asyncio.run(ti.analyse(idea, candles=_candles()))
+    assert result["cost_r"] > 0.1 and any("Typical costs" in w for w in result["warnings"])
+    assert result["breakeven_win_rate_after_costs"] > result["breakeven_win_rate"]
+    text = ti.telegram_text(result)
+    assert "After typical costs" in text and "independent past cases" in text
+
+
+def test_calibration_report_compares_past_estimates_with_outcomes():
+    class _Session:
+        async def execute(self, *_a, **_k):
+            class R:
+                def all(self_inner):
+                    return [(0.45, "tp1")] * 12 + [(0.45, "sl")] * 13 + [(0.2, "sl")] * 5
+            return R()
+    rep = asyncio.run(ti.calibration_report(_Session(), 0.47))
+    assert rep["resolved"] == 30 and rep["this_bucket"]["ideas"] == 25
+    assert rep["this_bucket"]["actual"] == pytest.approx(12 / 25) and 0 < rep["brier"] < 1
+    assert all(b["ideas"] >= 20 for b in rep["buckets"])  # no claim from a handful

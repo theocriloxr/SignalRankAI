@@ -6831,7 +6831,7 @@
       "name": "IDEA_TELEGRAM_DM",
       "production_example_default": null,
       "read_locations": [
-        "services/trade_ideas.py:775"
+        "services/trade_ideas.py:877"
       ],
       "required_by_code": true,
       "sensitive": false

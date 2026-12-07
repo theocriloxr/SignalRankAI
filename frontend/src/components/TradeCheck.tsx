@@ -65,7 +65,16 @@ function Result({ data, onUse }: { data: Row; onUse?: (levels: Levels) => void }
       <h2>Chance of TP1 before the stop: {pct(data.probability_tp1)}</h2></div>
       <span className={`ui-badge ui-badge--${verdict.tone}`}>{verdict.label}</span></div>
     <dl className="ui-kv">
+      {Array.isArray(data.probability_range) && finite((data.probability_range as unknown[])[0]) !== null &&
+        <div className="ui-kv-row"><dt>Likely range (~{display(data.independent_cases)} independent past cases)</dt>
+          <dd>{pct((data.probability_range as unknown[])[0])} – {pct((data.probability_range as unknown[])[1])}</dd></div>}
       <div className="ui-kv-row"><dt>Break-even win rate (TP1 at {numberLabel(rr[0], 2)}R)</dt><dd>{pct(data.breakeven_win_rate)}</dd></div>
+      {finite(data.cost_r) !== null && <div className="ui-kv-row"><dt>After typical costs ({numberLabel(finite(data.cost_r), 2)}R)</dt>
+        <dd>break-even {pct(data.breakeven_win_rate_after_costs)}{finite(data.expected_r_after_costs) !== null ?
+          ` · cautious expectancy ${numberLabel(finite(data.expected_r_after_costs), 2)}R per trade` : ""}</dd></div>}
+      {record(record(data.calibration).this_bucket).ideas ? (() => { const b = record(record(data.calibration).this_bucket);
+        return <div className="ui-kv-row"><dt>Our track record at this estimate</dt>
+          <dd>TP1 came first {pct(b.actual)} of {display(b.ideas)} resolved checks estimated {pct(b.from)}–{pct(b.to)}</dd></div>; })() : null}
       <div className="ui-kv-row"><dt>Price now</dt><dd>{numberLabel(finite(data.current_price), 5)}</dd></div>
       {order.type ? <div className="ui-kv-row"><dt>Order type</dt><dd>{display(order.type)} ({display(order.why, "")})</dd></div> : null}
       {finite(plan.stop_pips) !== null && <div className="ui-kv-row"><dt>Stop distance</dt><dd>{numberLabel(finite(plan.stop_pips), 1)} {display(plan.unit, "pips")}</dd></div>}

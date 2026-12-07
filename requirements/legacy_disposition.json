@@ -12819,11 +12819,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 160,
+      "line_count": 169,
       "path": "frontend/src/components/TradeCheck.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "701c75b1cc6be21b11867b25a3f67770cc4033f879660cc6529ba5761fd18c40",
-      "size_bytes": 12348
+      "sha256": "146969e6530e62e301b9085a5863ee425c20ee37ef11b95c59ea86606e76c6c5",
+      "size_bytes": 13425
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14470,7 +14470,7 @@
       "line_count": 17014,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "3b95cbdb25a07328ce7f8cf869ded88c538bb20c4ffbbad6cb526c5e481d77bc",
+      "sha256": "6b37b825cc43caa316812d1f5b91731364c7f0535ab314fa8f1137940b840cdc",
       "size_bytes": 496360
     },
     {
@@ -16587,11 +16587,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 861,
+      "line_count": 977,
       "path": "services/trade_ideas.py",
       "reason": "production/build source",
-      "sha256": "7eeabde9a178ec895d894927829313336ead6d52d5212b75bc60f3766552f9f0",
-      "size_bytes": 44705
+      "sha256": "5351bbc32b2615f030c0984830b03b78c740c041dd366de3d0196e1e19562539",
+      "size_bytes": 51978
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21595,11 +21595,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 224,
+      "line_count": 276,
       "path": "tests/test_trade_ideas_20261110.py",
       "reason": "automated test evidence",
-      "sha256": "c42d55170dfc7681ef34708d48683d25a008693b669a2a5828a795081ef3c2a6",
-      "size_bytes": 13441
+      "sha256": "1f353226fa8cea1d90ef274861feeb33789dbf494f29f0b0e3bef5c4072fc8c8",
+      "size_bytes": 16431
     },
     {
       "disposition": "TEST_ONLY",

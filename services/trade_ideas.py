@@ -193,13 +193,31 @@ def wilson_lower(wins: int, n: int, z: float = 1.96) -> Optional[float]:
     return max(0.0, (centre - margin) / denom)
 
 
+def wilson_upper(wins: int, n: int, z: float = 1.96) -> Optional[float]:
+    if n <= 0:
+        return None
+    p = wins / n
+    denom = 1 + z * z / n
+    centre = p + z * z / (2 * n)
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return min(1.0, (centre + margin) / denom)
+
+
 def historical_hit_rate(highs: list[float], lows: list[float], closes: list[float], *, direction: str,
-                        target_pct: float, stop_pct: float, horizon: int) -> dict[str, Any]:
-    """From every past bar: target move before stop move within ``horizon`` bars?"""
+                        target_pct: float, stop_pct: float, horizon: int, start_lo: int = 0,
+                        start_hi: Optional[int] = None) -> dict[str, Any]:
+    """From every past bar in [start_lo, start_hi): target move before stop move within ``horizon`` bars?
+
+    Consecutive start bars share most of their price path, so their outcomes are not independent
+    (8 Dec 2026). The confidence range uses an effective sample size: decided outcomes divided by the
+    average bars to resolution (how many neighbouring starts share one move), so 400 overlapping
+    windows that resolve in ~12 bars count as ~33 independent observations, not 400.
+    """
     long_side = direction == "long"
     wins = losses = open_ = 0
-    last_start = len(closes) - 2
-    for start in range(0, max(0, last_start)):
+    held = 0
+    last_start = len(closes) - 2 if start_hi is None else min(len(closes) - 2, start_hi)
+    for start in range(max(0, start_lo), max(0, last_start)):
         base = closes[start]
         if base <= 0:
             continue
@@ -217,102 +235,136 @@ def historical_hit_rate(highs: list[float], lows: list[float], closes: list[floa
                 break
         if result == "tp":
             wins += 1
+            held += j - start
         elif result == "sl":
             losses += 1
+            held += j - start
         else:
             open_ += 1
     decided = wins + losses
+    mean_hold = (held / decided) if decided else 0.0
+    n_eff = max(1, int(round(decided / max(1.0, mean_hold)))) if decided else 0
+    wins_eff = int(round(wins / decided * n_eff)) if decided else 0
     return {"wins": wins, "losses": losses, "undecided": open_, "samples": decided,
-            "rate": (wins / decided) if decided else None, "lower_95": wilson_lower(wins, decided)}
+            "effective_samples": n_eff, "mean_bars_to_resolution": round(mean_hold, 2),
+            "rate": (wins / decided) if decided else None,
+            "lower_95": wilson_lower(wins_eff, n_eff), "upper_95": wilson_upper(wins_eff, n_eff)}
 
 
-def _expectancy(hit: dict[str, Any], reward_r: float) -> Optional[float]:
-    """Expected R per trade from the cautious (95 % lower bound) hit rate; a loss costs 1R."""
+# Typical round-trip trading cost (spread + commission/fees) as a % of price, by asset class
+# (8 Dec 2026). An assumption, shown to the user; it turns into R through the stop distance.
+ROUND_TRIP_COST_PCT = {"forex": 0.012, "fx": 0.012, "commodity": 0.04, "index": 0.03, "stock": 0.08, "crypto": 0.12}
+
+
+def round_trip_cost_r(asset: str, entry: float, stop_distance: float) -> float:
+    try:
+        from services.asset_registry import classify_asset
+
+        cls = str(classify_asset(asset) or "").lower()
+    except Exception:
+        cls = ""
+    pct = ROUND_TRIP_COST_PCT.get(cls, ROUND_TRIP_COST_PCT["stock"])
+    return (entry * pct / 100.0) / stop_distance if stop_distance > 0 else 0.0
+
+
+def _expectancy(hit: dict[str, Any], reward_r: float, cost_r: float = 0.0) -> Optional[float]:
+    """Expected R per trade from the cautious (95 % lower bound) hit rate; a loss costs 1R; costs in R."""
     lower = hit.get("lower_95")
     if lower is None or not hit.get("samples"):
         return None
-    return lower * reward_r - (1.0 - lower)
+    return lower * reward_r - (1.0 - lower) - cost_r
 
 
 def suggest_adjustments(idea: Idea, highs: list[float], lows: list[float], closes: list[float], *,
                         atr_value: float, price: float, horizon: int, trend: int) -> dict[str, Any]:
     """Advice that changes the trade (owner request, 11 Nov 2026), not just a verdict.
 
-    Every stop distance from 0.75 to 2 ATR (and the user's own) is tried against
-    first targets from 0.75R to 3R on this market's recent history; each pair is
-    scored by its expected R at the cautious 95 % lower bound of "target before
-    stop". Levels are suggested only when they beat the user's plan by at least
-    0.05R with enough samples; otherwise the plan is kept. Entry and direction
-    are the user's; a far entry or a counter-trend side is advice, not a change.
+    Every stop distance from 0.75 to 2 ATR (and the user's own) is tried against first targets from
+    0.75R to 3R; each pair is scored by its expected R at the cautious 95 % lower bound of "target
+    before stop", after typical trading costs. 8 Dec 2026, no in-sample optimism: the best pair (and
+    the best pair on the other side) is chosen on the older 70 % of the history only, with a gap of
+    one horizon so no window overlaps, and is suggested only when it still beats the user's plan on
+    the newer 30 % it never saw. The figures shown are those out-of-sample figures. Entry and
+    direction are the user's; a far entry or a counter-trend side is advice, not a change.
     """
     long_side = idea.direction == "long"
     risk = abs(idea.entry - idea.stop_loss)
     user_r = abs(idea.take_profit[0] - idea.entry) / risk if risk else 0.0
     min_samples = max(20, _env_int("IDEA_SUGGEST_MIN_SAMPLES", 40))
+    min_test = max(10, _env_int("IDEA_SUGGEST_MIN_TEST_SAMPLES", 15))
+    n_starts = max(0, len(closes) - 2)
+    split = int(n_starts * 0.7)
+    train = (0, max(0, split - horizon))
+    test = (split, n_starts)
+    grid_r = (0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0)
 
-    def evaluate(stop_dist: float, reward_r: float) -> tuple[Optional[float], dict[str, Any]]:
-        hit = historical_hit_rate(highs, lows, closes, direction=idea.direction,
+    def evaluate(stop_dist: float, reward_r: float, direction: str, window: tuple[int, int],
+                 minimum: int) -> tuple[Optional[float], dict[str, Any]]:
+        hit = historical_hit_rate(highs, lows, closes, direction=direction,
                                   target_pct=stop_dist * reward_r / idea.entry, stop_pct=stop_dist / idea.entry,
-                                  horizon=horizon)
-        if (hit.get("samples") or 0) < min_samples:
+                                  horizon=horizon, start_lo=window[0], start_hi=window[1])
+        if (hit.get("samples") or 0) < minimum:
             return None, hit
-        return _expectancy(hit, reward_r), hit
+        return _expectancy(hit, reward_r, round_trip_cost_r(idea.asset, idea.entry, stop_dist)), hit
 
-    current_exp, current_hit = evaluate(risk, user_r)
-    best = {"exp": current_exp, "stop": risk, "r": user_r, "hit": current_hit}
     stops = sorted({risk, *((atr_value * m) for m in (0.75, 1.0, 1.25, 1.5, 2.0) if atr_value)})
-    for stop_dist in stops:
-        if stop_dist <= 0:
-            continue
-        for reward_r in (0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0):
-            exp, hit = evaluate(stop_dist, reward_r)
-            if exp is not None and (best["exp"] is None or exp > best["exp"]):
-                best = {"exp": exp, "stop": stop_dist, "r": reward_r, "hit": hit}
 
-    # Direction check (owner, 11 Nov 2026): the same grid on the other side of the market.
-    other = "short" if long_side else "long"
-    flip: dict[str, Any] = {"exp": None}
-    for stop_dist in stops:
-        if stop_dist <= 0:
-            continue
-        for reward_r in (0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0):
-            hit = historical_hit_rate(highs, lows, closes, direction=other,
-                                      target_pct=stop_dist * reward_r / idea.entry, stop_pct=stop_dist / idea.entry,
-                                      horizon=horizon)
-            if (hit.get("samples") or 0) < min_samples:
+    def best_on_train(direction: str) -> dict[str, Any]:
+        best: dict[str, Any] = {"exp": None}
+        for stop_dist in stops:
+            if stop_dist <= 0:
                 continue
-            exp = _expectancy(hit, reward_r)
-            if exp is not None and (flip["exp"] is None or exp > flip["exp"]):
-                flip = {"exp": exp, "stop": stop_dist, "r": reward_r, "hit": hit}
-    same_best = best["exp"] if best["exp"] is not None else -1.0
-    with_trend_other = (trend == 1 and other == "long") or (trend == -1 and other == "short")
-    if flip["exp"] is not None and flip["exp"] > 0 and flip["exp"] >= same_best + 0.10 and trend != (1 if long_side else -1):
-        sign = 1 if other == "long" else -1
-        step = flip["stop"] * flip["r"]
-        digits = 6 if idea.entry < 10 else 5 if idea.entry < 1000 else 2
-        return {
-            "changed": True,
-            "direction_change": True,
-            "direction": other,
-            "advice": [
-                f"Consider the other direction: a {'BUY' if other == 'long' else 'SELL'} here has the better record. "
-                f"Recent history: TP1 first {(flip['hit'].get('rate') or 0) * 100:.0f}% of {flip['hit'].get('samples')} "
-                f"times, expected {flip['exp']:+.2f}R per trade (cautious) vs "
-                f"{'n/a' if best['exp'] is None else format(best['exp'], '+.2f') + 'R'} for the best "
-                f"{'BUY' if long_side else 'SELL'}" + (", and it is with the trend." if with_trend_other else "."),
-            ],
-            "entry": idea.entry,
-            "stop_loss": round(idea.entry - sign * flip["stop"], digits),
-            "take_profit": [round(idea.entry + sign * step * k, digits) for k in (1.0, 1.6, 2.5)],
-            "risk_reward_tp1": round(flip["r"], 2),
-            "probability_tp1": None if flip["hit"].get("rate") is None else round(flip["hit"]["rate"], 4),
-            "expected_r_suggested": round(flip["exp"], 3),
-            "expected_r_now": None if current_exp is None else round(current_exp, 3),
-        }
+            for reward_r in grid_r:
+                exp, hit = evaluate(stop_dist, reward_r, direction, train, min_samples)
+                if exp is not None and (best["exp"] is None or exp > best["exp"]):
+                    best = {"exp": exp, "stop": stop_dist, "r": reward_r, "hit": hit}
+        return best
+
+    user_test_exp, user_test_hit = evaluate(risk, user_r, idea.direction, test, min_test)
+    best = best_on_train(idea.direction)
+    best_test_exp, best_test_hit = (evaluate(best["stop"], best["r"], idea.direction, test, min_test)
+                                    if best["exp"] is not None else (None, {}))
+    digits = 6 if idea.entry < 10 else 5 if idea.entry < 1000 else 2
+
+    # Direction check (owner, 11 Nov 2026): the same search on the other side, also confirmed out of sample.
+    other = "short" if long_side else "long"
+    flip = best_on_train(other)
+    if flip["exp"] is not None:
+        flip_test_exp, flip_test_hit = evaluate(flip["stop"], flip["r"], other, test, min_test)
+        same_test = best_test_exp if best_test_exp is not None else (user_test_exp if user_test_exp is not None else -1.0)
+        with_trend_other = (trend == 1 and other == "long") or (trend == -1 and other == "short")
+        if (flip_test_exp is not None and flip_test_exp > 0 and flip_test_exp >= same_test + 0.10
+                and trend != (1 if long_side else -1)):
+            sign = 1 if other == "long" else -1
+            step = flip["stop"] * flip["r"]
+            return {
+                "changed": True,
+                "direction_change": True,
+                "direction": other,
+                "validated_out_of_sample": True,
+                "advice": [
+                    f"Consider the other direction: a {'BUY' if other == 'long' else 'SELL'} here has the better record. "
+                    f"On the most recent history (not used to choose it): TP1 first "
+                    f"{(flip_test_hit.get('rate') or 0) * 100:.0f}% of {flip_test_hit.get('samples')} times, expected "
+                    f"{flip_test_exp:+.2f}R per trade after costs (cautious) vs "
+                    f"{'n/a' if same_test < -0.99 else format(same_test, '+.2f') + 'R'} for the "
+                    f"{'BUY' if long_side else 'SELL'}" + (", and it is with the trend." if with_trend_other else "."),
+                ],
+                "entry": idea.entry,
+                "stop_loss": round(idea.entry - sign * flip["stop"], digits),
+                "take_profit": [round(idea.entry + sign * step * k, digits) for k in (1.0, 1.6, 2.5)],
+                "risk_reward_tp1": round(flip["r"], 2),
+                "probability_tp1": None if flip_test_hit.get("rate") is None else round(flip_test_hit["rate"], 4),
+                "probability_range": [flip_test_hit.get("lower_95"), flip_test_hit.get("upper_95")],
+                "expected_r_suggested": round(flip_test_exp, 3),
+                "expected_r_now": None if user_test_exp is None else round(user_test_exp, 3),
+                "test_samples": flip_test_hit.get("samples"),
+            }
 
     advice: list[str] = []
-    changed = (best["exp"] is not None and (current_exp is None or best["exp"] >= current_exp + 0.05)
-               and (abs(best["stop"] - risk) > 1e-12 or abs(best["r"] - user_r) > 1e-9))
+    different = best["exp"] is not None and (abs(best["stop"] - risk) > 1e-12 or abs(best["r"] - user_r) > 1e-9)
+    changed = (different and best_test_exp is not None
+               and (user_test_exp is None or best_test_exp >= user_test_exp + 0.05))
     entry_atr = abs(idea.entry - price) / atr_value if atr_value else None
     if entry_atr is not None and entry_atr > 3:
         advice.append(f"Your entry is {entry_atr:.1f} ATR from the price: use a limit order, or enter nearer "
@@ -320,14 +372,17 @@ def suggest_adjustments(idea: Idea, highs: list[float], lows: list[float], close
     if (trend == -1 and long_side) or (trend == 1 and not long_side):
         advice.append("You are trading against the trend: wait for a break of structure in your direction, "
                       "or take a smaller size.")
-    if best["exp"] is not None and best["exp"] <= 0:
-        advice.append("No stop/target combination had a positive expectancy on recent history: "
+    if different and best_test_exp is not None and not changed:
+        advice.append("A different stop/target looked better on older history but did not hold up on the most "
+                      "recent history, so your levels are kept (no curve-fitting).")
+    if best["exp"] is not None and best["exp"] <= 0 and (best_test_exp is None or best_test_exp <= 0):
+        advice.append("No stop/target combination had a positive expectancy after costs: "
                       "consider skipping this trade or waiting for a better price.")
     if not changed:
-        if current_exp is not None and current_exp > 0:
-            advice.append("Your stop and target are already among the best on recent history; no change suggested.")
+        if user_test_exp is not None and user_test_exp > 0:
+            advice.append("Your stop and target hold up on the most recent history; no change suggested.")
         return {"changed": False, "advice": advice,
-                "expected_r_now": None if current_exp is None else round(current_exp, 3)}
+                "expected_r_now": None if user_test_exp is None else round(user_test_exp, 3)}
 
     stop = idea.entry - best["stop"] if long_side else idea.entry + best["stop"]
     step = best["stop"] * best["r"]
@@ -343,21 +398,23 @@ def suggest_adjustments(idea: Idea, highs: list[float], lows: list[float], close
                    else "a different stop distance")
     if abs(best["r"] - user_r) > 1e-9:
         why.append(f"TP1 at {best['r']:.2f}R instead of {user_r:.2f}R")
-    advice.insert(0, "Suggested change: " + " and ".join(why) + f". Recent history: TP1 first "
-                  f"{(best['hit'].get('rate') or 0) * 100:.0f}% of {best['hit'].get('samples')} times, expected "
-                  f"{best['exp']:+.2f}R per trade (cautious) vs "
-                  f"{'n/a' if current_exp is None else f'{current_exp:+.2f}R'} for your levels.")
-    digits = 6 if idea.entry < 10 else 5 if idea.entry < 1000 else 2
+    advice.insert(0, "Suggested change: " + " and ".join(why) + ". On the most recent history (not used to "
+                  f"choose it): TP1 first {(best_test_hit.get('rate') or 0) * 100:.0f}% of "
+                  f"{best_test_hit.get('samples')} times, expected {best_test_exp:+.2f}R per trade after costs "
+                  f"(cautious) vs {'n/a' if user_test_exp is None else f'{user_test_exp:+.2f}R'} for your levels.")
     return {
         "changed": True,
+        "validated_out_of_sample": True,
         "advice": advice,
         "entry": idea.entry,
         "stop_loss": round(stop, digits),
         "take_profit": [round(t, digits) for t in targets],
         "risk_reward_tp1": round(best["r"], 2),
-        "probability_tp1": None if best["hit"].get("rate") is None else round(best["hit"]["rate"], 4),
-        "expected_r_suggested": round(best["exp"], 3),
-        "expected_r_now": None if current_exp is None else round(current_exp, 3),
+        "probability_tp1": None if best_test_hit.get("rate") is None else round(best_test_hit["rate"], 4),
+        "probability_range": [best_test_hit.get("lower_95"), best_test_hit.get("upper_95")],
+        "expected_r_suggested": round(best_test_exp, 3),
+        "expected_r_now": None if user_test_exp is None else round(user_test_exp, 3),
+        "test_samples": best_test_hit.get("samples"),
     }
 
 
@@ -473,15 +530,24 @@ async def analyse(idea: Idea, *, candles: Optional[list[Any]] = None, session: A
         n = tp1["samples"]
         prior_n = 20.0  # shrink toward 50 % when the sample is small
         probability = (tp1["wins"] + 0.5 * prior_n) / (n + prior_n)
+    cost_r = round_trip_cost_r(idea.asset, idea.entry, risk)
+    if cost_r >= 0.1:
+        warnings.append(f"Typical costs (spread + fees) take {cost_r:.2f}R of this trade: widen the stop or skip it.")
+    breakeven_after_costs = (1.0 + cost_r) / (1.0 + rr[0]) if rr[0] > 0 else 1.0
     warnings.extend(await _lesson_warnings(idea))  # advisory: never changes the verdict
-    verdict = _verdict(tp1["lower_95"], breakeven, warnings)
+    verdict = _verdict(tp1["lower_95"], breakeven_after_costs, warnings)
 
     evidence: dict[str, Any] = {}
+    calibration: dict[str, Any] = {}
     if session is not None:
         try:
             evidence = await _evidence(session, idea.asset)
         except Exception as exc:
             logger.info("[trade_ideas] evidence unavailable asset=%s error=%s", idea.asset, type(exc).__name__)
+        try:
+            calibration = await calibration_report(session, probability)
+        except Exception as exc:
+            logger.info("[trade_ideas] calibration unavailable error=%s", type(exc).__name__)
 
     try:
         suggestion = await asyncio.to_thread(suggest_adjustments, idea, highs, lows, closes, atr_value=atr_value,
@@ -510,7 +576,15 @@ async def analyse(idea: Idea, *, candles: Optional[list[Any]] = None, session: A
         "current_price": price,
         "risk_reward": [round(r, 2) for r in rr],
         "breakeven_win_rate": round(breakeven, 4),
+        "breakeven_win_rate_after_costs": round(min(1.0, breakeven_after_costs), 4),
+        "cost_r": round(cost_r, 4),
         "probability_tp1": None if probability is None else round(probability, 4),
+        "probability_range": [None if tp1.get("lower_95") is None else round(tp1["lower_95"], 4),
+                              None if tp1.get("upper_95") is None else round(tp1["upper_95"], 4)],
+        "independent_cases": tp1.get("effective_samples"),
+        "expected_r_after_costs": (None if tp1.get("lower_95") is None else
+                                   round(_expectancy(tp1, rr[0], cost_r), 3)),
+        "calibration": calibration,
         "historical": [{"target": i + 1, **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in h.items()}}
                        for i, h in enumerate(hit)],
         "horizon_bars": horizon,
@@ -548,6 +622,34 @@ async def _evidence(session: Any, asset: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- storage
 
 _TIER_RANK = {"free": 0, "premium": 1, "vip": 2, "professional": 3, "institutional": 4, "admin": 9, "owner": 9}
+
+
+_CAL_BUCKETS = ((0.0, 0.3), (0.3, 0.4), (0.4, 0.5), (0.5, 0.6), (0.6, 1.01))
+
+
+async def calibration_report(session: Any, probability: Optional[float] = None) -> dict[str, Any]:
+    """How accurate past "chance of TP1" estimates were (8 Dec 2026): for every resolved idea, the
+    chance we showed versus whether TP1 came first, by bucket, with a Brier score. Shown only where
+    a bucket has at least 20 resolved ideas, so the claim is never made on a handful."""
+    rows = (await session.execute(text(
+        "SELECT probability, outcome FROM user_trade_ideas WHERE probability IS NOT NULL "
+        "AND outcome IN ('tp1','tp2','tp3','sl') ORDER BY resolved_at DESC LIMIT 5000"))).all()
+    pairs = [(float(p), 1 if o in _WIN else 0) for p, o in rows if p is not None]
+    if not pairs:
+        return {"resolved": 0}
+    buckets = []
+    for lo, hi in _CAL_BUCKETS:
+        inside = [(p, y) for p, y in pairs if lo <= p < hi]
+        if len(inside) >= 20:
+            wins = sum(y for _p, y in inside)
+            buckets.append({"from": lo, "to": min(hi, 1.0), "ideas": len(inside),
+                            "predicted": round(sum(p for p, _y in inside) / len(inside), 4),
+                            "actual": round(wins / len(inside), 4),
+                            "actual_range": [round(wilson_lower(wins, len(inside)) or 0, 4),
+                                             round(wilson_upper(wins, len(inside)) or 0, 4)]})
+    brier = sum((p - y) ** 2 for p, y in pairs) / len(pairs)
+    mine = next((b for b in buckets if probability is not None and b["from"] <= probability < b["to"]), None)
+    return {"resolved": len(pairs), "brier": round(brier, 4), "buckets": buckets, "this_bucket": mine}
 
 
 def tier_view(result: dict[str, Any], tier: str) -> dict[str, Any]:
@@ -810,8 +912,22 @@ def telegram_text(result: dict[str, Any]) -> str:
     lines = [f"🔍 Trade analysis: {result['asset']} {side} ({result['timeframe']})", "",
              f"Verdict: {verdict}"]
     if prob is not None:
-        lines.append(f"Chance of TP1 before the stop (recent history): {prob * 100:.0f}%")
+        rng = result.get("probability_range") or [None, None]
+        extra = ""
+        if rng[0] is not None and rng[1] is not None:
+            extra = (f" (likely {rng[0] * 100:.0f}–{rng[1] * 100:.0f}%, from ~{result.get('independent_cases')} "
+                     "independent past cases)")
+        lines.append(f"Chance of TP1 before the stop (recent history): {prob * 100:.0f}%{extra}")
     lines.append(f"Break-even win rate for TP1 at {result['risk_reward'][0]:.2f}R: {result['breakeven_win_rate'] * 100:.0f}%")
+    if result.get("cost_r") is not None:
+        lines.append(f"After typical costs ({result['cost_r']:.2f}R): break-even "
+                     f"{(result.get('breakeven_win_rate_after_costs') or 0) * 100:.0f}%"
+                     + ("" if result.get("expected_r_after_costs") is None else
+                        f", cautious expectancy {result['expected_r_after_costs']:+.2f}R per trade"))
+    cal = (result.get("calibration") or {}).get("this_bucket")
+    if cal:
+        lines.append(f"Our track record: when we estimated {cal['from'] * 100:.0f}–{cal['to'] * 100:.0f}%, TP1 came first "
+                     f"{cal['actual'] * 100:.0f}% of the time ({cal['ideas']} resolved checks).")
     for h in result["historical"]:
         if h.get("rate") is not None:
             lines.append(f"• TP{h['target']}: {h['rate'] * 100:.0f}% of {h['samples']} similar moves "
