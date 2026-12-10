@@ -1,5 +1,5 @@
 {
-  "file_count": 2832,
+  "file_count": 2834,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3288,6 +3288,14 @@
       "reason": "production/build source",
       "sha256": "e2d5ebe7d6eb0f5c40aee1370cbc79709938affaed9b5e023fa9ce10302e7fa5",
       "size_bytes": 1914
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 169,
+      "path": "core/news_evidence.py",
+      "reason": "production/build source",
+      "sha256": "6de3b50f8ab5bb851e58b1a71b49a30d20349d6166ad3e26f76634ee36188f04",
+      "size_bytes": 7742
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11275,11 +11283,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7324,
+      "line_count": 7344,
       "path": "engine/core.py",
       "reason": "production/build source",
-      "sha256": "567dea1c4e1e3b4d7b21ea71b98e7bdf334666861580588ba743da7b06689def",
-      "size_bytes": 367178
+      "sha256": "80e01cc93829819aeb51945539e3a44bbe515766d380b1ee2c22d4a25af04651",
+      "size_bytes": 368842
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11699,11 +11707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 599,
+      "line_count": 601,
       "path": "engine/shadow_outcome_worker.py",
       "reason": "production/build source",
-      "sha256": "7f116f4368493ea86e5ae338ba5131b5a38a3116133f4225d83af245ccd78a33",
-      "size_bytes": 29886
+      "sha256": "a272484fb7877eacdb9c2e624b459ec565408cb9ce82c8ca1aa9c37cbd35ffe9",
+      "size_bytes": 30032
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14507,11 +14515,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17034,
+      "line_count": 17084,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "c7ff42abf6c2b7d431c73daf19def0628428e130365695eedeebdb3f42c9b255",
-      "size_bytes": 496877
+      "sha256": "2d92953b057b4a3297a63b8217cb935918329127213c9d3ec3a11b8f721d8fc8",
+      "size_bytes": 498152
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14619,11 +14627,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 569,
+      "line_count": 601,
       "path": "runtime/analytics.py",
       "reason": "production/build source",
-      "sha256": "f945ea73f2592024398baa4a799a471f7b64b7d3580ec556309521eef7bcbc77",
-      "size_bytes": 26353
+      "sha256": "a305187a7c7aa6a1e82900ff70447ba8f82c7ada3fe76514693526587335b7bb",
+      "size_bytes": 27787
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -20003,6 +20011,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 129,
+      "path": "tests/test_news_evidence_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "74e987ad098ef6657d65ed973940679d31faee0ddae17937e1e30b56d3ef7607",
+      "size_bytes": 5408
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 42,
       "path": "tests/test_news_intelligence.py",
       "reason": "automated test evidence",
@@ -22643,11 +22659,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1437,
+      "line_count": 1449,
       "path": "worker/worker.py",
       "reason": "production/build source",
-      "sha256": "06875249ddf70b4caf233a5ad2998e1091d10c9653da680378975d20c8c38917",
-      "size_bytes": 66091
+      "sha256": "b1974bdb5853e3eed68b38334a0f18c437113073805cd7197282d889f42e1a44",
+      "size_bytes": 66704
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -22671,7 +22687,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
-    "PRESERVE_BEHAVIOUR": 1442,
-    "TEST_ONLY": 506
+    "PRESERVE_BEHAVIOUR": 1443,
+    "TEST_ONLY": 507
   }
 }

@@ -260,6 +260,18 @@ class Worker:
                     logger.info("[worker] ExpectancyShadowTracker started")
                 except Exception as e:
                     logger.warning("[worker] Failed to start expectancy shadow tracker: %s", e)
+            if _env_bool_any(("NEWS_SHADOW_TRACKING_ENABLED",), True):
+                try:
+                    from engine.shadow_outcome_worker import news_shadow_worker
+
+                    _register_task(
+                        "news_shadow_tracker",
+                        lambda: self._shadow_outcome_tracker_loop(news_shadow_worker),
+                        restart_on_failure=True,
+                    )
+                    logger.info("[worker] NewsShadowTracker started")
+                except Exception as e:
+                    logger.warning("[worker] Failed to start news shadow tracker: %s", e)
         else:
             logger.info("[worker] ShadowOutcomeTracker disabled for this worker instance")
 

@@ -4283,13 +4283,33 @@ def main_loop(DRY_RUN: bool = False):
                         if _nw:
                             from core.gate_evidence import asset_class_of as _nw_class, exempt as _nw_exempt
 
+                            from core import news_evidence as _news_ev
+
                             sig["news_window"] = _nw
-                            if not _nw_exempt("news_window", _nw_class(asset), str(sig.get("timeframe") or "")):
+                            _nw_tf = str(sig.get("timeframe") or "")
+                            _nw_minutes = _nw.get("minutes_from_event")
+                            if _news_ev.approved(_nw_class(asset), _nw_tf, _nw_minutes):
+                                # Tracked news-window setups in this (class, timeframe, phase) cell
+                                # have decisive positive evidence (core/news_evidence.py): trade
+                                # through the release; every later gate still applies.
+                                sig["news_trade"] = {"phase": _news_ev.phase(_nw_minutes),
+                                                     "event": str(_nw.get("title") or "")[:80],
+                                                     "surprise": _nw.get("surprise")}
+                                _record_gate_failure(asset, "macro", "news_window_evidence_pass")
+                            elif not _nw_exempt("news_window", _nw_class(asset), _nw_tf):
                                 sig["rejection_reason"] = f"news_window {str(_nw.get('title') or '')[:60]}"
                                 _increment_engine_veto("regime")
                                 _record_gate_failure(asset, "macro", "no_trade_zone_60m")
-                                _log_decision("skipped", sig, reason=sig["rejection_reason"],
-                                              meta={"news_window": _nw, "news_window_minutes": _nw.get("minutes_from_event")})
+                                # Logged once per setup and release as a tracked shadow row
+                                # (layer "news") so the outcome is learnt; until 10 Dec 2026 these
+                                # were "skipped" rows no tracker ever followed.
+                                if _news_ev.mode() != "off" and _news_ev.first_in_window(sig, _nw):
+                                    _log_decision("rejected", sig, reason=sig["rejection_reason"],
+                                                  meta={"layer": _news_ev.LAYER, "news_window": _nw,
+                                                        "news_window_minutes": _nw_minutes,
+                                                        "news_phase": _news_ev.phase(_nw_minutes),
+                                                        "news_surprise": _nw.get("surprise"),
+                                                        "news_currency": _nw.get("currency")})
                                 continue
                         # News confirmation gate (all supported classes: FX/crypto/commodities/stocks).
                         # Strong opposing sentiment blocks signal; aligned sentiment gets a light confidence bonus.

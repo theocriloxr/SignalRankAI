@@ -410,11 +410,34 @@ async def _ml_drift_loop(stop: asyncio.Event) -> None:
         except asyncio.TimeoutError:
             pass
 
+async def _news_evidence_loop(stop: asyncio.Event) -> None:
+    """Recompute news-window verdicts from tracked outcomes (core/news_evidence.py)."""
+    import os
+
+    interval = max(300.0, float(os.getenv("NEWS_LEARNING_REFRESH_SECONDS", "3600") or 3600))
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=120.0)
+    except asyncio.TimeoutError:
+        pass
+    while not stop.is_set():
+        try:
+            from core import news_evidence
+
+            if news_evidence.mode() != "off":
+                await news_evidence.refresh()
+        except Exception as exc:
+            logger.warning("[news_evidence] refresh_failed error=%s", type(exc).__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+        except asyncio.TimeoutError:
+            pass
+
 async def run_async(stop_event: asyncio.Event | None=None) -> None:
     stop=stop_event or asyncio.Event()
     tasks=[]
     shadow=None
     expectancy_shadow=None
+    news_shadow=None
     stop_task=None
     try:
         from engine.adaptive.lifecycle import adaptive_learning_loop, profile_health_loop
@@ -434,6 +457,13 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
             from engine.shadow_outcome_worker import expectancy_shadow_worker
             await expectancy_shadow_worker.start()
             expectancy_shadow = expectancy_shadow_worker
+        if _enabled("NEWS_SHADOW_TRACKING_ENABLED", True) and _enabled("SHADOW_TRACKING_ENABLED", True):
+            # Setups refused inside a news window are followed to outcome and learnt from
+            # (core/news_evidence.py); the learner recomputes its verdicts hourly.
+            from engine.shadow_outcome_worker import news_shadow_worker
+            await news_shadow_worker.start()
+            news_shadow = news_shadow_worker
+            tasks.append(asyncio.create_task(_news_evidence_loop(stop), name="news-evidence"))
         if _enabled("WEEKLY_SCORECARD_ENABLED", True):
             # Honest weekly scorecard to every channel (services/weekly_scorecard.py).
             from services.weekly_scorecard import weekly_scorecard_loop
@@ -563,6 +593,8 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
             await shadow.stop()
         if expectancy_shadow is not None:
             await expectancy_shadow.stop()
+        if news_shadow is not None:
+            await news_shadow.stop()
 
 def run() -> None: asyncio.run(run_async())
 start=run

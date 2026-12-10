@@ -597,3 +597,5 @@ class ShadowOutcomeWorker:
 
 shadow_outcome_worker = ShadowOutcomeWorker()
 expectancy_shadow_worker = ShadowOutcomeWorker(layer="expectancy")
+# Setups refused inside a high-impact release window (core/news_evidence.py, 10 Dec 2026).
+news_shadow_worker = ShadowOutcomeWorker(layer="news")
