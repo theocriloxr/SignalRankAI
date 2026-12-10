@@ -161,6 +161,8 @@ _pending_webhook_updates = deque(maxlen=500)
 _inflight_update_tasks: set[asyncio.Task] = set()
 _webhook_dispatch_queue: asyncio.Queue | None = None
 _webhook_dispatch_workers: list[asyncio.Task] = []
+# worker id -> (update id, monotonic start) while a Telegram update is being handled.
+_webhook_worker_busy: dict[object, tuple[str, float]] = {}
 _webhook_enqueue_started_at: dict[str, float] = {}
 _webhook_dispatch_latency_window_s = deque(maxlen=2000)
 _webhook_queue_delay_window_s = deque(maxlen=2000)
@@ -1901,24 +1903,31 @@ async def lifespan(_: FastAPI):
                 process_task.add_done_callback(lambda t: _inflight_update_tasks.discard(t))
                 soft_timeout_s = max(5.0, float(os.getenv("WEBHOOK_SOFT_TIMEOUT_SECONDS", "30") or 30.0))
                 hard_timeout_s = max(10.0, float(os.getenv("WEBHOOK_HARD_TIMEOUT_SECONDS", "120") or 120.0))
-                try:
-                    await asyncio.wait_for(asyncio.shield(process_task), timeout=soft_timeout_s)
-                except asyncio.TimeoutError:
+                _webhook_worker_busy[worker_id] = (str(payload_update_id), time.monotonic())
+                # asyncio.wait never waits on the task after its timeout. asyncio.wait_for (3.11)
+                # cancels and then waits until the task has really stopped, so one handler that
+                # swallows cancellation froze its worker for good; on 10 Dec 2026 all four were
+                # frozen for 3.2 h with four updates pending and every later message unread.
+                done, _ = await asyncio.wait({process_task}, timeout=soft_timeout_s)
+                if not done:
                     chat_id = _extract_chat_id(payload)
                     if chat_id > 0:
                         try:
-                            await _bot_application.bot.send_message(
+                            await asyncio.wait_for(_bot_application.bot.send_message(
                                 chat_id=chat_id,
                                 text="⏳ Still processing your request. I’ll send the complete result shortly.",
-                            )
+                            ), timeout=15.0)
                         except Exception:
                             pass
-                    try:
-                        await asyncio.wait_for(process_task, timeout=hard_timeout_s)
-                    except asyncio.TimeoutError:
+                    done, _ = await asyncio.wait({process_task}, timeout=hard_timeout_s)
+                    if not done:
                         process_task.cancel()
-                        logger.warning("[webhook] update_id=%s processing exceeded hard limit and was cancelled", payload_update_id)
-                        raise
+                        logger.error("[webhook] worker=%s update_id=%s exceeded hard limit %.0fs; cancelled and "
+                                     "released the worker", worker_id, payload_update_id, hard_timeout_s)
+                        raise asyncio.TimeoutError(f"update {payload_update_id} exceeded {hard_timeout_s:.0f}s")
+                if process_task.cancelled():
+                    raise RuntimeError(f"update {payload_update_id} handler was cancelled")
+                process_task.result()
                 _record_dispatch_latency(str(payload_update_id), started_at, handler_started_at)
                 if stream_message is not None:
                     acknowledged = await _webhook_stream.ack(stream_message.message_id)
@@ -1955,6 +1964,7 @@ async def lifespan(_: FastAPI):
                     exc_info=(type(exc), exc, exc.__traceback__),
                 )
             finally:
+                _webhook_worker_busy.pop(worker_id, None)
                 if consumed_in_process and _webhook_dispatch_queue is not None:
                     try:
                         _webhook_dispatch_queue.task_done()
@@ -3218,6 +3228,9 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
                        "no_workers" if not workers_alive else "flowing"),
             "backend": "redis_stream" if _use_redis_webhook_queue else "in_process",
             "workers_alive": workers_alive,
+            "workers_busy": len(_webhook_worker_busy),
+            "longest_busy_seconds": round(max((time.monotonic() - started for _, started in
+                                               list(_webhook_worker_busy.values())), default=0.0), 1),
             "in_process_queued": int(_webhook_dispatch_queue.qsize()) if _webhook_dispatch_queue is not None else 0,
             "held_until_bot_ready": len(_pending_webhook_updates),
             "age_limit_seconds": queue_age_limit,

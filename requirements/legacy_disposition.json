@@ -1,5 +1,5 @@
 {
-  "file_count": 2834,
+  "file_count": 2835,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14379,11 +14379,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3907,
+      "line_count": 3920,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "0a3b1aad4ee95c568a1486ceb0c54fa8806d7d1a5d4e43cf39f1160e57eb7e96",
-      "size_bytes": 175217
+      "sha256": "3b0c38a754435ec1ee5056a37015bcc46b8b84913d7036bc8dfd5d1a0e2981fd",
+      "size_bytes": 176437
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14518,7 +14518,7 @@
       "line_count": 17084,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "2d92953b057b4a3297a63b8217cb935918329127213c9d3ec3a11b8f721d8fc8",
+      "sha256": "47512cd4ebb63e686e00c7339527c1c86c8130b8f0dbd21481a96f3f2f0245fc",
       "size_bytes": 498152
     },
     {
@@ -21619,6 +21619,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 47,
+      "path": "tests/test_telegram_worker_release_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "98c446b63f5e86dd82b4269c0bdc6f6dde78e032fff44e0e8adbbd5b12177496",
+      "size_bytes": 2005
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 226,
       "path": "tests/test_telegram_workspace_commands_20261029.py",
       "reason": "automated test evidence",
@@ -22688,6 +22696,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
     "PRESERVE_BEHAVIOUR": 1443,
-    "TEST_ONLY": 507
+    "TEST_ONLY": 508
   }
 }

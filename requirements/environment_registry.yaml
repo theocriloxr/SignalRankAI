@@ -1068,7 +1068,7 @@
       "name": "ALLOW_PUBLIC_TESTING_IN_PRODUCTION",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:567"
+        "railway_main.py:569"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1409,8 +1409,8 @@
       "production_example_default": null,
       "read_locations": [
         "payments/checkout.py:27",
-        "railway_main.py:1309",
-        "railway_main.py:422",
+        "railway_main.py:1311",
+        "railway_main.py:424",
         "services/notification_channels.py:41",
         "signalrank_telegram/account_commands.py:184",
         "signalrank_telegram/commands.py:1097",
@@ -1472,7 +1472,7 @@
         "engine/core.py:1331",
         "engine/core.py:6293",
         "payments/paystack_policy.py:45",
-        "railway_main.py:1191",
+        "railway_main.py:1193",
         "signalrank_telegram/bot.py:1827",
         "signalrank_telegram/bot.py:2708",
         "signalrank_telegram/bot.py:2734"
@@ -1635,7 +1635,7 @@
       "name": "ASSET_CLASSES",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2982"
+        "railway_main.py:2992"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1704,7 +1704,7 @@
       "name": "ASSET_DISCOVERY_MAX_SNAPSHOT_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3042"
+        "railway_main.py:3052"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2161,8 +2161,8 @@
       "name": "BOT_APP_DISCOVERY_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2031",
-        "railway_main.py:954"
+        "railway_main.py:2041",
+        "railway_main.py:956"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2250,7 +2250,7 @@
       "name": "BOT_READY_NOTIFICATION_DEDUPE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1185"
+        "railway_main.py:1187"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2270,7 +2270,7 @@
       "name": "BOT_START_ATTEMPT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2032"
+        "railway_main.py:2042"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2293,7 +2293,7 @@
       "name": "BOT_WEBHOOK_READY_MIN_HANDLERS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:383",
+        "railway_main.py:385",
         "signalrank_telegram/bot.py:6281"
       ],
       "required_by_code": true,
@@ -2838,7 +2838,7 @@
       "production_example_default": null,
       "read_locations": [
         "engine/admin_pulse.py:1006",
-        "railway_main.py:582",
+        "railway_main.py:584",
         "services/automated_analyst.py:19",
         "services/codex_governance.py:124",
         "services/continuous_improvement/refactor_agent.py:181",
@@ -3710,8 +3710,8 @@
       "production_example_default": null,
       "read_locations": [
         "db/session.py:58",
-        "railway_main.py:2877",
-        "railway_main.py:453",
+        "railway_main.py:2887",
+        "railway_main.py:455",
         "services/post_deploy_maintenance.py:94"
       ],
       "required_by_code": true,
@@ -4160,7 +4160,7 @@
       "name": "DB_READINESS_TIMEOUT_SECONDS",
       "production_example_default": "8",
       "read_locations": [
-        "railway_main.py:2345"
+        "railway_main.py:2355"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4185,8 +4185,8 @@
         "engine/adaptive/candle_store.py:34",
         "engine/realtime_outcome_tracker.py:292",
         "engine/shadow_outcome_worker.py:49",
-        "railway_main.py:500",
-        "railway_main.py:506",
+        "railway_main.py:502",
+        "railway_main.py:508",
         "services/instrument_catalogue_refresh.py:23",
         "worker/asset_learning_worker.py:25"
       ],
@@ -4305,7 +4305,7 @@
       "production_example_default": null,
       "read_locations": [
         "engine/realtime_outcome_tracker.py:284",
-        "railway_main.py:503"
+        "railway_main.py:505"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4409,8 +4409,8 @@
       "read_locations": [
         "engine/core.py:6291",
         "payments/paystack_policy.py:71",
-        "railway_main.py:2816",
-        "railway_main.py:2931",
+        "railway_main.py:2826",
+        "railway_main.py:2941",
         "services/delivery_authorization.py:44",
         "signalrank_telegram/bot.py:1291",
         "signalrank_telegram/bot.py:242"
@@ -4678,10 +4678,10 @@
       "read_locations": [
         "core/redis_state.py:87",
         "core/redis_streams.py:32",
-        "railway_main.py:287",
-        "railway_main.py:2883",
-        "railway_main.py:3086",
-        "railway_main.py:460"
+        "railway_main.py:289",
+        "railway_main.py:2893",
+        "railway_main.py:3096",
+        "railway_main.py:462"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4824,8 +4824,8 @@
       "name": "DEPLOYMENT_DIAGNOSTICS_BASE_URL",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1305",
-        "railway_main.py:1314"
+        "railway_main.py:1307",
+        "railway_main.py:1316"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4884,7 +4884,7 @@
       "name": "DEPLOYMENT_DIAGNOSTICS_KEY",
       "production_example_default": "",
       "read_locations": [
-        "railway_main.py:2260"
+        "railway_main.py:2270"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4924,8 +4924,8 @@
       "name": "DEPLOYMENT_DIAGNOSTICS_REPORT_PATH",
       "production_example_default": "/tmp/signalrank_deployment_diagnostics.json",
       "read_locations": [
-        "railway_main.py:1290",
-        "railway_main.py:2267"
+        "railway_main.py:1292",
+        "railway_main.py:2277"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4935,7 +4935,7 @@
       "name": "DEPLOYMENT_DIAGNOSTICS_START_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1287"
+        "railway_main.py:1289"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4945,7 +4945,7 @@
       "name": "DEPLOYMENT_DIAGNOSTICS_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1336"
+        "railway_main.py:1338"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5315,7 +5315,7 @@
       "name": "ENABLED_ASSET_CLASSES",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2981"
+        "railway_main.py:2991"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5386,8 +5386,8 @@
       "name": "ENCRYPTION_KEY",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2881",
-        "railway_main.py:586",
+        "railway_main.py:2891",
+        "railway_main.py:588",
         "services/broker_credentials.py:113",
         "services/security.py:38",
         "signalrank_telegram/admin_commands.py:256",
@@ -5536,7 +5536,7 @@
       "name": "ENGINE_OUTCOME_TRACKER_ENABLED",
       "production_example_default": "0",
       "read_locations": [
-        "railway_main.py:2112"
+        "railway_main.py:2122"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5622,7 +5622,7 @@
       "name": "ENGINE_RUNTIME_HEARTBEAT_MAX_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3289"
+        "railway_main.py:3302"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5937,7 +5937,7 @@
       "name": "EXPECTED_RELEASE_COMMIT",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3155"
+        "railway_main.py:3165"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6179,7 +6179,7 @@
       "name": "FINANCIAL_ACTIVATION_FORCED_OFF",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2820"
+        "railway_main.py:2830"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6505,8 +6505,8 @@
       "production_example_default": null,
       "read_locations": [
         "engine/admin_pulse.py:1007",
-        "railway_main.py:2880",
-        "railway_main.py:583",
+        "railway_main.py:2890",
+        "railway_main.py:585",
         "services/automated_analyst.py:20",
         "services/gemini_ml.py:51",
         "signalrank_telegram/admin_commands.py:253",
@@ -6682,8 +6682,8 @@
         "engine/core.py:1754",
         "engine/core.py:3526",
         "engine/shadow_outcome_worker.py:240",
-        "railway_main.py:3154",
-        "railway_main.py:3291",
+        "railway_main.py:3164",
+        "railway_main.py:3304",
         "services/account_policies.py:674",
         "web/app.py:591"
       ],
@@ -7681,9 +7681,9 @@
       "read_locations": [
         "data/get_live_price.py:115",
         "data/pair_discovery.py:575",
-        "railway_main.py:2904",
-        "railway_main.py:585",
-        "railway_main.py:622",
+        "railway_main.py:2914",
+        "railway_main.py:587",
+        "railway_main.py:624",
         "services/broker_connections.py:206",
         "web/platform_api.py:5666",
         "web/platform_api.py:5702",
@@ -7793,9 +7793,9 @@
       "read_locations": [
         "data/get_live_price.py:115",
         "data/pair_discovery.py:575",
-        "railway_main.py:2904",
-        "railway_main.py:585",
-        "railway_main.py:622",
+        "railway_main.py:2914",
+        "railway_main.py:587",
+        "railway_main.py:624",
         "services/broker_connections.py:206",
         "signalrank_telegram/admin_commands.py:254",
         "signalrank_telegram/commands.py:2817",
@@ -7933,7 +7933,7 @@
       "name": "ML_ARCHIVE_BACKFILL_ENABLED",
       "production_example_default": "0",
       "read_locations": [
-        "railway_main.py:668"
+        "railway_main.py:670"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7945,7 +7945,7 @@
       "name": "ML_ARCHIVE_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:690"
+        "railway_main.py:692"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7957,7 +7957,7 @@
       "name": "ML_ARCHIVE_INTERVAL_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:844"
+        "railway_main.py:846"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9007,7 +9007,7 @@
       "name": "MONITOR_REFRESH_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2867",
+        "railway_main.py:2877",
         "signalrank_telegram/bot.py:10413"
       ],
       "required_by_code": true,
@@ -9762,7 +9762,7 @@
       "production_example_default": null,
       "read_locations": [
         "engine/admin_pulse.py:1006",
-        "railway_main.py:582",
+        "railway_main.py:584",
         "services/automated_analyst.py:19",
         "services/codex_governance.py:124",
         "services/continuous_improvement/refactor_agent.py:181",
@@ -10374,7 +10374,7 @@
       "name": "OUTCOME_NOTIFICATION_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2862",
+        "railway_main.py:2872",
         "signalrank_telegram/bot.py:10409"
       ],
       "required_by_code": true,
@@ -10682,7 +10682,7 @@
       "name": "OWNER_ALERT_QUEUE_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3209"
+        "railway_main.py:3219"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10712,8 +10712,8 @@
       "read_locations": [
         "data/get_live_price.py:112",
         "data/get_live_price.py:650",
-        "railway_main.py:2890",
-        "railway_main.py:587",
+        "railway_main.py:2900",
+        "railway_main.py:589",
         "signalrank_telegram/admin_commands.py:257",
         "signalrank_telegram/commands.py:2820"
       ],
@@ -10737,8 +10737,8 @@
         "data/get_live_price.py:650",
         "engine/core.py:6310",
         "payments/paystack_policy.py:72",
-        "railway_main.py:2892",
-        "railway_main.py:587"
+        "railway_main.py:2902",
+        "railway_main.py:589"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10748,7 +10748,7 @@
       "name": "OWNER_TELEGRAM_IDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2891"
+        "railway_main.py:2901"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11381,7 +11381,7 @@
         "core/release_guard.py:193",
         "payments/paystack_events.py:44",
         "payments/paystack_policy.py:106",
-        "railway_main.py:2910"
+        "railway_main.py:2920"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11403,7 +11403,7 @@
         "payments/paystack_events.py:43",
         "payments/paystack_policy.py:105",
         "payments/paystack_policy.py:133",
-        "railway_main.py:2909",
+        "railway_main.py:2919",
         "services/subscription_cancellation.py:25",
         "web/app.py:1067",
         "web/app.py:1102",
@@ -11772,7 +11772,7 @@
       "name": "PORT",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1315",
+        "railway_main.py:1317",
         "web/app.py:1420",
         "web/userdash/app.py:42"
       ],
@@ -12407,7 +12407,7 @@
       "production_example_default": "0",
       "read_locations": [
         "engine/delivery_freshness.py:73",
-        "railway_main.py:563"
+        "railway_main.py:565"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12514,7 +12514,7 @@
         "engine/core.py:1755",
         "engine/core.py:3527",
         "engine/shadow_outcome_worker.py:239",
-        "railway_main.py:1194",
+        "railway_main.py:1196",
         "web/app.py:593"
       ],
       "required_by_code": true,
@@ -12535,7 +12535,7 @@
         "engine/core.py:2839",
         "engine/core.py:3415",
         "payments/paystack_policy.py:44",
-        "railway_main.py:1190",
+        "railway_main.py:1192",
         "signalrank_telegram/admin_commands.py:233",
         "signalrank_telegram/bot.py:1826",
         "signalrank_telegram/bot.py:2707",
@@ -12572,7 +12572,7 @@
         "data/pair_discovery.py:835",
         "engine/core.py:1329",
         "payments/paystack_policy.py:43",
-        "railway_main.py:1189",
+        "railway_main.py:1191",
         "services/platform/identity.py:1138",
         "services/platform/identity.py:639",
         "services/platform/webhooks.py:102",
@@ -12607,8 +12607,8 @@
         "engine/core.py:1754",
         "engine/core.py:3526",
         "engine/shadow_outcome_worker.py:240",
-        "railway_main.py:3154",
-        "railway_main.py:3291",
+        "railway_main.py:3164",
+        "railway_main.py:3304",
         "services/account_policies.py:674",
         "web/app.py:591",
         "web/platform_api.py:1244"
@@ -12642,9 +12642,9 @@
       "name": "RAILWAY_PUBLIC_DOMAIN",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1306",
-        "railway_main.py:419",
-        "railway_main.py:589",
+        "railway_main.py:1308",
+        "railway_main.py:421",
+        "railway_main.py:591",
         "web/platform_api.py:801",
         "web/platform_api.py:809"
       ],
@@ -12662,8 +12662,8 @@
         "db/session.py:26",
         "engine/core.py:2839",
         "engine/core.py:3415",
-        "railway_main.py:1449",
-        "railway_main.py:1525",
+        "railway_main.py:1451",
+        "railway_main.py:1527",
         "signalrank_telegram/admin_commands.py:233",
         "signalrank_telegram/bot.py:6166",
         "signalrank_telegram/commands.py:2795"
@@ -12836,7 +12836,7 @@
       "production_example_default": null,
       "read_locations": [
         "core/redis_state.py:47",
-        "railway_main.py:2764",
+        "railway_main.py:2774",
         "services/provider_registry.py:151"
       ],
       "required_by_code": true,
@@ -12874,9 +12874,9 @@
         "core/redis_global_stats.py:44",
         "core/redis_state.py:86",
         "core/trade_tracker.py:323",
-        "railway_main.py:2882",
-        "railway_main.py:3083",
-        "railway_main.py:457",
+        "railway_main.py:2892",
+        "railway_main.py:3093",
+        "railway_main.py:459",
         "railway_main.py:97",
         "services/dead_letter_queue.py:58",
         "services/provider_registry.py:128",
@@ -12897,9 +12897,9 @@
       "production_example_default": "5000",
       "read_locations": [
         "core/redis_state.py:1104",
-        "railway_main.py:1721",
-        "railway_main.py:3510",
-        "railway_main.py:3707"
+        "railway_main.py:1723",
+        "railway_main.py:3523",
+        "railway_main.py:3720"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13431,7 +13431,7 @@
       "name": "RESEND_UNSENT_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2857",
+        "railway_main.py:2867",
         "signalrank_telegram/bot.py:10669",
         "signalrank_telegram/bot.py:296"
       ],
@@ -13975,8 +13975,8 @@
         "engine/adaptive/candle_store.py:34",
         "engine/realtime_outcome_tracker.py:292",
         "engine/shadow_outcome_worker.py:49",
-        "railway_main.py:498",
-        "railway_main.py:671",
+        "railway_main.py:500",
+        "railway_main.py:673",
         "services/instrument_catalogue_refresh.py:23",
         "worker/asset_learning_worker.py:25",
         "worker/worker.py:65"
@@ -14307,9 +14307,9 @@
       "production_example_default": null,
       "read_locations": [
         "engine/adaptive/candle_store.py:34",
-        "railway_main.py:499",
-        "railway_main.py:506",
-        "railway_main.py:671"
+        "railway_main.py:501",
+        "railway_main.py:508",
+        "railway_main.py:673"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14468,7 +14468,7 @@
       "production_example_default": null,
       "read_locations": [
         "core/env.py:154",
-        "railway_main.py:1554",
+        "railway_main.py:1556",
         "web/platform_api.py:1245"
       ],
       "required_by_code": true,
@@ -14499,8 +14499,8 @@
       "name": "SIGNALRANK_STATE_REDIS_URL",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3082",
-        "railway_main.py:456"
+        "railway_main.py:3092",
+        "railway_main.py:458"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15118,7 +15118,7 @@
       "name": "STARTUP_MAINTENANCE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1527"
+        "railway_main.py:1529"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15128,7 +15128,7 @@
       "name": "STARTUP_OPS_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1450"
+        "railway_main.py:1452"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15138,7 +15138,7 @@
       "name": "STARTUP_OPS_WAIT_FOR_MAINTENANCE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1485"
+        "railway_main.py:1487"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15199,9 +15199,9 @@
       "production_example_default": null,
       "read_locations": [
         "core/redis_state.py:88",
-        "railway_main.py:2882",
-        "railway_main.py:3081",
-        "railway_main.py:455",
+        "railway_main.py:2892",
+        "railway_main.py:3091",
+        "railway_main.py:457",
         "signalrank_telegram/commands.py:2887"
       ],
       "required_by_code": true,
@@ -15442,11 +15442,11 @@
         "engine/admin_pulse.py:994",
         "engine/core.py:1929",
         "engine/signal_deduplicator.py:1107",
-        "railway_main.py:2878",
-        "railway_main.py:3354",
-        "railway_main.py:449",
-        "railway_main.py:588",
-        "railway_main.py:899",
+        "railway_main.py:2888",
+        "railway_main.py:3367",
+        "railway_main.py:451",
+        "railway_main.py:590",
+        "railway_main.py:901",
         "services/dead_letter_queue.py:287",
         "services/waitlist_jobs.py:28",
         "services/weekly_scorecard.py:129",
@@ -15498,7 +15498,7 @@
       "name": "TELEGRAM_DELETE_WEBHOOK_ON_SHUTDOWN",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1136"
+        "railway_main.py:1138"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15555,8 +15555,8 @@
         "data/get_live_price.py:110",
         "data/get_live_price.py:650",
         "payments/paystack_policy.py:73",
-        "railway_main.py:2893",
-        "railway_main.py:587",
+        "railway_main.py:2903",
+        "railway_main.py:589",
         "signalrank_telegram/bot.py:280"
       ],
       "required_by_code": true,
@@ -15644,7 +15644,7 @@
       "name": "TELEGRAM_SEND_MAX_ATTEMPTS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:2852",
+        "railway_main.py:2862",
         "signalrank_telegram/bot.py:1337"
       ],
       "required_by_code": true,
@@ -15707,7 +15707,7 @@
       "name": "TELEGRAM_USE_WEBHOOK",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1134",
+        "railway_main.py:1136",
         "signalrank_telegram/bot.py:10788",
         "signalrank_telegram/bot.py:6166",
         "signalrank_telegram/bot.py:6184",
@@ -15748,10 +15748,10 @@
       "production_example_default": "<GENERATE_RANDOM_SECRET>",
       "read_locations": [
         "core/telegram_webhook_config.py:32",
-        "railway_main.py:2879",
-        "railway_main.py:3359",
-        "railway_main.py:3621",
-        "railway_main.py:461"
+        "railway_main.py:2889",
+        "railway_main.py:3372",
+        "railway_main.py:3634",
+        "railway_main.py:463"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -15765,7 +15765,7 @@
       "name": "TELEGRAM_WEBHOOK_SET_MAX_ATTEMPTS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1061"
+        "railway_main.py:1063"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16284,8 +16284,8 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:76",
-        "railway_main.py:3798",
-        "railway_main.py:3897"
+        "railway_main.py:3811",
+        "railway_main.py:3910"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -16616,9 +16616,9 @@
       "name": "WEBHOOK_DOMAIN",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1307",
-        "railway_main.py:420",
-        "railway_main.py:589"
+        "railway_main.py:1309",
+        "railway_main.py:422",
+        "railway_main.py:591"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16628,7 +16628,7 @@
       "name": "WEBHOOK_HANDLER_P99_SLO_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1749"
+        "railway_main.py:1751"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16638,7 +16638,7 @@
       "name": "WEBHOOK_HARD_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1903"
+        "railway_main.py:1905"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16658,7 +16658,7 @@
       "name": "WEBHOOK_MAX_BODY_BYTES",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3643"
+        "railway_main.py:3656"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16678,7 +16678,7 @@
       "name": "WEBHOOK_QUEUE_DELAY_P99_SLO_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1741"
+        "railway_main.py:1743"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16697,7 +16697,7 @@
       "name": "WEBHOOK_REDIS_QUEUE_ENABLED",
       "production_example_default": "1",
       "read_locations": [
-        "railway_main.py:290"
+        "railway_main.py:292"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16717,7 +16717,7 @@
       "name": "WEBHOOK_SOFT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:1902"
+        "railway_main.py:1904"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16749,7 +16749,7 @@
       "name": "WEBHOOK_UPDATE_QUEUE_SIZE",
       "production_example_default": "2000",
       "read_locations": [
-        "railway_main.py:1978"
+        "railway_main.py:1988"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16768,7 +16768,7 @@
       "name": "WEBHOOK_UPDATE_WORKERS",
       "production_example_default": "8",
       "read_locations": [
-        "railway_main.py:1979"
+        "railway_main.py:1989"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16779,9 +16779,9 @@
       "production_example_default": null,
       "read_locations": [
         "engine/webhook_generator.py:33",
-        "railway_main.py:1308",
-        "railway_main.py:421",
-        "railway_main.py:589"
+        "railway_main.py:1310",
+        "railway_main.py:423",
+        "railway_main.py:591"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16934,7 +16934,7 @@
       "name": "WORKER_OUTCOME_TRACKER_ENABLED",
       "production_example_default": "1",
       "read_locations": [
-        "railway_main.py:2111"
+        "railway_main.py:2121"
       ],
       "required_by_code": true,
       "sensitive": false
