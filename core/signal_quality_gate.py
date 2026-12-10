@@ -1,4 +1,5 @@
 """Deterministic signal quality gate shared by delivery and execution paths."""
+
 from __future__ import annotations
 
 import os
@@ -24,6 +25,7 @@ def _targets(value: Any) -> list[float]:
         return []
     if isinstance(value, str):
         import json
+
         try:
             value = json.loads(value)
         except Exception:
@@ -38,6 +40,29 @@ def _targets(value: Any) -> list[float]:
         if number > 0:
             out.append(number)
     return out
+
+
+def score_floor_advisory() -> bool:
+    """Owner decision (3 Nov 2026): quality-score floors record but do not veto.
+
+    On production the score carried no information about reaching TP1 (AUC
+    0.489 over 6,190 tracked candidates; docs/release/evidence/
+    continuation-20261102/score_floor_test.json), so the setup-evidence filter
+    decides. Only while that filter is on; QUALITY_SCORE_GATE_MODE=enforce
+    restores the veto. Live execution always keeps the floor.
+    """
+    if str(os.getenv("QUALITY_SCORE_GATE_MODE", "advisory")).strip().lower() == "enforce":
+        return False
+    return str(os.getenv("SEGMENT_QUARANTINE_ENABLED", "1")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def meets_tier_score(score: Any, minimum: Any) -> bool:
+    """Tier minimum score for delivery; a floor that only records while score_floor_advisory().
+
+    Signals that pass this way below the minimum are delivered marked PAPER
+    ONLY and are refused for live execution (evaluate_signal_quality).
+    """
+    return _float(score) >= _float(minimum) or score_floor_advisory()
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,13 +106,19 @@ def evaluate_signal_quality(signal: Mapping[str, Any], *, execution: bool = Fals
 
     tp1_rr = abs(valid_targets[0] - entry) / risk if valid_targets and risk > 0 else 0.0
     final_rr = abs(valid_targets[-1] - entry) / risk if valid_targets and risk > 0 else 0.0
+    # Ladder levels (services.trade_profiles, 8 Nov 2026) never help a setup pass:
+    # the minimum final R:R is judged on the strategy's own targets.
+    authored = _targets(signal.get("take_profit_authored")) if signal.get("take_profit_authored") else []
+    authored = [tp for tp in authored if (tp > entry if direction == "long" else tp < entry)]
+    if authored and risk > 0:
+        final_rr = min(final_rr, max(abs(tp - entry) for tp in authored) / risk)
     if tp1_rr < _env_float("QUALITY_GATE_MIN_TP1_RR", 1.0):
         reasons.append("tp1_rr_below_minimum")
     if final_rr < _env_float("QUALITY_GATE_MIN_FINAL_RR", 2.0):
         reasons.append("final_rr_below_minimum")
 
     score = _float(signal.get("score_calibrated") or signal.get("score_final") or signal.get("score"))
-    if score < _env_float("QUALITY_GATE_MIN_SCORE", 75.0):
+    if score < _env_float("QUALITY_GATE_MIN_SCORE", 75.0) and (execution or not score_floor_advisory()):
         reasons.append("quality_score_below_minimum")
     strategy = str(signal.get("strategy_name") or signal.get("strategy") or "").strip().lower()
     if strategy in {"", "unknown", "none", "generic"}:
@@ -114,6 +145,8 @@ def evaluate_signal_quality(signal: Mapping[str, Any], *, execution: bool = Fals
                 reasons.append("ml_calibration_metrics_failed")
         if not bool(signal.get("quality_gate_passed", False)):
             reasons.append("persisted_quality_gate_not_passed")
+        if signal.get("score_floor_advisory"):
+            reasons.append("score_floor_advisory_paper_only")
 
     return SignalQualityDecision(
         ok=not reasons,
@@ -124,4 +157,4 @@ def evaluate_signal_quality(signal: Mapping[str, Any], *, execution: bool = Fals
     )
 
 
-__all__ = ["SignalQualityDecision", "evaluate_signal_quality"]
+__all__ = ["SignalQualityDecision", "evaluate_signal_quality", "meets_tier_score", "score_floor_advisory"]

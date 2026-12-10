@@ -63,6 +63,7 @@ import logging
 import threading
 from collections import deque
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 import time
 from typing import Iterable
@@ -160,8 +161,12 @@ _pending_webhook_updates = deque(maxlen=500)
 _inflight_update_tasks: set[asyncio.Task] = set()
 _webhook_dispatch_queue: asyncio.Queue | None = None
 _webhook_dispatch_workers: list[asyncio.Task] = []
+# worker id -> (update id, monotonic start) while a Telegram update is being handled.
+_webhook_worker_busy: dict[object, tuple[str, float]] = {}
 _webhook_enqueue_started_at: dict[str, float] = {}
 _webhook_dispatch_latency_window_s = deque(maxlen=2000)
+_webhook_queue_delay_window_s = deque(maxlen=2000)
+_webhook_handler_duration_window_s = deque(maxlen=2000)
 _scheduler_instance: AsyncIOScheduler | None = None
 _lifespan_heartbeat_task: asyncio.Task | None = None
 _monitor_tasks: list[asyncio.Task] = []
@@ -192,8 +197,18 @@ webhook_slo_alerts_total = Counter(
 )
 webhook_dispatch_latency_seconds = Histogram(
     "signalrankai_webhook_dispatch_latency_seconds",
-    "Latency from webhook enqueue to worker dispatch completion",
+    "End-to-end latency from webhook enqueue to handler completion",
     buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60),
+)
+webhook_queue_delay_seconds = Histogram(
+    "signalrankai_webhook_queue_delay_seconds",
+    "Latency from durable webhook enqueue to worker start",
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10),
+)
+webhook_handler_duration_seconds = Histogram(
+    "signalrankai_webhook_handler_duration_seconds",
+    "Telegram handler processing duration after worker start",
+    buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120),
 )
 webhook_queue_depth_gauge = Gauge(
     "signalrankai_webhook_queue_depth",
@@ -229,12 +244,30 @@ def _emit_slo_alert(kind: str, message: str) -> None:
     logger.warning("[slo] %s", message)
 
 
-def _record_dispatch_latency(update_id: str, started_at: float | None) -> None:
-    if started_at is None:
+def _record_dispatch_latency(
+    update_id: str,
+    enqueued_at: float | None,
+    handler_started_at: float,
+) -> None:
+    """Record queue delay, handler time, and end-to-end time separately.
+
+    The historical metric was labelled "webhook dispatch latency" but measured
+    through handler completion, so a legitimate multi-second command produced
+    a false webhook-ACK SLO alert. HTTP request telemetry owns acknowledgement
+    latency; these metrics describe asynchronous processing.
+    """
+    completed_at = time.monotonic()
+    handler_duration = max(0.0, completed_at - handler_started_at)
+    _webhook_handler_duration_window_s.append(handler_duration)
+    webhook_handler_duration_seconds.observe(handler_duration)
+    if enqueued_at is None:
         return
-    elapsed = max(0.0, time.monotonic() - started_at)
-    _webhook_dispatch_latency_window_s.append(elapsed)
-    webhook_dispatch_latency_seconds.observe(elapsed)
+    queue_delay = max(0.0, handler_started_at - enqueued_at)
+    total = max(0.0, completed_at - enqueued_at)
+    _webhook_queue_delay_window_s.append(queue_delay)
+    _webhook_dispatch_latency_window_s.append(total)
+    webhook_queue_delay_seconds.observe(queue_delay)
+    webhook_dispatch_latency_seconds.observe(total)
 
 
 def _extract_chat_id(payload: dict | None) -> int:
@@ -412,6 +445,12 @@ def _production_webhook_contract_errors() -> list[str]:
     if not (_is_running_on_railway() or _production_readiness_required()):
         return []
 
+    # If Telegram is intentionally not configured there is no webhook to
+    # accept or overwrite, so webhook dependencies are not an HTTP readiness
+    # blocker. Telegram certification remains a separate explicit gate.
+    if not str(os.getenv("TELEGRAM_BOT_TOKEN") or "").strip():
+        return []
+
     errors: list[str] = []
     database_url = str(os.getenv("DATABASE_URL") or "").strip()
     state_url = str(
@@ -520,13 +559,9 @@ def _is_db_ready() -> bool:
 
 def _validate_production_runtime_contract() -> None:
     """Fail fast when a production Railway service carries test-only controls."""
-    environment = str(
-        os.getenv("RAILWAY_ENVIRONMENT_NAME")
-        or os.getenv("RAILWAY_ENVIRONMENT")
-        or os.getenv("APP_ENV")
-        or os.getenv("ENVIRONMENT")
-        or ""
-    ).strip().lower()
+    from core.env import runtime_environment_name
+
+    environment = runtime_environment_name("")
     public_testing = str(os.getenv("PUBLIC_TESTING_MODE") or "0").strip().lower() in {
         "1", "true", "yes", "on", "y"
     }
@@ -556,7 +591,7 @@ def _log_railway_env_readiness() -> None:
     has_domain = bool((os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip() or (os.getenv("WEBHOOK_DOMAIN") or "").strip() or (os.getenv("WEBHOOK_URL") or "").strip())
 
     logger.info(
-        "[railway] env readiness: telegram_token=%s webhook_domain=%s owner=%s ai_provider=%s openai=%s gemini=%s mt5_token=%s encryption=%s",
+        "[railway] env readiness: telegram_configured=%s webhook_domain=%s owner=%s ai_provider=%s openai_configured=%s gemini_configured=%s metaapi_configured=%s encryption_configured=%s",
         has_telegram_token,
         has_domain,
         has_owner,
@@ -595,9 +630,8 @@ async def _probe_metaapi_startup_authorization() -> None:
         result = await probe_metaapi_authorization()
         if result.get("ok"):
             logger.info(
-                "[metaapi_startup_probe] status=PASS provider_status=%s token_source=%s",
+                "[metaapi_startup_probe] status=PASS provider_status=%s",
                 result.get("provider_status"),
-                result.get("token_source"),
             )
             return
         logger.error(
@@ -1705,11 +1739,20 @@ async def lifespan(_: FastAPI):
                         f"webhook queue utilization high: utilization={queue_util:.2f} size={queue_size}",
                     )
 
-                lat_p99 = _percentile(_webhook_dispatch_latency_window_s, 99.0)
-                if lat_p99 is not None and lat_p99 > 5.0:
+                queue_p99 = _percentile(_webhook_queue_delay_window_s, 99.0)
+                queue_slo = max(0.1, float(os.getenv("WEBHOOK_QUEUE_DELAY_P99_SLO_SECONDS", "1.0") or 1.0))
+                if queue_p99 is not None and queue_p99 > queue_slo:
                     _emit_slo_alert(
-                        "webhook_dispatch_latency",
-                        f"webhook dispatch latency p99 breached: p99_s={lat_p99:.3f}",
+                        "webhook_queue_delay",
+                        f"webhook queue delay p99 breached: p99_s={queue_p99:.3f} slo_s={queue_slo:.3f}",
+                    )
+
+                handler_p99 = _percentile(_webhook_handler_duration_window_s, 99.0)
+                handler_slo = max(1.0, float(os.getenv("WEBHOOK_HANDLER_P99_SLO_SECONDS", "30") or 30.0))
+                if handler_p99 is not None and handler_p99 > handler_slo:
+                    _emit_slo_alert(
+                        "webhook_handler_duration",
+                        f"webhook handler duration p99 breached: p99_s={handler_p99:.3f} slo_s={handler_slo:.3f}",
                     )
 
                 out_p95 = await _sample_outcome_latency_p95_seconds(hours=24, limit=500)
@@ -1832,6 +1875,7 @@ async def lifespan(_: FastAPI):
 
             payload_update_id = (payload or {}).get("update_id", "?")
             started_at = _webhook_enqueue_started_at.pop(str(payload_update_id), None)
+            handler_started_at = time.monotonic()
             try:
                 logger.info(
                     "[webhook] worker=%s start update_id=%s backend=%s",
@@ -1859,25 +1903,32 @@ async def lifespan(_: FastAPI):
                 process_task.add_done_callback(lambda t: _inflight_update_tasks.discard(t))
                 soft_timeout_s = max(5.0, float(os.getenv("WEBHOOK_SOFT_TIMEOUT_SECONDS", "30") or 30.0))
                 hard_timeout_s = max(10.0, float(os.getenv("WEBHOOK_HARD_TIMEOUT_SECONDS", "120") or 120.0))
-                try:
-                    await asyncio.wait_for(asyncio.shield(process_task), timeout=soft_timeout_s)
-                except asyncio.TimeoutError:
+                _webhook_worker_busy[worker_id] = (str(payload_update_id), time.monotonic())
+                # asyncio.wait never waits on the task after its timeout. asyncio.wait_for (3.11)
+                # cancels and then waits until the task has really stopped, so one handler that
+                # swallows cancellation froze its worker for good; on 10 Dec 2026 all four were
+                # frozen for 3.2 h with four updates pending and every later message unread.
+                done, _ = await asyncio.wait({process_task}, timeout=soft_timeout_s)
+                if not done:
                     chat_id = _extract_chat_id(payload)
                     if chat_id > 0:
                         try:
-                            await _bot_application.bot.send_message(
+                            await asyncio.wait_for(_bot_application.bot.send_message(
                                 chat_id=chat_id,
                                 text="⏳ Still processing your request. I’ll send the complete result shortly.",
-                            )
+                            ), timeout=15.0)
                         except Exception:
                             pass
-                    try:
-                        await asyncio.wait_for(process_task, timeout=hard_timeout_s)
-                    except asyncio.TimeoutError:
+                    done, _ = await asyncio.wait({process_task}, timeout=hard_timeout_s)
+                    if not done:
                         process_task.cancel()
-                        logger.warning("[webhook] update_id=%s processing exceeded hard limit and was cancelled", payload_update_id)
-                        raise
-                _record_dispatch_latency(str(payload_update_id), started_at)
+                        logger.error("[webhook] worker=%s update_id=%s exceeded hard limit %.0fs; cancelled and "
+                                     "released the worker", worker_id, payload_update_id, hard_timeout_s)
+                        raise asyncio.TimeoutError(f"update {payload_update_id} exceeded {hard_timeout_s:.0f}s")
+                if process_task.cancelled():
+                    raise RuntimeError(f"update {payload_update_id} handler was cancelled")
+                process_task.result()
+                _record_dispatch_latency(str(payload_update_id), started_at, handler_started_at)
                 if stream_message is not None:
                     acknowledged = await _webhook_stream.ack(stream_message.message_id)
                     if not acknowledged:
@@ -1913,6 +1964,7 @@ async def lifespan(_: FastAPI):
                     exc_info=(type(exc), exc, exc.__traceback__),
                 )
             finally:
+                _webhook_worker_busy.pop(worker_id, None)
                 if consumed_in_process and _webhook_dispatch_queue is not None:
                     try:
                         _webhook_dispatch_queue.task_done()
@@ -2309,7 +2361,7 @@ def _database_readiness_timeout_seconds() -> float:
 
 
 async def _database_readiness_check() -> dict[str, object]:
-    """Verify connectivity and the complete runtime schema in one round trip."""
+    """Verify the runtime schema, immutable guards and physical health index."""
     timeout_s = _database_readiness_timeout_seconds()
     try:
         from alembic.config import Config
@@ -2317,6 +2369,8 @@ async def _database_readiness_check() -> dict[str, object]:
         from sqlalchemy import text
 
         from db.priority import DBPriority
+        from db.profile_health_schema import PROFILE_HEALTH_INDEX_VALID_SQL, STRATEGY_HEALTH_SCHEMA_VALID_SQL
+        from db.research_snapshot_schema import RESEARCH_SNAPSHOT_SCHEMA_VALID_SQL
         from db.session import get_session, is_db_configured
 
         if not is_db_configured():
@@ -2329,8 +2383,7 @@ async def _database_readiness_check() -> dict[str, object]:
 
         # Readiness is traffic-admission control, so it uses the reserved
         # critical lane rather than competing as an ordinary interactive query.
-        # A single catalogue query proves connectivity, migration head, required
-        # columns and the active-thesis guard without four separate round trips.
+        # Catalogue checks prove schema/guards and the physical health index.
         async with get_session(
             priority=DBPriority.CRITICAL,
             label="readiness",
@@ -2339,7 +2392,7 @@ async def _database_readiness_check() -> dict[str, object]:
             result = await asyncio.wait_for(
                 session.execute(
                     text(
-                        """
+                        f"""
                         SELECT
                             COALESCE(
                                 (SELECT version_num FROM alembic_version LIMIT 1),
@@ -2413,6 +2466,26 @@ async def _database_readiness_check() -> dict[str, object]:
                                 SELECT 1 FROM information_schema.tables
                                 WHERE table_schema = current_schema() AND table_name = 'broker_execution_decisions'
                             ) AS broker_execution_decisions_table,
+                            to_regclass('public.research_hypotheses') IS NOT NULL AS research_hypotheses_table,
+                            to_regclass('public.research_experiments') IS NOT NULL AS research_experiments_table,
+                            to_regclass('public.research_experiment_results') IS NOT NULL AS research_experiment_results_table,
+                            (SELECT COUNT(*)=6 FROM pg_trigger AS guard
+                              JOIN (VALUES
+                                ('public.research_hypotheses','research_hypotheses_immutable'),
+                                ('public.research_hypotheses','research_hypotheses_no_truncate'),
+                                ('public.research_experiments','research_experiments_immutable'),
+                                ('public.research_experiments','research_experiments_no_truncate'),
+                                ('public.research_experiment_results','research_experiment_results_immutable'),
+                                ('public.research_experiment_results','research_experiment_results_no_truncate')
+                              ) AS required(table_name,trigger_name)
+                                ON guard.tgrelid=to_regclass(required.table_name)
+                               AND guard.tgname=required.trigger_name
+                              WHERE NOT guard.tgisinternal
+                                AND guard.tgfoid=to_regprocedure('public.reject_research_evidence_mutation()')
+                                AND guard.tgenabled IN ('O','A')) AS research_append_only_triggers,
+                            {PROFILE_HEALTH_INDEX_VALID_SQL} AS adaptive_profile_health_index,
+                            {STRATEGY_HEALTH_SCHEMA_VALID_SQL} AS strategy_health_schema,
+                            {RESEARCH_SNAPSHOT_SCHEMA_VALID_SQL} AS research_snapshot_schema,
                             EXISTS (
                                 SELECT 1 FROM information_schema.columns
                                 WHERE table_schema = current_schema()
@@ -2462,6 +2535,48 @@ async def _database_readiness_check() -> dict[str, object]:
                                   AND table_name = 'mt5_executions'
                                   AND column_name = 'connection_id'
                             ) AS mt5_executions_connection_id,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'users'
+                                  AND column_name = 'accepted_terms'
+                            ) AS users_accepted_terms,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'users'
+                                  AND column_name = 'execution_mode'
+                            ) AS users_execution_mode,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'signals'
+                                  AND column_name = 'status'
+                            ) AS signals_status,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'signals'
+                                  AND column_name = 'trade_profile'
+                            ) AS signals_trade_profile,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'signal_deliveries'
+                                  AND column_name = 'sent_ok'
+                            ) AS signal_deliveries_sent_ok,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'signal_deliveries'
+                                  AND column_name = 'generated_at_utc'
+                            ) AS signal_deliveries_generated_at_utc,
+                            EXISTS (
+                                SELECT 1 FROM information_schema.columns
+                                WHERE table_schema = current_schema()
+                                  AND table_name = 'outcomes'
+                                  AND column_name = 'canonical_outcome'
+                            ) AS outcomes_canonical_outcome,
                             EXISTS (
                                 SELECT 1
                                 FROM pg_trigger t
@@ -2535,6 +2650,13 @@ async def _database_readiness_check() -> dict[str, object]:
             "mt5_credentials.password_encrypted_nullable": bool(row.get("mt5_credentials_password_nullable")),
             "broker_executions.connection_id": bool(row.get("broker_executions_connection_id")),
             "mt5_executions.connection_id": bool(row.get("mt5_executions_connection_id")),
+            "users.accepted_terms": bool(row.get("users_accepted_terms")),
+            "users.execution_mode": bool(row.get("users_execution_mode")),
+            "signals.status": bool(row.get("signals_status")),
+            "signals.trade_profile": bool(row.get("signals_trade_profile")),
+            "signal_deliveries.sent_ok": bool(row.get("signal_deliveries_sent_ok")),
+            "signal_deliveries.generated_at_utc": bool(row.get("signal_deliveries_generated_at_utc")),
+            "outcomes.canonical_outcome": bool(row.get("outcomes_canonical_outcome")),
         }
         missing_columns = sorted(name for name, present in column_flags.items() if not present)
         if missing_columns:
@@ -2556,6 +2678,9 @@ async def _database_readiness_check() -> dict[str, object]:
             "broker_reconciliation_state": bool(row.get("broker_reconciliation_state_table")),
             "trading_account_ledger_entries": bool(row.get("trading_account_ledger_entries_table")),
             "broker_execution_decisions": bool(row.get("broker_execution_decisions_table")),
+            "research_hypotheses": bool(row.get("research_hypotheses_table")),
+            "research_experiments": bool(row.get("research_experiments_table")),
+            "research_experiment_results": bool(row.get("research_experiment_results_table")),
         }
         missing_tables = sorted(name for name, present in table_flags.items() if not present)
         if missing_tables:
@@ -2565,6 +2690,18 @@ async def _database_readiness_check() -> dict[str, object]:
                 "missing": missing_tables,
                 "revision": deployed,
             }
+
+        if not bool(row.get("research_append_only_triggers")):
+            return {"ok": False, "detail": "research_evidence_immutability_guards_missing", "revision": deployed}
+
+        if not bool(row.get("adaptive_profile_health_index")):
+            return {"ok": False, "detail": "adaptive_profile_health_index_missing_or_invalid", "revision": deployed}
+
+        if not bool(row.get("strategy_health_schema")):
+            return {"ok": False, "detail": "strategy_health_baseline_schema_or_guards_missing", "revision": deployed}
+
+        if not bool(row.get("research_snapshot_schema")):
+            return {"ok": False, "detail": "research_dataset_snapshot_schema_or_guards_missing", "revision": deployed}
 
         if not bool(row.get("active_guard_present")):
             return {
@@ -2676,13 +2813,7 @@ def _is_unconfigured_runtime_value(value: object) -> bool:
 
 def _production_cutover_check() -> dict[str, object]:
     """Reject accidental staging, placeholder, or restricted production deployments."""
-    environment = str(
-        os.getenv("RAILWAY_ENVIRONMENT_NAME")
-        or os.getenv("RAILWAY_ENVIRONMENT")
-        or os.getenv("APP_ENV")
-        or os.getenv("ENVIRONMENT")
-        or ""
-    ).strip().lower()
+    environment = _runtime_environment_name()
     violations: list[str] = []
     if environment not in {"production", "prod"}:
         violations.append("environment_not_production")
@@ -2812,13 +2943,9 @@ def _production_cutover_check() -> dict[str, object]:
 
 
 def _runtime_environment_name() -> str:
-    return str(
-        os.getenv("RAILWAY_ENVIRONMENT_NAME")
-        or os.getenv("RAILWAY_ENVIRONMENT")
-        or os.getenv("APP_ENV")
-        or os.getenv("ENVIRONMENT")
-        or ""
-    ).strip().lower()
+    from core.env import runtime_environment_name
+
+    return runtime_environment_name("")
 
 
 def _production_readiness_required() -> bool:
@@ -2829,6 +2956,16 @@ def _production_readiness_required() -> bool:
     certification check.
     """
     return _runtime_environment_name() in {"production", "prod"}
+
+
+def _ml_lifecycle_check() -> dict[str, object]:
+    """Champion age and the last training outcome (informational, never blocks readiness)."""
+    try:
+        from ml.lifecycle_status import lifecycle_status
+
+        return lifecycle_status()
+    except Exception as exc:
+        return {"ok": True, "required": False, "detail": f"ml_lifecycle_unavailable:{type(exc).__name__}"}
 
 
 def _readiness_cutover_check(*, production: bool) -> dict[str, object]:
@@ -2942,6 +3079,10 @@ async def _provider_coverage_readiness_check(*, production: bool) -> dict[str, o
     }
 
 
+class _EngineHeartbeatMissing(Exception):
+    """The engine has published no recent cycle heartbeat (key absent or unstamped)."""
+
+
 @app.get("/ready")
 @app.get("/readyz")
 async def _readyz_endpoint(response: Response) -> dict[str, object]:
@@ -2995,6 +3136,12 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
     try:
         from engine.ml import get_model_integrity_status
         ml_calibration = get_model_integrity_status(ensure_loaded=True)
+        try:
+            from ml.lifecycle_status import record_champion
+
+            record_champion(ml_calibration)
+        except Exception:
+            pass
         if not production:
             ml_calibration = {**ml_calibration, "ok": True, "required": False}
         else:
@@ -3032,6 +3179,7 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
         "outcome_projection": outcome_projection,
         "performance_ledger": performance_ledger,
         "ml_calibration": ml_calibration,
+        "ml_lifecycle": _ml_lifecycle_check(),
     }
 
     # Secret-safe AI provider observability. OpenAI is optional by default
@@ -3064,6 +3212,69 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
             "detail": f"provider_status_failed:{type(exc).__name__}",
         }
 
+    # Telegram update queue (10 Dec 2026). Informational only: it never fails readiness (a deploy
+    # waits on /readyz), but it makes a backlog like the owner's "telegram_updates oldest item is
+    # 126 min old" alert visible and verifiable without server log access.
+    try:
+        queue_age_limit = max(60.0, float(os.getenv("OWNER_ALERT_QUEUE_AGE_SECONDS", "300") or 300))
+        snapshot = await asyncio.wait_for(_webhook_stream.snapshot(), timeout=2.0) if _webhook_stream.configured else {
+            "configured": False}
+        oldest = snapshot.get("oldest_age_seconds")
+        workers_alive = sum(1 for task in _webhook_dispatch_workers if not task.done())
+        checks["telegram_queue"] = {
+            "ok": True,
+            "required": False,
+            "detail": ("backlog" if oldest is not None and float(oldest) > queue_age_limit else
+                       "no_workers" if not workers_alive else "flowing"),
+            "backend": "redis_stream" if _use_redis_webhook_queue else "in_process",
+            "workers_alive": workers_alive,
+            "workers_busy": len(_webhook_worker_busy),
+            "longest_busy_seconds": round(max((time.monotonic() - started for _, started in
+                                               list(_webhook_worker_busy.values())), default=0.0), 1),
+            "in_process_queued": int(_webhook_dispatch_queue.qsize()) if _webhook_dispatch_queue is not None else 0,
+            "held_until_bot_ready": len(_pending_webhook_updates),
+            "age_limit_seconds": queue_age_limit,
+            **{k: v for k, v in snapshot.items() if k != "configured"},
+            "stream_configured": bool(snapshot.get("configured")),
+        }
+    except Exception as exc:
+        checks["telegram_queue"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
+    # Signal funnel per asset class (10 Dec 2026): why candidates are not issued, and what was
+    # delivered in the last 24 h. Informational, cached, computed in the background.
+    try:
+        from observability.signal_funnel import cached_snapshot as _funnel_snapshot
+
+        checks["signal_funnel"] = {"ok": True, "required": False, **_funnel_snapshot()}
+    except Exception as exc:
+        checks["signal_funnel"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
+    # News learning (10 Dec 2026): tracked setups around releases and the cells approved to trade
+    # through them (core/news_evidence.py). Informational.
+    try:
+        from core import news_evidence as _news_ev
+
+        _ne = _news_ev.snapshot()
+        _ne_cells = _ne.get("cells") or {}
+        checks["news_learning"] = {
+            "ok": True, "required": False, "mode": _news_ev.mode(),
+            "computed_age_seconds": (round(time.time() - float(_ne["computed_at"]), 1)
+                                     if _ne.get("computed_at") else None),
+            "tracked_rows": _ne.get("rows", 0),
+            "approved_cells": sorted(k for k, v in _ne_cells.items() if v.get("verdict") == "approved"),
+            "negative_cells": sorted(k for k, v in _ne_cells.items() if v.get("verdict") == "negative"),
+            "cells": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                      for k, v in sorted(_ne_cells.items(), key=lambda kv: -int(kv[1].get("n") or 0))[:20]},
+            "by_release": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                           for k, v in sorted((_ne.get("by_release") or {}).items(),
+                                              key=lambda kv: -int(kv[1].get("n") or 0))[:20]},
+            "by_context": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                           for k, v in sorted((_ne.get("by_context") or {}).items(),
+                                              key=lambda kv: -int(kv[1].get("n") or 0))[:30]},
+        }
+    except Exception as exc:
+        checks["news_learning"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
     distinct_redis = bool(state_url and delivery_url and state_url != delivery_url)
     allow_shared_dev = (
         not production
@@ -3092,21 +3303,93 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
                 "ok": False,
                 "detail": f"health_probe_failed:{type(exc).__name__}",
             }
-    pulse_required = production or _env_bool("WORKER_ENGINE_PULSE_ENABLED", True)
-    if pulse_required:
+    # Traffic readiness depends on the engine's actual cycle heartbeat, not
+    # the hourly owner/admin pulse. The latter is an observability/certification
+    # signal and can legitimately be absent during a fresh deployment.
+    engine_runtime_required = production or _runtime_environment_name() == "staging"
+    if engine_runtime_required:
         try:
-            from engine.admin_pulse import _engine_pulse_health
-            pulse_health = _engine_pulse_health()
-            checks["engine_pulse"] = {
-                "ok": bool(pulse_health.get("proven")),
-                "detail": str(pulse_health.get("status") or "missing"),
-                **pulse_health,
+            raw_cycle = state.get_sync("engine:last_cycle")
+            if isinstance(raw_cycle, (bytes, bytearray)):
+                raw_cycle = raw_cycle.decode("utf-8", errors="replace")
+            cycle = raw_cycle if isinstance(raw_cycle, dict) else json.loads(str(raw_cycle or "{}"))
+            if not isinstance(cycle, dict):
+                cycle = {}
+            stamp_raw = cycle.get("completed_at") or cycle.get("started_at")
+            if not stamp_raw:
+                # The engine publishes this key (TTL >= 60s) at every cycle stage.
+                # Its absence means no engine cycle has run recently: report that
+                # directly instead of failing the probe with a parse error.
+                raise _EngineHeartbeatMissing("engine_heartbeat_missing" if not cycle else "engine_heartbeat_unstamped")
+            stamp = datetime.fromisoformat(str(stamp_raw).replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age_seconds = max(0.0, (datetime.now(timezone.utc) - stamp.astimezone(timezone.utc)).total_seconds())
+            max_age = max(60.0, float(os.getenv("ENGINE_RUNTIME_HEARTBEAT_MAX_AGE_SECONDS", "300") or 300))
+            cycle_sha = str(cycle.get("git_sha") or "")
+            expected_sha = str(os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "")
+            sha_ok = not expected_sha or cycle_sha == expected_sha
+            status_ok = str(cycle.get("status") or "") in {
+                "started",
+                "market_data_fetched",
+                "pipeline_in_progress",
+                "completed",
+            }
+            checks["engine_runtime"] = {
+                "ok": bool(status_ok and age_seconds <= max_age and sha_ok),
+                "detail": str(cycle.get("status") or "missing"),
+                "heartbeat_age_seconds": age_seconds,
+                "maximum_age_seconds": max_age,
+                "cycle": cycle.get("cycle"),
+                "git_sha": cycle_sha or None,
+                "release_match": sha_ok,
+            }
+            if cycle.get("status") == "skipped":
+                # Alive but not working: name the early exit instead of a bare status.
+                checks["engine_runtime"]["skip_reason"] = str(cycle.get("skip_reason") or "unknown")
+                checks["engine_runtime"]["next_attempt_in_seconds"] = cycle.get("next_attempt_in_seconds")
+            if cycle.get("status") == "stalled":
+                checks["engine_runtime"]["stall_stage"] = str(cycle.get("stall_stage") or "unknown")
+                checks["engine_runtime"]["stall_age_seconds"] = cycle.get("stall_age_seconds")
+                checks["engine_runtime"]["action"] = (
+                    "The engine loop stopped progressing; its log has the stuck call's stack. "
+                    "Restart the engine service if it did not restart itself."
+                )
+        except _EngineHeartbeatMissing as missing:
+            checks["engine_runtime"] = {
+                "ok": False,
+                "detail": str(missing),
+                "heartbeat_age_seconds": None,
+                "action": "No engine cycle heartbeat: confirm the engine service is deployed, running and "
+                "connected to the state Redis; inspect its logs before restarting.",
             }
         except Exception as exc:
-            checks["engine_pulse"] = {
+            checks["engine_runtime"] = {
                 "ok": False,
                 "detail": f"health_probe_failed:{type(exc).__name__}",
+                "heartbeat_age_seconds": None,
             }
+
+    # Admin pulse stays visible but is non-blocking unless explicitly required
+    # by an operational policy. Its own certification gate remains separate.
+    pulse_required = _env_bool("READINESS_REQUIRE_ENGINE_PULSE", False)
+    try:
+        from engine.admin_pulse import _engine_pulse_health
+        pulse_health = _engine_pulse_health()
+        checks["engine_pulse"] = {
+            "ok": bool(pulse_health.get("proven")) if pulse_required else True,
+            "required": pulse_required,
+            "detail": str(pulse_health.get("status") or "missing"),
+            **pulse_health,
+        }
+        if not pulse_required:
+            checks["engine_pulse"]["ok"] = True
+    except Exception as exc:
+        checks["engine_pulse"] = {
+            "ok": not pulse_required,
+            "required": pulse_required,
+            "detail": f"health_probe_failed:{type(exc).__name__}",
+        }
     if str(os.getenv("TELEGRAM_BOT_TOKEN") or "").strip():
         checks["telegram"] = {
             "ok": bool(_bot_ready and _bot_application is not None),
@@ -3143,7 +3426,15 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
             signature != _LAST_READINESS_FAILURE_SIGNATURE
             or now - _LAST_READINESS_FAILURE_LOG_MONO >= 30.0
         ):
-            logger.warning("[readyz] degraded checks=%s", signature)
+            # Name the failing checks first: the full payload is ~10 kB and log
+            # shippers cut it at ~1.5 kB, which hid the cause (9 Nov 2026).
+            failing = {
+                name: {k: value.get(k) for k in ("detail", "status", "error", "reason") if value.get(k) is not None}
+                for name, value in checks.items()
+                if isinstance(value, dict) and value.get("ok") is False
+            }
+            logger.warning("[readyz] degraded failing=%s checks=%s",
+                           json.dumps(failing, sort_keys=True, default=str)[:900], signature)
             _LAST_READINESS_FAILURE_SIGNATURE = signature
             _LAST_READINESS_FAILURE_LOG_MONO = now
     deployed_revision = database.get("revision") or database.get("deployed_revision")

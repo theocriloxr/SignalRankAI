@@ -33,6 +33,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("link", "Link an app-created account to Telegram", "FREE", "Account"),
     CommandSpec("devices", "Review signed-in application sessions", "FREE", "Account"),
     CommandSpec("security", "Review account security guidance", "FREE", "Account"),
+    CommandSpec("privacy", "Deletion review status; export and delete on the web", "FREE", "Account"),
     CommandSpec("pricing", "View current plans and prices", "FREE", "Account"),
     CommandSpec("upgrade", "Subscribe or change plan", "FREE", "Account"),
     CommandSpec("tiers", "Compare Free, Premium, and VIP access", "FREE", "Account"),
@@ -50,11 +51,18 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("paper_settings", "Control automatic paper entries and risk", "FREE", "Paper trading"),
     CommandSpec("paper_close_all", "Close all virtual positions with confirmation", "FREE", "Paper trading"),
     CommandSpec("paper_reset", "Reset paper history with explicit confirmation", "FREE", "Paper trading"),
+    CommandSpec("watchlist", "Your watchlists, shared with the web app", "FREE", "Workspace"),
+    CommandSpec("journal", "Your private trade journal, shared with the web app", "FREE", "Workspace"),
     CommandSpec("invite", "Get your referral link", "FREE", "Referrals"),
     CommandSpec("referral_leaderboard", "View the referral leaderboard", "FREE", "Referrals"),
     CommandSpec("referral_rewards", "View your referral rewards", "FREE", "Referrals"),
     CommandSpec("support", "Contact support and report a problem", "FREE", "Support"),
     CommandSpec("faq", "Read common product questions", "FREE", "Support"),
+    CommandSpec("track_record", "Every delivered signal's result, misses included", "FREE", "Analytics"),
+    CommandSpec("check_trade", "Check a trade you plan to take: chance, risks, order type", "FREE", "Analytics"),
+    CommandSpec("my_ideas", "Your analysed trade ideas and how they ended", "FREE", "Analytics"),
+    CommandSpec("lessons", "What the bot has learned from every resolved trade", "FREE", "Analytics"),
+    CommandSpec("why", "Why a signal worked or failed, and what to change next time", "FREE", "Analytics"),
     CommandSpec("disclaimer", "Read the financial-risk disclaimer", "FREE", "Support"),
     CommandSpec("myid", "Show your Telegram ID and tier", "FREE", "Support"),
     CommandSpec("language", "Change notification language", "FREE", "Preferences"),
@@ -67,6 +75,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("dashboard", "Open your analytics dashboard", "PREMIUM", "Analytics"),
     CommandSpec("portfolio", "View active signals and exposure", "PREMIUM", "Analytics"),
     CommandSpec("mission", "Open Signal Mission Control", "PREMIUM", "Analytics"),
+    CommandSpec("quality", "Why signals were issued or rejected, by strategy and asset", "PREMIUM", "Analytics"),
     CommandSpec("risk", "View or update risk guidance", "PREMIUM", "Preferences"),
     CommandSpec("alerts", "Configure TP, SL, and quiet-hour alerts", "PREMIUM", "Preferences"),
     CommandSpec("filter", "Set score, R/R, asset, and regime filters", "PREMIUM", "Preferences"),
@@ -82,6 +91,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("mystats", "View broker execution statistics", "PREMIUM", "Broker"),
     CommandSpec("referral", "View your referral code and statistics", "PREMIUM", "Referrals"),
     CommandSpec("cancel", "Turn off subscription auto-renewal", "PREMIUM", "Account"),
+    CommandSpec("apikey", "View your API keys and webhooks (manage on the web)", "PREMIUM", "Account"),
     # VIP
     CommandSpec("simulate", "Simulate using your confirmed delivered outcomes", "VIP", "VIP analytics"),
     CommandSpec("setrisk", "Set the execution preflight risk percentage", "VIP", "VIP controls"),
@@ -104,7 +114,9 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("engine_debug", "Inspect the signal engine pipeline", "ADMIN", "Admin"),
     CommandSpec("assets", "Inspect enabled assets and capabilities", "ADMIN", "Admin"),
     CommandSpec("release_guard", "Check launch safety gates", "ADMIN", "Admin"),
+    CommandSpec("account_merges", "Review pending Telegram/web account merges", "ADMIN", "Admin"),
     CommandSpec("adaptive_status", "Inspect adaptive profiles and lifecycle", "ADMIN", "Adaptive"),
+    CommandSpec("research", "Inspect immutable trials and validation evidence", "ADMIN", "Adaptive"),
     CommandSpec("adaptive_pause", "Pause adaptive learning and weighting", "ADMIN", "Adaptive"),
     CommandSpec("adaptive_resume", "Resume adaptive learning", "ADMIN", "Adaptive"),
     CommandSpec("adaptive_promote", "Promote an evidence-qualified profile", "ADMIN", "Adaptive"),
@@ -121,6 +133,11 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("ai_test", "Verify the OpenAI Responses API connection", "OWNER", "Owner"),
     CommandSpec("broadcast", "Send an owner announcement", "OWNER", "Owner"),
     CommandSpec("performance_rebuild", "Run bounded performance projection rebuild", "OWNER", "Owner"),
+    CommandSpec("stale_tick_relabel", "Review and apply the stale-tick shadow label correction", "OWNER", "Owner"),
+    CommandSpec("delivery_latency", "Where signal delivery time goes, by class and timeframe", "OWNER", "Owner"),
+    CommandSpec("verify_email_campaign", "Ask unverified users to verify their email (send to confirm)", "OWNER", "Owner"),
+    CommandSpec("ml_status", "ML model age, last training run and why it was not replaced", "OWNER", "Owner"),
+    CommandSpec("ml_retrain", "Start an ML training run now (same gates)", "OWNER", "Owner"),
     CommandSpec("performance_audit", "Audit performance projection integrity", "OWNER", "Owner"),
     CommandSpec("outcome_rebuild", "Run bounded outcome and outbox rebuild", "OWNER", "Owner"),
     CommandSpec("outcome_audit", "Audit outcome projection and notification state", "OWNER", "Owner"),
@@ -151,15 +168,39 @@ def normalized_tier(tier: str | None) -> str:
     return value if value in {"FREE", "PREMIUM", "VIP", "PROFESSIONAL", "INSTITUTIONAL", "ADMIN", "OWNER"} else "FREE"
 
 
+# Telegram Bot API supports at most 100 commands in a menu scope.
+MENU_LIMIT = 100
+# Customer onboarding, buying, referral and setup commands an operator rarely needs in the
+# menu. Without this, an owner's menu (123 commands) was cut in catalogue order and lost the
+# owner's own controls (kill_switch, system_health, queue_status, ...). /help still lists all.
+OPERATOR_MENU_OMIT = frozenset({
+    "start", "about", "app", "login_code", "link", "security", "privacy", "pricing", "upgrade", "tiers",
+    "invite", "referral_leaderboard", "referral_rewards", "referral", "faq", "disclaimer", "language",
+    "cancel", "paper_reset", "paper_close_all", "profile", "connect_broker", "mt5_link", "setlot", "early",
+    "report", "track_record", "elite", "my_ideas", "setrisk", "simulate", "apikey", "mystats",  # 9-10 Nov 2026: room for new owner commands; /help still lists them
+})
+
+
 def visible_commands(tier: str | None, *, botfather_only: bool = False) -> list[CommandSpec]:
+    """Commands this tier may see; the Telegram menu (``botfather_only``) is capped at MENU_LIMIT."""
     current = normalized_tier(tier)
     current_rank = tier_rank(current)
+    operator_rank = tier_rank("ADMIN")
     specs = [
         spec for spec in COMMANDS
         if tier_rank(spec.tier) <= current_rank and (spec.botfather or not botfather_only)
     ]
-    # Telegram Bot API supports at most 100 commands in a scope.
-    return specs[:100]
+    if not botfather_only or len(specs) <= MENU_LIMIT:
+        return specs
+    if current_rank >= operator_rank:
+        specs = [spec for spec in specs if spec.name not in OPERATOR_MENU_OMIT]
+    if len(specs) > MENU_LIMIT:
+        # Still too many: operator commands first, then customer commands in catalogue order.
+        operator = [spec.name for spec in specs if tier_rank(spec.tier) >= operator_rank][:MENU_LIMIT]
+        customer = [spec.name for spec in specs if tier_rank(spec.tier) < operator_rank]
+        keep = set(operator) | set(customer[:max(0, MENU_LIMIT - len(operator))])
+        specs = [spec for spec in specs if spec.name in keep]
+    return specs
 
 
 def botfather_commands(tier: str | None) -> list[tuple[str, str]]:
@@ -187,6 +228,6 @@ def command_description(name: str) -> str:
 
 
 __all__ = [
-    "COMMANDS", "CommandSpec", "botfather_commands", "command_description",
+    "COMMANDS", "CommandSpec", "MENU_LIMIT", "OPERATOR_MENU_OMIT", "botfather_commands", "command_description",
     "grouped_help", "normalized_tier", "visible_commands",
 ]

@@ -41,17 +41,26 @@ def _get_user_tier(user_tier: str | None) -> str:
 		return TIER_PREMIUM
 	return TIER_FREE
 
-def _should_send_signal_for_tier(user_tier: str, score: float) -> bool:
-	"""Check if signal should be sent to this tier based on quality."""
+def _tier_min_score(user_tier: str) -> float | None:
+	"""Tier minimum score; None for owner/admin."""
 	raw_tier = str(user_tier or "free").lower().strip()
 	if raw_tier in {TIER_ADMIN, TIER_OWNER}:
-		return True
+		return None
 	tier = _get_user_tier(user_tier)
 	try:
-		min_score = float(TIER_SCORE_THRESHOLDS.get(tier, 70) or 70)
+		return float(TIER_SCORE_THRESHOLDS.get(tier, 70) or 70)
 	except Exception:
-		min_score = 70.0
-	return float(score or 0) >= min_score
+		return 70.0
+
+
+def _should_send_signal_for_tier(user_tier: str, score: float) -> bool:
+	"""Check if signal should be sent to this tier based on quality."""
+	min_score = _tier_min_score(user_tier)
+	if min_score is None:
+		return True
+	from core.signal_quality_gate import meets_tier_score
+
+	return meets_tier_score(score, min_score)
 
 def _risk_suggestion(score: float | int | None) -> str:
 	try:
@@ -645,6 +654,10 @@ def format_signal(signal, display_tier: str | None = None, limited: bool = False
 	score = resolve_score_percent(signal) or 0.0
 	if not _should_send_signal_for_tier(actual_tier, score):
 		return None
+	min_score = _tier_min_score(actual_tier)
+	if min_score is not None and score < min_score and not (signal or {}).get("score_floor_advisory"):
+		# Delivered below the tier floor because the floor is advisory: the card says PAPER ONLY.
+		signal = {**(signal or {}), "score_floor_advisory": f"score {score:.1f} < {min_score:.1f} (tier minimum)"}
 	from core.signal_identity import SIGNAL_ID_LABEL, signal_id_line
 
 	def _with_signal_id(value):
@@ -1001,12 +1014,6 @@ def format_signal_premium_new(signal: dict) -> str:
 	lines.append(f"Expected Hold: {expected_duration}")
 	if signal.get("trade_type"):
 		lines.append(f"Trade Type: {signal.get('trade_type')}")
-	if signal.get("trade_health") is not None:
-		lines.append(f"Trade Health: {float(signal.get('trade_health') or 0):.1f}%")
-	if signal.get("probability_tp_today") is not None:
-		_method = str(signal.get("probability_tp_today_method") or "").lower()
-		_label = "TP1 by 24h estimate" if _method.startswith("heuristic_") else "TP1 by 24h probability"
-		lines.append(f"{_label}: {float(signal.get('probability_tp_today') or 0):.1f}%")
 	if price_context:
 		lines.append(f"┃ {price_context}")
 	elif current_price:
@@ -1025,10 +1032,10 @@ def format_signal_premium_new(signal: dict) -> str:
 
 	# Add profit/loss expectations
 	if expected_profit is not None:
-		lines.append(f"┃ Expected Profit: +{expected_profit:.2f}%")
+		lines.append(f"┃ Move to final target: +{expected_profit:.2f}%")
 	if expected_loss is not None:
 		loss_display = expected_loss if expected_loss < 0 else -abs(expected_loss)
-		lines.append(f"┃ Expected Loss: {loss_display:.2f}%")
+		lines.append(f"┃ Move to stop: {loss_display:.2f}%")
 
 	# Compute RR if still missing
 	if rr_ratio is None:
@@ -1194,12 +1201,6 @@ def format_signal_vip_new(signal: dict) -> str:
 	lines.append(f"Expected Hold: {expected_duration}")
 	if signal.get("trade_type"):
 		lines.append(f"Trade Type: {signal.get('trade_type')}")
-	if signal.get("trade_health") is not None:
-		lines.append(f"Trade Health: {float(signal.get('trade_health') or 0):.1f}%")
-	if signal.get("probability_tp_today") is not None:
-		_method = str(signal.get("probability_tp_today_method") or "").lower()
-		_label = "TP1 by 24h estimate" if _method.startswith("heuristic_") else "TP1 by 24h probability"
-		lines.append(f"{_label}: {float(signal.get('probability_tp_today') or 0):.1f}%")
 	if price_context:
 		lines.append(f"┃ {price_context}")
 	elif current_price:
@@ -1207,14 +1208,16 @@ def format_signal_vip_new(signal: dict) -> str:
 	lines.append("┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫")
 	lines.append(f"┃ Stop Loss: {_format_price(stop_loss, asset)}")
 	
-	# Add multiple TPs
+	# Close fractions are the published exit plan, the same ones outcome accounting uses.
+	from core.partial_exit_accounting import planned_exit_fractions
+	_f1, _f2, _f3 = planned_exit_fractions()
 	if len(tp_levels) >= 3:
-		lines.append(f"┃ TP1: {_format_price(tp_levels[0], asset)} (33%)")
-		lines.append(f"┃ TP2: {_format_price(tp_levels[1], asset)} (33%)")
-		lines.append(f"┃ TP3: {_format_price(tp_levels[2], asset)} (34%)")
+		lines.append(f"┃ TP1: {_format_price(tp_levels[0], asset)} (close {_f1:.0%})")
+		lines.append(f"┃ TP2: {_format_price(tp_levels[1], asset)} (close {_f2:.0%})")
+		lines.append(f"┃ TP3: {_format_price(tp_levels[2], asset)} (close {_f3:.0%})")
 	elif len(tp_levels) == 2:
-		lines.append(f"┃ TP1: {_format_price(tp_levels[0], asset)} (50%)")
-		lines.append(f"┃ TP2: {_format_price(tp_levels[1], asset)} (50%)")
+		lines.append(f"┃ TP1: {_format_price(tp_levels[0], asset)} (close {_f1:.0%})")
+		lines.append(f"┃ TP2: {_format_price(tp_levels[1], asset)} (close {1 - _f1:.0%})")
 	elif len(tp_levels) == 1:
 		lines.append(f"┃ Target: {_format_price(tp_levels[0], asset)}")
 	else:
@@ -1222,10 +1225,10 @@ def format_signal_vip_new(signal: dict) -> str:
 	
 	# Add profit/loss expectations
 	if expected_profit is not None:
-		lines.append(f"┃ Expected Profit: +{expected_profit:.2f}%")
+		lines.append(f"┃ Move to final target: +{expected_profit:.2f}%")
 	if expected_loss is not None:
 		loss_display = expected_loss if expected_loss < 0 else -abs(expected_loss)
-		lines.append(f"┃ Expected Loss: {loss_display:.2f}%")
+		lines.append(f"┃ Move to stop: {loss_display:.2f}%")
 
 	# Compute RR if still missing
 	if rr_ratio is None:

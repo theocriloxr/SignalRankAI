@@ -145,6 +145,10 @@ def _candle_price_action_lines(
     except Exception:
         pass
 
+    parts = evidence.get("evidence_components") if isinstance(evidence.get("evidence_components"), dict) else {}
+    labels = {"body": "Body", "wick": "Wick", "close": "Close", "location": "Location", "structure": "Structure",
+              "volume": "Volume", "follow_through": "Follow-through"}
+    breakdown = " • ".join(f"{labels.get(k, k)} {float(v):.0f}" for k, v in parts.items()) if parts else ""
     lines = [
         f"🕯️ <b>Price Action Evidence: {score:.0f}/100</b> (evidence, not proof)",
         _h(
@@ -152,6 +156,9 @@ def _candle_price_action_lines(
             f"Wicks: upper {upper_pct:.0f}% / lower {lower_pct:.0f}% • Rejection: {rejection}"
         ),
     ]
+    if breakdown:
+        # How the score was calculated: each graded component 0-100 (10 Nov 2026).
+        lines.append(_h(f"Score parts: {breakdown}"))
     if detailed:
         lines.append(
             _h(
@@ -289,6 +296,158 @@ def _build_tp_fallbacks(
     return out
 
 
+def _real_tp_levels(signal: DictType[str, Any], raw: Any) -> List[float]:
+    """Targets the signal really carries, on the profit side of entry, in order.
+
+    Until 6 Nov 2026 the Premium and VIP cards filled missing levels with
+    ``_build_tp_fallbacks`` (2x and 3x the TP1 distance). ADX Trend signals
+    carry one stored target, so cards showed a TP2 "close 25%" and a TP3
+    R:R 1:10.8 that no tracker followed; the booked result (+1.79R: half at
+    TP1, the rest at the protected stop) then contradicted the card.
+    """
+    entry = _safe_float(signal.get("entry"))
+    is_long = str(signal.get("direction") or "long").strip().lower() in ("long", "buy", "bullish")
+    out: List[float] = []
+    for value in _parse_tp_levels(raw):
+        level = _safe_float(value)
+        if level is None or level <= 0:
+            continue
+        if entry is not None and ((is_long and level <= entry) or (not is_long and level >= entry)):
+            continue
+        out.append(level)
+    return sorted(set(out), reverse=not is_long)
+
+
+def _money_plan_lines(signal: DictType[str, Any], tp_levels: List[float]) -> List[str]:
+    """Money figures for the size shown on the card (engine.signal_calculations)."""
+    size = _safe_float(signal.get("suggested_position_size") or signal.get("position_size") or signal.get("lot_size"))
+    if size is None or size <= 0:
+        return []
+    try:
+        from engine.signal_calculations import calculate_money_plan
+
+        plan = calculate_money_plan(dict(signal, take_profit=tp_levels), position_size=size)
+    except Exception:
+        plan = None
+    if not plan:
+        return []
+    labels = {"stop_first": "stop", "tp1_then_entry": "TP1 then entry", "tp2_then_entry": "TP2 then entry",
+              "tp3_planned_closes": "TP3 with planned closes"}
+    paths = " • ".join(f"{labels.get(p['path'], p['path'])} {'+' if p['money'] >= 0 else '−'}${abs(p['money']):,.2f}"
+                       for p in plan["paths"])
+    full = plan["targets"][0]["profit_if_all_closed"] if plan["targets"] else None
+    full_text = f" • all closed at TP1 +${full:,.2f}" if full is not None else ""
+    return [
+        f"💵 At the suggested size: ${plan['risk_amount']:,.2f} at risk, position value ${plan['position_value']:,.2f}",
+        f"💵 Result: {paths}{full_text} (before fees and slippage)",
+    ]
+
+
+def _fmt_r(value: float) -> str:
+    return f"{value:+.2f}R"
+
+
+def _plan_math_lines(signal: DictType[str, Any], entry: Any, stop_loss: Any, tp_levels: List[float],
+                     asset: Any) -> List[str]:
+    """The result each path books, from the same accounting the ledger uses.
+
+    ``core.partial_exit_accounting`` closes ``planned_exit_fractions()`` at TP1
+    and TP2 and moves the stop to entry after TP1; the final target closes the
+    remainder. Showing these figures keeps the card and the booked outcome
+    in agreement.
+    """
+    try:
+        from core.partial_exit_accounting import calculate_partial_exit_result, planned_exit_fractions
+    except Exception:
+        return []
+    entry_f, stop_f = _safe_float(entry), _safe_float(stop_loss)
+    if entry_f is None or stop_f is None or not tp_levels or entry_f == stop_f:
+        return []
+    direction = str(signal.get("direction") or "long")
+    risk = abs(entry_f - stop_f)
+    is_short = direction.strip().lower() in ("short", "sell", "bearish")
+    rrs = [((entry_f - t) if is_short else (t - entry_f)) / risk for t in tp_levels[:3]]
+    f1, f2, runner = planned_exit_fractions()
+    paths = ["stop first -1.00R"]
+    for stage in (1, 2):
+        if len(tp_levels) < stage:
+            break
+        result = calculate_partial_exit_result(entry=entry_f, stop_loss=stop_f, take_profit=tp_levels,
+                                               direction=direction, highest_tp=stage)
+        if result is not None:
+            paths.append(f"TP{stage} then stop at entry {_fmt_r(result.realized_r)}")
+    if len(tp_levels) >= 3:
+        # Following the plan (f1 at TP1, f2 at TP2, the runner at TP3). The
+        # outcome ledger records a TP3 at the full move to TP3; both are shown
+        # so the card never disagrees with /performance.
+        full = f1 * rrs[0] + f2 * rrs[1] + runner * rrs[2]
+        paths.append(f"TP3 {_fmt_r(full)} with the planned closes (recorded as TP3 {_fmt_r(rrs[2])})")
+    lines = ["📐 Plan result: " + " • ".join(paths)]
+    ladder = signal.get("target_ladder")
+    if isinstance(ladder, dict) and int(ladder.get("authored_targets") or 0) in (1, 2):
+        authored = int(ladder["authored_targets"])
+        added = "TP2 and TP3" if authored == 1 else "TP3"
+        step = _safe_float(ladder.get("step_r")) or 1.0
+        lines.append(f"🪜 The strategy set TP{'1' if authored == 1 else '1-2'}; {added} are {step:g}R steps beyond it. "
+                     "Every target is tracked, on paper trades too.")
+    if len(tp_levels) < 3:
+        open_share = 1.0 - f1 - (f2 if len(tp_levels) >= 2 else 0.0)
+        if open_share > 0:
+            lines.append(
+                f"ℹ️ After TP{len(tp_levels)} the remaining {open_share:.0%} has no further target: "
+                "it closes at the protected stop (entry) or the time limit."
+            )
+    lines.append("🔔 Halfway to TP1 you get an alert that you can move the stop to entry (optional; "
+                 "the recorded result follows the plan above).")
+    lines.extend(_money_plan_lines(signal, tp_levels))
+    try:
+        # Order type (market / limit / stop / stop-limit) and the pip/risk breakdown (10 Nov 2026).
+        from engine.order_plan import order_plan_lines
+
+        lines.extend(_h(line) for line in order_plan_lines(
+            dict(signal, take_profit=tp_levels), fmt=lambda value: _fmt_price_clean(value, asset)))
+    except Exception:
+        pass
+    current = _safe_float(signal.get("current_price") or signal.get("live_price"))
+    if current is not None and current > 0 and abs(current - entry_f) / entry_f > 0.0005:
+        first = tp_levels[0]
+        past_target = (current <= first) if is_short else (current >= first)
+        past_stop = (current >= stop_f) if is_short else (current <= stop_f)
+        price_text = _fmt_price_clean(current, asset)
+        if past_target or past_stop:
+            lines.append(f"📍 Now {price_text}: already past the {'first target' if past_target else 'stop'}; "
+                         "do not enter on this plan.")
+        else:
+            reward = (current - first) if is_short else (first - current)
+            stop_gap = (stop_f - current) if is_short else (current - stop_f)
+            if stop_gap > 0:
+                lines.append(f"📍 Now {price_text}: R/R to TP1 from this price 1:{reward / stop_gap:.2f}")
+                moved_r = ((entry_f - current) if is_short else (current - entry_f)) / risk
+                if moved_r >= 0.25:
+                    # Owner finding, 8 Nov 2026: entries "arrive late". When
+                    # price has already run toward TP1, chasing it shrinks the
+                    # R/R; the tracker keeps waiting for an entry touch until
+                    # the signal expires, so a limit order keeps the plan.
+                    lines.append(
+                        f"⏳ Price is {moved_r:.2f}R past entry. To keep the planned R/R, use a limit order at "
+                        f"{_fmt_price_clean(entry_f, asset)}; the signal is tracked until it expires."
+                    )
+    return lines
+
+
+def _broker_line(signal: DictType[str, Any]) -> Optional[str]:
+    """Owner uses FundedNext (9 Nov 2026): say when the instrument is on the configured prop firm."""
+    try:
+        from core.broker_universe import is_broker_asset, profile_label
+
+        asset = str(signal.get("asset") or signal.get("symbol") or "")
+        if asset and is_broker_asset(asset):
+            return f"🏦 Tradable on {_h(profile_label())} (check the symbol name in your platform)"
+    except Exception:
+        return None
+    return None
+
+
 def _safe_float(value: Any) -> Optional[float]:
     try:
         return float(value)
@@ -421,31 +580,43 @@ def _freshness_text(signal: DictType[str, Any]) -> str:
     if age_seconds is None:
         age_text = _signal_age_text(signal)
         return age_text or "Live"
-    if age_seconds <= 60:
-        return "Live"
-    if age_seconds <= 300:
-        return "Fresh"
-    if age_seconds <= 900:
-        return "Warm"
-    return "Aging"
+    # Market-data age is judged against the chart's bar length (owner report,
+    # 9 Nov 2026: a 1h JPM card said "Aging" at age 0m because 16-minute-old
+    # data crossed a fixed 15-minute line; on a 1h chart that is normal).
+    bar = _bar_seconds(signal.get("timeframe"))
+    if age_seconds <= max(60.0, bar * 0.1):
+        label = "Live"
+    elif age_seconds <= max(300.0, bar * 0.5):
+        label = "Fresh"
+    elif age_seconds <= max(900.0, bar * 1.0):
+        label = "Warm"
+    else:
+        label = "Aging"
+    minutes = int(age_seconds // 60)
+    return f"{label} (market data {minutes} min old)" if minutes >= 1 else label
+
+
+def _bar_seconds(timeframe: Any) -> float:
+    text = str(timeframe or "").strip().lower()
+    try:
+        if text.endswith("m"):
+            return float(text[:-1]) * 60.0
+        if text.endswith("h"):
+            return float(text[:-1]) * 3600.0
+        if text.endswith("d"):
+            return float(text[:-1]) * 86400.0
+    except ValueError:
+        pass
+    return 3600.0
 
 
 def _score_blurb(signal: DictType[str, Any]) -> str:
     score = resolve_score_percent(signal) or 0.0
     probability = probability_for_public_display(signal)
     confluence = resolve_confluence_percent(signal)
-    parts: List[str] = []
-    strong_threshold = max(
-        float(TIER_SCORE_THRESHOLDS.get("vip", 75.0) or 75.0),
-        float(TIER_SCORE_THRESHOLDS.get("premium", 70.0) or 70.0),
-    )
-    mid_threshold = float(TIER_SCORE_THRESHOLDS.get("premium", 70.0) or 70.0)
-    if score >= strong_threshold:
-        parts.append("high-conviction")
-    elif score >= mid_threshold:
-        parts.append("strong setup")
-    else:
-        parts.append("qualified setup")
+    # Plain figures only: on production the score did not predict reaching TP1
+    # (AUC 0.489, 3 Nov 2026), so it is not described as conviction or strength.
+    parts: List[str] = [f"engine score {score:.0f}"]
     if probability.probability is not None:
         parts.append(f"calibrated {probability.probability * 100.0:.0f}%")
     if confluence is not None:
@@ -487,7 +658,9 @@ def _ai_review_text(signal: DictType[str, Any]) -> Optional[str]:
         reason = "quality checks passed"
 
     if local:
-        label = "Local AI fallback"
+        # Not an AI opinion: the external reviewer was unavailable (production,
+        # Nov 2026: OpenAI key rejected) and a local rule check scored the setup.
+        label = "Rule check (AI reviewer unavailable)"
     elif provider == "openai" or raw_reason.startswith("openai_"):
         label = "OpenAI"
     elif provider == "gemini" or raw_reason.startswith("gemini_"):
@@ -528,6 +701,15 @@ def _execution_mode(signal: DictType[str, Any]) -> str:
     return "manual"
 
 
+def _exit_fractions() -> tuple:
+    try:
+        from core.partial_exit_accounting import planned_exit_fractions
+
+        return planned_exit_fractions()
+    except Exception:
+        return 0.5, 0.25, 0.25
+
+
 def _tp_notes_for_execution(signal: DictType[str, Any]) -> List[str]:
     mode = _execution_mode(signal)
     if mode in {"broker_managed", "paper_managed"}:
@@ -542,15 +724,26 @@ def _tp_notes_for_execution(signal: DictType[str, Any]) -> List[str]:
             "(No automated close is active until that receipt arrives)",
             "(Manual management applies if execution is not confirmed)",
         ]
+    f1, f2, _runner = _exit_fractions()
     return [
-        "(Suggested close 50% &amp; move SL to BE)",
-        "(Suggested close 25%)",
+        f"(Suggested close {f1:.0%} &amp; move SL to BE)",
+        f"(Suggested close {f2:.0%})",
         "(Optional runner; manual execution)",
     ]
 
 
 def _execution_status_line(signal: DictType[str, Any]) -> str:
+    if signal.get("score_floor_advisory") and not bool(signal.get("ml_recovery_mode")):
+        return (
+            "Execution: PAPER ONLY — passed the setup-evidence filter below the quality-score "
+            "floor, so live broker execution is disabled"
+        )
     if bool(signal.get("ml_recovery_mode")):
+        if str(signal.get("ml_recovery_reason") or "") == "ml_advisory_mode":
+            return (
+                "Execution: PAPER ONLY — passed the setup-evidence filter; the ML model "
+                "is advisory, so live broker execution is disabled"
+            )
         return (
             "Execution: PAPER ONLY — serving-model recovery signal; "
             "live broker execution is disabled"
@@ -563,6 +756,24 @@ def _execution_status_line(signal: DictType[str, Any]) -> str:
     if mode == "auto_pending":
         return "Execution: Automatic entry requested — not active until a separate execution receipt"
     return "Execution: Manual — confirm trade and size yourself"
+
+def _setup_record_line(signal: DictType[str, Any]) -> str:
+    """The setup's real 60-day record, as measured: the truth, whatever the number."""
+    record = signal.get("segment_evidence")
+    if not isinstance(record, dict):
+        return ""
+    try:
+        trades, wins = int(record.get("trades") or 0), int(record.get("wins") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if trades <= 0:
+        return ""
+    line = f"📈 Setup record (60 days): {wins:,} of {trades:,} similar setups reached TP1 ({wins / trades:.0%})."
+    breakeven = record.get("breakeven")
+    if isinstance(breakeven, (int, float)) and breakeven > 0:
+        line += f" This plan breaks even at {breakeven:.0%}."
+    return line
+
 
 def _best_rr(signal: DictType[str, Any], entry: Any, stop_loss: Any, tp_levels: List[float]) -> Optional[float]:
     """Prefer actual target-derived R/R over profile minimum placeholders."""
@@ -639,8 +850,9 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
     volatility = _h(_volatility_label(signal))
     entry = signal.get("entry")
     sl = signal.get("stop_loss")
-    tp_levels = _parse_tp_levels(signal.get("take_profit") or signal.get("tp_levels"))
-    tp_levels = _build_tp_fallbacks(signal, tp_levels, min_levels=2)
+    # Only the targets the signal really carries: these are the levels the
+    # lifecycle tracker follows and the ledger books (see _plan_math_lines).
+    tp_levels = _real_tp_levels(signal, signal.get("take_profit") or signal.get("tp_levels"))
     rr_calc = _compute_rr(entry, sl, tp_levels[-1] if tp_levels else None)
     expected_profit = _expected_move_pct(entry, tp_levels[-1] if tp_levels else None, signal.get("direction", "long"))
     expected_loss = _expected_move_pct(entry, sl, "short" if str(signal.get("direction", "long")).lower() in ("long", "buy") else "long")
@@ -665,7 +877,7 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
     lines += [
         "",
         "📊 <b>AI Analysis:</b>",
-        f"🤖 Signal Quality Score: {score_val:.1f}/100",
+        f"🤖 Engine score: {score_val:.1f}/100 (ranks setups; not a chance of winning)",
         f"⚠️ Volatility: {volatility}",
     ]
 
@@ -681,6 +893,12 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
     if ai_review:
         lines.append(f"🧠 AI Review: {_h(ai_review)}")
     lines.extend(_candle_price_action_lines(signal))
+    try:
+        from engine.rank_factors import rank_factor_lines
+
+        lines.extend(_h(line) for line in rank_factor_lines(signal)[:1])  # Premium: sub-scores; VIP adds drivers
+    except Exception:
+        pass
 
     lines += [
         "",
@@ -710,19 +928,25 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
         lines.append(f"⚖️ Risk/Reward: 1:{float(rr_tp1):.1f}")
 
     if expected_profit is not None:
-        lines.append(f"💰 Expected Profit: +{expected_profit:.2f}%")
+        lines.append(f"💰 Move to final target: +{expected_profit:.2f}%")
     if expected_loss is not None:
         loss_display = -abs(expected_loss)
-        lines.append(f"🛡️ Expected Loss: {loss_display:.2f}%")
+        lines.append(f"🛡️ Move to stop: {loss_display:.2f}%")
+    lines.extend(_h(line) for line in _plan_math_lines(signal, entry, sl, tp_levels, asset))
 
     strategy = signal.get("strategy_name") or signal.get("strategy")
     regime = signal.get("regime") or signal.get("market_regime")
     if strategy:
         lines.append(f"🧭 Strategy: {_h(str(strategy))}")
+    broker_line = _broker_line(signal)
+    if broker_line:
+        lines.append(broker_line)
     if regime:
         lines.append(f"🌍 Regime: {_h(str(regime))}")
     if suggested_size:
         lines.append(f"📦 Suggested Size: {_h(suggested_size)}")
+    if _setup_record_line(signal):
+        lines.append(_h(_setup_record_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")
@@ -796,8 +1020,7 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
 
     entry = signal.get("entry")
     sl = signal.get("stop_loss")
-    tp_levels = _parse_tp_levels(signal.get("tp_levels") or signal.get("take_profit"))
-    tp_levels = _build_tp_fallbacks(signal, tp_levels, min_levels=3)
+    tp_levels = _real_tp_levels(signal, signal.get("tp_levels") or signal.get("take_profit"))
     rr_calc = _compute_rr(entry, sl, tp_levels[-1] if tp_levels else None)
     expected_profit = _expected_move_pct(entry, tp_levels[-1] if tp_levels else None, signal.get("direction", "long"))
     expected_loss = _expected_move_pct(entry, sl, "short" if str(signal.get("direction", "long")).lower() in ("long", "buy") else "long")
@@ -829,7 +1052,7 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
     lines += [
         "",
         "📊 <b>AI Analysis:</b>",
-        f"🤖 Signal Quality Score: {score_val:.1f}/100",
+        f"🤖 Engine score: {score_val:.1f}/100 (ranks setups; not a chance of winning)",
     ]
 
     # Order Block — VIP exclusive
@@ -902,6 +1125,13 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
             f"risk and confluence checks passed for the {regime_text} regime."
         )
     lines.append(f"Why: {_h(_why_with_canonical_rr(str(why)[:180], rr_tp1, rr_tp_last, len(tp_levels)))}")
+    try:
+        # Why this rank: sub-scores and the factors that moved it (10 Nov 2026).
+        from engine.rank_factors import rank_factor_lines
+
+        lines.extend(_h(line) for line in rank_factor_lines(signal))
+    except Exception:
+        pass
 
     lines += [
         "",
@@ -940,10 +1170,11 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
         lines.append(f"⚖️ Risk/Reward: 1:{rr_calc:.1f}")
 
     if expected_profit is not None:
-        lines.append(f"💰 Expected Profit: +{expected_profit:.2f}%")
+        lines.append(f"💰 Move to final target: +{expected_profit:.2f}%")
     if expected_loss is not None:
         loss_display = -abs(expected_loss)
-        lines.append(f"🛡️ Expected Loss: {loss_display:.2f}%")
+        lines.append(f"🛡️ Move to stop: {loss_display:.2f}%")
+    lines.extend(_h(line) for line in _plan_math_lines(signal, entry, sl, tp_levels, asset))
 
     # Invalidation level
     invalidation = signal.get("invalidation") or signal.get("invalidation_level")
@@ -961,8 +1192,13 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
     strategy = signal.get("strategy_name") or signal.get("strategy")
     if strategy:
         lines.append(f"🧭 Strategy: {_h(str(strategy))}")
+    broker_line = _broker_line(signal)
+    if broker_line:
+        lines.append(broker_line)
     if suggested_size:
         lines.append(f"📦 Suggested Size: {_h(suggested_size)}")
+    if _setup_record_line(signal):
+        lines.append(_h(_setup_record_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")
@@ -976,8 +1212,42 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
     sig_id = signal.get("signal_id") or signal.get("id")
     if sig_id:
         lines.append(f"📌 Signal ID: {str(sig_id)[:12]}")
+    cornix = cornix_block(signal)
+    if cornix:
+        lines.append(cornix)
 
     return "\n".join(lines)
+
+
+def _plain(value: float) -> str:
+    """Plain decimal (no exponent) with every significant digit kept, as bots expect."""
+    text = f"{float(value):.12f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def cornix_block(signal: DictType[str, Any]) -> Optional[str]:
+    """Crypto levels in the text layout Telegram auto-trading bots such as Cornix parse (9 Nov 2026).
+
+    Copy it into a Cornix-connected channel to auto-execute on your exchange.
+    Crypto only, VIP only, and only when exact levels are visible.
+    """
+    if str(os.getenv("CORNIX_BLOCK_ENABLED", "1")).strip().lower() not in {"1", "true", "yes", "on"}:
+        return None
+    asset = str(signal.get("asset") or "").upper().replace("/", "")
+    if not asset.endswith(("USDT", "USDC")):
+        return None
+    entry, stop = _safe_float(signal.get("entry")), _safe_float(signal.get("stop_loss"))
+    targets = _real_tp_levels(signal, signal.get("take_profit") or signal.get("targets"))
+    if entry is None or stop is None or not targets:
+        return None
+    long_side = str(signal.get("direction") or "long").strip().lower() in ("long", "buy", "bullish")
+    quote = "USDT" if asset.endswith("USDT") else "USDC"
+    pair = f"{asset[: -len(quote)]}/{quote}"
+    body = [f"#{pair}", f"Signal Type: Regular ({'Long' if long_side else 'Short'})", "Entry Targets:",
+            f"1) {_plain(entry)}", "Take-Profit Targets:"]
+    body += [f"{i}) {_plain(level)}" for i, level in enumerate(targets[:3], 1)]
+    body += ["Stop Targets:", f"1) {_plain(stop)}"]
+    return "📋 Cornix-ready (copy into your Cornix-connected channel):\n<pre>" + _h("\n".join(body)) + "</pre>"
 
 
 # ---------------------------------------------------------------------------

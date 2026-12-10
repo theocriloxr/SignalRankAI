@@ -4,6 +4,7 @@ engine/admin_pulse.py
 Hourly admin pulse that computes engine health summary, including shadow regret
 metrics, and posts to owner/admin Telegram IDs.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,7 +25,10 @@ def _rejection_bucket(reason: str | None, decision: str | None = None) -> str:
         return "squeeze"
     if any(token in text for token in ("confluence", "microstructure", "liquidity", "spread", "volume", "orderflow")):
         return "microstructure"
-    if any(token in text for token in ("adx", "mtf", "regime", "session", "market_intelligence", "news", "volatility", "market_hours")):
+    if any(
+        token in text
+        for token in ("adx", "mtf", "regime", "session", "market_intelligence", "news", "volatility", "market_hours")
+    ):
         return "regime"
     if any(token in text for token in ("score", "threshold", "quality_score")):
         return "score"
@@ -54,6 +58,7 @@ def _decision_bucket(decision: str | None) -> str:
     if value in {"rejected", "skipped", "delayed", "suppressed"}:
         return "rejection"
     return f"decision_{value}" if value else "decision_unclassified"
+
 
 def _profile_from_timeframe(timeframe: str | None) -> str:
     tf = str(timeframe or "").strip().lower()
@@ -140,9 +145,7 @@ def _cycle_signal_drought_summary(stats: dict[str, Any]) -> list[str]:
             lines.append(f"- best pre-threshold score: {float(best_score):.2f}")
         except Exception:
             pass
-    recovery = str(os.getenv("ML_STARVATION_RECOVERY_ENABLED") or "").strip().lower() in {
-        "1", "true", "yes", "on"
-    }
+    recovery = str(os.getenv("ML_STARVATION_RECOVERY_ENABLED") or "").strip().lower() in {"1", "true", "yes", "on"}
     if recovery:
         lines.append(
             "- starvation recovery: enabled, PAPER-ONLY, broker execution prohibited, max "
@@ -152,6 +155,10 @@ def _cycle_signal_drought_summary(stats: dict[str, Any]) -> list[str]:
         lines.append("- bottleneck: ML admission; Telegram is waiting for an admitted signal")
     elif strict == 0:
         lines.append("- bottleneck: pre-ML candidate quality/consensus gates")
+    if _int("ml_forward_observations_disabled"):
+        lines.append("- challenger evidence: recording is disabled on the engine; forward qualification cannot progress")
+    if _int("ml_forward_observations_failed"):
+        lines.append("- challenger evidence: submission failed; inspect database and background worker health")
     return lines
 
 
@@ -171,22 +178,23 @@ def _cycle_rejection_buckets(cycle: dict[str, Any]) -> dict[str, int]:
         "score": _i("score_rejected"),
         "risk": _i("risk_failed") + _i("skipped_portfolio_exposure"),
         "dedupe": (
-            _i("skipped_open_limit_asset") + _i("skipped_open_limit_class")
-            + _i("skipped_cycle_cooldown") + _i("skipped_cycle_asset_cooldown")
-            + _i("skipped_db_cooldown") + _i("skipped_db_asset_cooldown")
+            _i("skipped_open_limit_asset")
+            + _i("skipped_open_limit_class")
+            + _i("skipped_cycle_cooldown")
+            + _i("skipped_cycle_asset_cooldown")
+            + _i("skipped_db_cooldown")
+            + _i("skipped_db_asset_cooldown")
             + _i("skipped_duplicate_trade")
         ),
         "data_unavailable": _i("no_candles") + _i("stale_data"),
         "generation_empty": _i("no_strategy_signals") + _i("no_consensus"),
         "validation": _i("validation_failed") + _i("invalid_tp"),
         "processing_error": (
-            _i("strategy_exception") + _i("consensus_exception")
-            + _i("scoring_exception") + _i("store_failed")
+            _i("strategy_exception") + _i("consensus_exception") + _i("scoring_exception") + _i("store_failed")
         ),
         "policy_other": _i("quality_rejected"),
     }
     return {name: value for name, value in buckets.items() if value > 0}
-
 
 
 def _reconcile_window(
@@ -200,9 +208,7 @@ def _reconcile_window(
     scanned = max(0, int(scanned or 0))
     delivered = max(0, int(delivered or 0))
     clean = {
-        str(name): max(0, int(value or 0))
-        for name, value in (classifications or {}).items()
-        if int(value or 0) > 0
+        str(name): max(0, int(value or 0)) for name, value in (classifications or {}).items() if int(value or 0) > 0
     }
     classified = sum(clean.values())
     if classified < scanned:
@@ -227,8 +233,7 @@ def _deployment_window(lifetime: dict[str, Any]) -> dict[str, Any]:
         "scanned": int(lifetime.get("scanned") or 0),
         "delivered": int(lifetime.get("delivered") or 0),
         **{
-            f"classification:{name}": int(value or 0)
-            for name, value in (lifetime.get("classifications") or {}).items()
+            f"classification:{name}": int(value or 0) for name, value in (lifetime.get("classifications") or {}).items()
         },
     }
     baseline = dict(numeric)
@@ -280,24 +285,26 @@ def _record_engine_pulse_health(
         "recipients_delivered": int(recipients or 0),
         "recipients_attempted": int(recipients_attempted or 0),
         "notification_complete": bool(
-            int(recipients_attempted or 0) > 0
-            and int(recipients or 0) == int(recipients_attempted or 0)
+            int(recipients_attempted or 0) > 0 and int(recipients or 0) == int(recipients_attempted or 0)
         ),
         "error": str(error or "") or None,
     }
     if isinstance(stats, dict):
-        payload.update({
-            "scanned": int(stats.get("scanned") or 0),
-            "delivered": int(stats.get("delivered") or 0),
-            "accounted": int(stats.get("accounted") or 0),
-            "unaccounted": int(stats.get("unaccounted") or 0),
-            "db_signals": int((stats.get("sources") or {}).get("db_signals") or 0),
-            "db_deliveries": int((stats.get("sources") or {}).get("db_deliveries") or 0),
-            "generated_at": stats.get("generated_at"),
-        })
+        payload.update(
+            {
+                "scanned": int(stats.get("scanned") or 0),
+                "delivered": int(stats.get("delivered") or 0),
+                "accounted": int(stats.get("accounted") or 0),
+                "unaccounted": int(stats.get("unaccounted") or 0),
+                "db_signals": int((stats.get("sources") or {}).get("db_signals") or 0),
+                "db_deliveries": int((stats.get("sources") or {}).get("db_deliveries") or 0),
+                "generated_at": stats.get("generated_at"),
+            }
+        )
         payload["counter_invariant_ok"] = int(payload["unaccounted"]) == 0
     try:
         from core.redis_state import state
+
         state.set_sync("engine:pulse:health", json.dumps(payload, sort_keys=True))
     except Exception:
         logger.debug("[admin_pulse] unable to persist pulse health", exc_info=True)
@@ -306,6 +313,7 @@ def _record_engine_pulse_health(
 def _engine_pulse_health() -> dict[str, Any]:
     try:
         from core.redis_state import state
+
         raw = state.get_sync("engine:pulse:health")
         payload = raw if isinstance(raw, dict) else json.loads(str(raw or "{}"))
         heartbeat = datetime.fromisoformat(str(payload.get("heartbeat_at") or "").replace("Z", "+00:00"))
@@ -333,13 +341,21 @@ def _shadow_tracker_health() -> dict[str, Any]:
         interval = max(15, int(payload.get("interval_seconds") or 60))
         status = str(payload.get("status") or "unknown")
         payload["heartbeat_age_seconds"] = age_seconds
-        payload["proven"] = status in {"starting", "idle", "healthy"} and age_seconds <= max(180, interval * 3)
+        expected_sha = str(os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "")
+        payload["release_match"] = not expected_sha or str(payload.get("git_sha") or "") == expected_sha
+        payload["proven"] = (
+            status in {"starting", "idle", "healthy"}
+            and age_seconds <= max(180, interval * 3)
+            and payload["release_match"]
+        )
         return payload
     except Exception:
         return {"status": "missing", "proven": False, "heartbeat_age_seconds": None}
+
+
 async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
     """Collect engine health stats for the last `window_hours` hours.
-    
+
     Now uses GlobalStats for real-time engine metrics instead of only DB queries.
     Falls back to DB-only if GlobalStats not available.
     """
@@ -350,9 +366,10 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
     global_delivered = 0
     global_vetoed = {}
     use_global_stats = False
-    
+
     try:
         from engine.stats_manager import stats
+
         global_stats = stats.get_stats()
         global_scanned = global_stats.get("scanned", 0)
         global_delivered = global_stats.get("delivered", 0)
@@ -368,13 +385,15 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
         logger.info("[admin_pulse] Using GlobalStats for real-time metrics")
     except ImportError:
         logger.debug("[admin_pulse] GlobalStats not available, using DB fallback")
-    
+
     db_reason_rows = []
     db_top_assets: list[dict[str, Any]] = []
     db_top_strategies: list[dict[str, Any]] = []
     db_profile_counts: dict[str, int] = {}
     db_timeframe_counts: dict[str, int] = {}
     db_signal_quality: dict[str, float] = {}
+    db_window_failed = False
+    db_shadow_ok = False
     db_shadow = {
         "db_total": 0,
         "db_pending": 0,
@@ -390,15 +409,31 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
         from sqlalchemy import text
         from core.redis_state import state
 
-        since = datetime.now(timezone.utc) - timedelta(hours=max(1, int(window_hours or 1)))
-        params = {"since": since}
-        
+        # Naive UTC: decision_log, signals and signal_deliveries store
+        # ``timestamp without time zone``, and asyncpg refuses an aware
+        # datetime for them ("can't subtract offset-naive and offset-aware
+        # datetimes"). With an aware value every window query here failed and
+        # the pulse silently showed lifetime counters (found 8 Nov 2026).
+        since = (datetime.now(timezone.utc) - timedelta(hours=max(1, int(window_hours or 1)))).replace(tzinfo=None)
+        params = {"since": since, "min_id": 0}
+
         async with get_session() as session:
+            # Bound every decision_log read by primary key as well as time: the
+            # table holds millions of rows, and a window query that times out
+            # silently dropped the pulse to the engine's lifetime counters
+            # (owner report, 4-6 Nov 2026: "ml: 736224" in every hourly pulse).
+            try:
+                from services.strategy_scorecard import _first_id_after
+
+                max_id = int((await session.execute(text("SELECT COALESCE(MAX(id), 0) FROM decision_log"))).scalar() or 0)
+                params["min_id"] = await _first_id_after(session, since, max_id)
+            except Exception as bound_err:
+                logger.warning("[admin_pulse] decision_log id bound unavailable: %s", bound_err)
             # Check if created_at column exists in decision_log
             try:
                 scanned_row = (
                     await session.execute(
-                        text("SELECT COUNT(*) FROM decision_log WHERE created_at >= :since"),
+                        text("SELECT COUNT(*) FROM decision_log WHERE id >= :min_id AND created_at >= :since"),
                         params,
                     )
                 ).first()
@@ -409,7 +444,10 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                 # microstructure filters do not disappear into "other".
                 rej_rows = (
                     await session.execute(
-                        text("SELECT decision, COUNT(*) FROM decision_log WHERE created_at >= :since GROUP BY decision"),
+                        text(
+                            "SELECT decision, COUNT(*) FROM decision_log WHERE id >= :min_id AND created_at >= :since "
+                            "GROUP BY decision"
+                        ),
                         params,
                     )
                 ).fetchall()
@@ -418,7 +456,7 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                     await session.execute(
                         text(
                             "SELECT reason, decision, COUNT(*) FROM decision_log "
-                            "WHERE created_at >= :since "
+                            "WHERE id >= :min_id AND created_at >= :since "
                             "AND decision IN ('rejected','skipped','delayed','suppressed') "
                             "GROUP BY reason, decision ORDER BY COUNT(*) DESC"
                         ),
@@ -427,14 +465,10 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                 ).fetchall()
                 db_reason_rows = list(reason_rows or [])
             except Exception as e:
-                # Fallback if created_at column doesn't exist yet
-                if "created_at" in str(e):
-                    logger.warning("[admin_pulse] created_at column missing in decision_log - using fallback")
-                    db_scanned = 0
-                    db_rejected_by = {}
-                else:
-                    db_scanned = 0
-                    db_rejected_by = {}
+                logger.warning("[admin_pulse] decision_log window query failed: %s: %s", type(e).__name__, e)
+                db_scanned = 0
+                db_rejected_by = {}
+                db_window_failed = True
 
                 # Compatibility SQL contract: FROM signal_deliveries WHERE delivered_at >= :since AND sent_ok IS TRUE
                 # SignalDelivery uses delivered_at in the ORM; some old tables
@@ -452,13 +486,13 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                     )
                 ).first()
                 db_delivered = int(delivered_row[0] or 0) if delivered_row else 0
-            except Exception as e:
+            except Exception:
                 try:
                     delivered_row = (
                         await session.execute(
-                        text(
-                            "SELECT COUNT(DISTINCT signal_id) FROM signal_deliveries WHERE created_at >= :since AND sent_ok IS TRUE"
-                        ),
+                            text(
+                                "SELECT COUNT(DISTINCT signal_id) FROM signal_deliveries WHERE created_at >= :since AND sent_ok IS TRUE"
+                            ),
                             params,
                         )
                     ).first()
@@ -555,7 +589,7 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                             "SUM(CASE WHEN actual_outcome LIKE 'tp%' THEN 1 ELSE 0 END), "
                             "SUM(CASE WHEN actual_outcome IN ('sl','stop','stopped') THEN 1 ELSE 0 END), "
                             "SUM(CASE WHEN actual_outcome IN ('tp1','tp2','partial_win') THEN 1 ELSE 0 END) "
-                            "FROM ml_rejected_signals WHERE created_at >= :since"
+                            "FROM ml_rejected_signals WHERE id >= :min_id AND created_at >= :since"
                         ),
                         params,
                     )
@@ -569,10 +603,13 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
                         "db_correct_block": int(shadow_row[4] or 0),
                         "db_partial_win": int(shadow_row[5] or 0),
                     }
-            except Exception:
-                pass
+                    db_shadow_ok = True
+            except Exception as shadow_err:
+                logger.warning("[admin_pulse] shadow window query failed: %s: %s", type(shadow_err).__name__, shadow_err)
     except Exception as db_err:
-        logger.debug("[admin_pulse] DB query failed: %s", db_err)
+        logger.warning("[admin_pulse] DB query failed: %s: %s", type(db_err).__name__, db_err)
+        db_window_failed = True
+        db_shadow_ok = False
         db_scanned = 0
         db_delivered = 0
         db_issued = 0
@@ -581,6 +618,7 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
     # Get shadow counters from Redis
     try:
         from core.redis_state import state
+
         total_tracked = int(state.get_sync("shadow:counts:total_tracked") or 0)
         false_neg = int(state.get_sync("shadow:counts:false_negative") or 0)
         correct_block = int(state.get_sync("shadow:counts:correct_block") or 0)
@@ -588,10 +626,17 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
     except Exception:
         total_tracked = false_neg = correct_block = partial_win = 0
 
-    total_tracked = max(int(total_tracked or 0), int(db_shadow.get("db_tracked") or 0))
-    false_neg = max(int(false_neg or 0), int(db_shadow.get("db_false_negative") or 0))
-    correct_block = max(int(correct_block or 0), int(db_shadow.get("db_correct_block") or 0))
-    partial_win = max(int(partial_win or 0), int(db_shadow.get("db_partial_win") or 0))
+    # Window figures from the database when the query worked; otherwise the
+    # Redis lifetime counters, labelled as such. Mixing the two with max()
+    # reported lifetime totals under a "trailing 1h" heading.
+    if db_shadow_ok:
+        total_tracked = int(db_shadow.get("db_tracked") or 0)
+        false_neg = int(db_shadow.get("db_false_negative") or 0)
+        correct_block = int(db_shadow.get("db_correct_block") or 0)
+        partial_win = int(db_shadow.get("db_partial_win") or 0)
+        shadow_source = "window"
+    else:
+        shadow_source = "lifetime_counters"
     shadow_winner_rate = (false_neg / max(1, total_tracked)) * 100.0 if total_tracked > 0 else 0.0
 
     latest_cycle = _latest_cycle_state()
@@ -599,11 +644,7 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
     if not isinstance(cycle_pipeline, dict):
         cycle_pipeline = {}
     try:
-        cycle_attempted = int(
-            latest_cycle.get("assets_attempted")
-            or cycle_pipeline.get("assets_attempted")
-            or 0
-        )
+        cycle_attempted = int(latest_cycle.get("assets_attempted") or cycle_pipeline.get("assets_attempted") or 0)
     except Exception:
         cycle_attempted = 0
     try:
@@ -612,11 +653,14 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
         cycle_delivered = 0
     cycle_rejected_by = _cycle_rejection_buckets(latest_cycle)
 
-    global_total = int(global_scanned or 0) + int(global_delivered or 0) + sum(int(v or 0) for v in (global_vetoed or {}).values())
-    db_rejected_total = sum(int(v or 0) for v in (db_rejected_by or {}).values())
-    db_scanned_evidence = max(int(db_scanned or 0), int(db_issued or 0), int(db_delivered or 0), int(db_rejected_total or 0))
-    if db_scanned_evidence > 0:
-        scanned = db_scanned_evidence
+    global_total = (
+        int(global_scanned or 0) + int(global_delivered or 0) + sum(int(v or 0) for v in (global_vetoed or {}).values())
+    )
+    # Decision accounting and recipient delivery are different units. Prefer
+    # the decision_log row count whenever available; signal rows/deliveries are
+    # separate evidence and must never inflate the number of decisions evaluated.
+    if int(db_scanned or 0) > 0:
+        scanned = int(db_scanned or 0)
     elif cycle_attempted > 0:
         scanned = cycle_attempted
     else:
@@ -641,25 +685,53 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
         bucket = _rejection_bucket(reason, decision)
         db_rejection_buckets[bucket] = int(db_rejection_buckets.get(bucket, 0) + count)
         if len(top_rejection_reasons) < 8:
-            top_rejection_reasons.append({
-                "bucket": bucket,
-                "reason": reason or decision or "unknown",
-                "count": count,
-            })
+            top_rejection_reasons.append(
+                {
+                    "bucket": bucket,
+                    "reason": reason or decision or "unknown",
+                    "count": count,
+                }
+            )
     if db_rejection_buckets or db_rejected_by:
         rejected_by = db_rejection_buckets or db_rejected_by
+        rejected_source = "window"
     elif cycle_rejected_by:
         rejected_by = cycle_rejected_by
+        rejected_source = "latest_cycle"
     elif use_global_stats and global_total > 0:
         rejected_by = dict(global_vetoed or {})
+        rejected_source = "lifetime_counters"
     else:
         rejected_by = {}
+        rejected_source = "none"
 
-    accounted = int(delivered or 0) + sum(int(v or 0) for v in (rejected_by or {}).values())
-    unaccounted = max(0, int(scanned or 0) - int(accounted or 0))
+    # Account decision rows by decision classification, not by recipient fanout.
+    # A generated/accepted/observed decision is still accounted even when zero
+    # recipients were delivered in the window. Conversely one signal may have
+    # many recipient deliveries, which must not over-count decision rows.
+    if int(db_scanned or 0) > 0:
+        accounted = sum(int(v or 0) for v in (db_rejected_by or {}).values())
+        accounting_source = "decision_log"
+    elif cycle_attempted > 0:
+        cycle_generated = int(
+            (latest_cycle or {}).get("generated_signals")
+            or (cycle_pipeline or {}).get("generated_signals")
+            or 0
+        )
+        accounted = cycle_generated + sum(int(v or 0) for v in (cycle_rejected_by or {}).values())
+        accounting_source = "engine_cycle"
+    else:
+        # GlobalStats historically exposes scan attempts and veto counters but
+        # not a complete per-decision classification. Do not manufacture a
+        # missing-row alert from incomplete units.
+        accounted = int(scanned or 0)
+        accounting_source = "global_stats_fallback"
+    accounting_delta = int(scanned or 0) - int(accounted or 0)
+    unaccounted = abs(accounting_delta)
 
     try:
         from data.fetcher import get_provider_health_snapshot
+
         provider_snapshot = get_provider_health_snapshot()
         provider_summary = {
             "total": len(provider_snapshot),
@@ -673,6 +745,8 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
         "scanned": scanned,
         "delivered": delivered,
         "rejected_by": rejected_by,
+        "rejected_source": rejected_source,
+        "db_window_failed": bool(db_window_failed),
         "accounted": accounted,
         "unaccounted": unaccounted,
         "latest_cycle": latest_cycle,
@@ -691,6 +765,8 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
             "db_deliveries": int(db_delivered or 0),
             "cycle_attempted": int(cycle_attempted or 0),
             "cycle_status": str(latest_cycle.get("status") or "") if isinstance(latest_cycle, dict) else "",
+            "accounting_source": accounting_source,
+            "accounting_delta": int(accounting_delta),
         },
         "shadow": {
             "total_tracked": total_tracked,
@@ -701,26 +777,50 @@ async def compute_engine_health(window_hours: int = 1) -> dict[str, Any]:
             "partial_win": partial_win,
             "shadow_winner_rate_pct": shadow_winner_rate,
             "tracker": _shadow_tracker_health(),
+            "source": shadow_source,
         },
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
+def _source_note(source: Any) -> str:
+    return {
+        "window": "",
+        "latest_cycle": " (latest engine cycle only)",
+        "lifetime_counters": " (lifetime totals since the counters started, not this window)",
+    }.get(str(source or ""), "")
+
+
 async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
-    token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
-    if not token:
-        logger.debug("[admin_pulse] no telegram token configured")
-        _record_engine_pulse_health(status="degraded", error="telegram_token_missing")
-        return False
     try:
+        # Engine health is an accounting/integrity signal. Telegram is only one
+        # notification transport and must not make healthy engine counters fail
+        # readiness when the channel is intentionally absent (for example
+        # isolated staging).
+        stats = await compute_engine_health(window_hours=window_hours)
+        invariant_ok = int(stats.get("unaccounted") or 0) == 0
+        token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+        if not token:
+            logger.debug("[admin_pulse] no telegram token configured")
+            _record_engine_pulse_health(
+                status="healthy" if invariant_ok else "degraded",
+                stats=stats,
+                error="telegram_token_missing" if invariant_ok else "counter_invariant_failed",
+            )
+            return False
+
         from config import OWNER_IDS, ADMIN_IDS
+
         recipients = sorted({int(x) for x in ((OWNER_IDS or set()) | (ADMIN_IDS or set()))})
         if not recipients:
             logger.debug("[admin_pulse] no recipients configured")
-            _record_engine_pulse_health(status="degraded", error="admin_recipients_missing")
+            _record_engine_pulse_health(
+                status="healthy" if invariant_ok else "degraded",
+                stats=stats,
+                error="admin_recipients_missing" if invariant_ok else "counter_invariant_failed",
+            )
             return False
 
-        stats = await compute_engine_health(window_hours=window_hours)
         txt = (
             f"Engine Pulse ({window_hours}h)\n\n"
             f"Scope: global | Window: trailing {window_hours}h\n\n"
@@ -729,8 +829,11 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             f"Confirmed recipient deliveries: {stats.get('delivered', 0)}\n"
             f"Accounted: {stats.get('accounted', 0)}\n"
             f"Unaccounted: {stats.get('unaccounted', 0)}\n"
-            "Rejected breakdown:\n"
         )
+        if stats.get("db_window_failed"):
+            txt += ("⚠️ Decision log unavailable for this window; decision figures below come from the "
+                    "latest engine cycle, not the whole window.\n")
+        txt += "Rejected breakdown" + _source_note(stats.get("rejected_source")) + ":\n"
         for k, v in (stats.get("rejected_by") or {}).items():
             txt += f"- {k}: {v}\n"
         cycle = stats.get("latest_cycle") or {}
@@ -744,7 +847,7 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
                 f"- assets attempted: {cycle.get('assets_attempted', pipeline.get('assets_attempted', 0))}\n"
                 f"- market data assets: {cycle.get('market_data_assets', pipeline.get('market_data_assets', 0))}\n"
                 f"- generated: {cycle.get('generated_signals', 0)}\n"
-                f"- max score: {cycle.get('max_score', None)}\n"
+                f"- max score: {_score_text(cycle.get('max_score'), cycle.get('max_score_pre_threshold', pipeline.get('max_score_pre_threshold')))}\n"
                 f"- duration ms: {cycle.get('duration_ms', 'n/a')}\n"
             )
             if cycle.get("max_score_absent_reason"):
@@ -755,6 +858,19 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             if drought_lines:
                 txt += "\n" + "\n".join(drought_lines) + "\n"
         quality = stats.get("signal_quality") or {}
+        if quality and not float(quality.get("max_score") or 0.0):
+            # No signal issued in the window: show the real candidate scores instead of zeros (10 Nov 2026).
+            pipeline = (cycle or {}).get("pipeline_stats") if isinstance(cycle, dict) else {}
+            pipeline = pipeline if isinstance(pipeline, dict) else {}
+            best = (cycle or {}).get("max_score_pre_threshold", pipeline.get("max_score_pre_threshold"))
+            raw_max = (cycle or {}).get("ml_raw_max", pipeline.get("ml_raw_probability_max"))
+            bar = (cycle or {}).get("ml_threshold_raw", pipeline.get("ml_threshold_raw"))
+            txt += (
+                "\nQuality snapshot (no signal issued in this window):\n"
+                f"- best candidate score this cycle: {_score_text(None, best)}\n"
+                f"- best ML raw score this cycle: {_pct_text(raw_max)} (bar {_pct_text(bar)})\n"
+            )
+            quality = {}
         if quality:
             txt += (
                 "\nQuality snapshot:\n"
@@ -765,7 +881,7 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             )
         profiles = stats.get("profile_counts") or {}
         if profiles:
-            ordered_profiles = ["scalp", "day", "swing", "position", "unknown"]
+            ordered_profiles = ["scalp", "day", "swing", "position", "flip", "unknown"]
             profile_txt = ", ".join(
                 f"{name}={int(profiles.get(name) or 0)}"
                 for name in ordered_profiles
@@ -778,7 +894,9 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             txt += "Top assets: " + ", ".join(f"{x.get('name')}({x.get('count')})" for x in top_assets[:5]) + "\n"
         top_strategies = stats.get("top_strategies") or []
         if top_strategies:
-            txt += "Top strategies: " + ", ".join(f"{x.get('name')}({x.get('count')})" for x in top_strategies[:5]) + "\n"
+            txt += (
+                "Top strategies: " + ", ".join(f"{x.get('name')}({x.get('count')})" for x in top_strategies[:5]) + "\n"
+            )
         top_reasons = stats.get("top_rejection_reasons") or []
         if top_reasons:
             txt += "\nTop rejection reasons:\n"
@@ -786,13 +904,27 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
                 txt += f"- {item.get('bucket')}: {item.get('reason')} ({item.get('count')})\n"
         sh = stats.get("shadow") or {}
         txt += (
-            f"\nShadow (tracked rejects): {sh.get('total_tracked', 0)}\n"
+            f"\nShadow{_source_note(sh.get('source'))} (tracked rejects): {sh.get('total_tracked', 0)}\n"
             f"Shadow Pending: {sh.get('pending', 0)} / DB total {sh.get('db_total', 0)}\n"
-            f"False Negatives (would have hit TP3): {sh.get('false_negative', 0)}\n"
-            f"Correct Blocks (would have hit SL): {sh.get('correct_block', 0)}\n"
-            f"Partial Wins: {sh.get('partial_win', 0)}\n"
-            f"Shadow Winner Rate: {sh.get('shadow_winner_rate_pct', 0.0):.1f}%\n"
+            # Labels follow the plan since 3 Nov 2026: tp1/tp2/tp3 = highest
+            # target reached before the stop, so "would have hit TP3" was wrong.
+            f"Blocked setups that reached TP1 or better: {sh.get('false_negative', 0)}\n"
+            f"Blocked setups that hit the stop first: {sh.get('correct_block', 0)}\n"
+            f"  of the TP1-or-better, stopped at entry after TP1/TP2: {sh.get('partial_win', 0)}\n"
+            f"Share of tracked blocks that reached TP1+: {sh.get('shadow_winner_rate_pct', 0.0):.1f}%\n"
         )
+        # Where delivery time goes (owner finding, 8 Nov 2026: entries arrive late).
+        try:
+            from db.session import get_session as _lat_session
+            from services.delivery_latency import delivery_latency_report, format_latency_lines
+
+            async with _lat_session(label="admin_pulse.latency", timeout_seconds=10) as _ls:
+                _latency = await delivery_latency_report(_ls, hours=max(24, int(window_hours or 1)))
+                await _ls.rollback()
+            if _latency.get("groups"):
+                txt += "\n" + "\n".join(format_latency_lines(_latency, limit=4)) + "\n"
+        except Exception as _lat_err:
+            logger.debug("[admin_pulse] latency section unavailable: %s", _lat_err)
         providers = stats.get("providers") or {}
         if providers:
             txt += (
@@ -802,7 +934,11 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
                 f"alerted={int(providers.get('alerted') or 0)}\n"
             )
         src = stats.get("sources") or {}
-        if int(src.get("global_total") or 0) == 0 and int(src.get("db_decisions") or 0) == 0 and int(src.get("db_signals") or 0) == 0:
+        if (
+            int(src.get("global_total") or 0) == 0
+            and int(src.get("db_decisions") or 0) == 0
+            and int(src.get("db_signals") or 0) == 0
+        ):
             txt += "\nNote: no engine/DB activity was observed in this window yet; this may be a cold-start pulse.\n"
 
         import requests
@@ -819,12 +955,11 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
                     sent += 1
             except Exception:
                 continue
-        invariant_ok = int(stats.get("unaccounted") or 0) == 0
-        # Engine health and notification fanout are different concerns. A stale
-        # admin chat must not make correct engine counters fail readiness, while
-        # a total Telegram delivery outage still remains a degraded pulse.
+        # Engine integrity and notification reachability are separate concerns.
+        # Readiness consumes the former; this function's boolean return still
+        # reports whether Telegram delivery itself succeeded.
         notification_reachable = sent > 0
-        status = "healthy" if invariant_ok and notification_reachable else "degraded"
+        status = "healthy" if invariant_ok else "degraded"
         error = None
         if not invariant_ok:
             error = "counter_invariant_failed"
@@ -832,8 +967,7 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             error = f"telegram_unreachable_0_of_{len(recipients)}"
         elif sent < len(recipients):
             logger.warning(
-                "[admin_pulse] partial Telegram fanout delivered=%s attempted=%s; "
-                "engine health remains valid",
+                "[admin_pulse] partial Telegram fanout delivered=%s attempted=%s; engine health remains valid",
                 sent,
                 len(recipients),
             )
@@ -844,7 +978,7 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             recipients=sent,
             recipients_attempted=len(recipients),
         )
-        return status == "healthy"
+        return bool(invariant_ok and notification_reachable)
     except Exception as exc:
         logger.error("[admin_pulse] send error: %s", exc)
         _record_engine_pulse_health(status="error", error=f"{type(exc).__name__}:{exc}")
@@ -863,6 +997,7 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
         return False
     try:
         from config import OWNER_IDS, ADMIN_IDS
+
         recipients = sorted({int(x) for x in ((OWNER_IDS or set()) | (ADMIN_IDS or set()))})
         if not recipients:
             logger.debug("[admin_pulse] no recipients configured for weekly report")
@@ -877,6 +1012,7 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
         # run the provider-routed weekly pipeline (it persists results and returns review)
         try:
             from services import gemini_ml
+
             review = await gemini_ml.run_gemini_review_pipeline(trigger="weekly_filter_efficacy", scope="weekly")
         except Exception as exc:
             logger.exception("[admin_pulse] AI weekly review failed: %s", exc)
@@ -891,13 +1027,18 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
         try:
             from db.session import get_session
             from sqlalchemy import text
-            since = datetime.now(timezone.utc) - timedelta(days=max(1, int(window_days or 7)))
+
+            # outcomes.closed_at is timestamp without time zone: bind naive UTC.
+            since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=max(1, int(window_days or 7)))
             async with get_session() as session:
-                row = (await session.execute(
-                    text(
-                        "SELECT COUNT(*) AS total, SUM(CASE WHEN o.status IN ('tp','tp1','tp2','tp3','partial_tp') THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN o.status = 'sl' THEN 1 ELSE 0 END) AS losses FROM outcomes o WHERE o.closed_at >= :since"
-                    ), {"since": since}
-                )).first()
+                row = (
+                    await session.execute(
+                        text(
+                            "SELECT COUNT(*) AS total, SUM(CASE WHEN o.status IN ('tp','tp1','tp2','tp3','partial_tp') THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN o.status = 'sl' THEN 1 ELSE 0 END) AS losses FROM outcomes o WHERE o.closed_at >= :since"
+                        ),
+                        {"since": since},
+                    )
+                ).first()
                 if row:
                     delivered_total = int(row[0] or 0)
                     delivered_wins = int(row[1] or 0)
@@ -908,6 +1049,7 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
         # Shadow outcomes: prefer Redis counters, but also try DB ml_rejected_signals if available
         try:
             from core.redis_state import state
+
             total_tracked = int(state.get_sync("shadow:counts:total_tracked") or 0)
             false_neg = int(state.get_sync("shadow:counts:false_negative") or 0)
             correct_block = int(state.get_sync("shadow:counts:correct_block") or 0)
@@ -918,7 +1060,7 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
         txt = (
             f"Weekly Filter Efficacy Report ({window_days}d)\n\n"
             f"Signals Issued (recent): {stats.get('issued', 0)}  Rejected: {stats.get('rejected_or_skipped', 0)}\n"
-            f"Outcomes (recent): total={stats.get('outcomes_total',0)} wins={stats.get('wins',0)} losses={stats.get('losses',0)}\n\n"
+            f"Outcomes (recent): total={stats.get('outcomes_total', 0)} wins={stats.get('wins', 0)} losses={stats.get('losses', 0)}\n\n"
             "Delivered vs Shadow outcomes (last period):\n"
             f"- Delivered: total={delivered_total} | wins={delivered_wins} | losses={delivered_losses}\n"
             f"- Shadow (tracked rejects): total={total_tracked} | false_negatives={false_neg} | correct_blocks={correct_block} | partial_wins={partial_win}\n\n"
@@ -948,37 +1090,108 @@ async def send_weekly_filter_efficacy_via_telegram(window_days: int = 7) -> bool
 
 async def _claim_pulse_slot(interval_seconds: int) -> bool:
     """Allow only one replica to emit an hourly pulse for the current interval."""
-    if str(os.getenv("ENGINE_PULSE_DISTRIBUTED_LOCK_ENABLED", "1") or "1").strip().lower() not in {"1", "true", "yes", "on"}:
+    if str(os.getenv("ENGINE_PULSE_DISTRIBUTED_LOCK_ENABLED", "1") or "1").strip().lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
         return True
 
-    ttl = max(60, int(os.getenv("ENGINE_PULSE_LOCK_TTL_SECONDS", str(max(60, interval_seconds - 30))) or max(60, interval_seconds - 30)))
+    ttl = max(
+        60,
+        int(
+            os.getenv("ENGINE_PULSE_LOCK_TTL_SECONDS", str(max(60, interval_seconds - 30)))
+            or max(60, interval_seconds - 30)
+        ),
+    )
     key = str(os.getenv("ENGINE_PULSE_LOCK_KEY", "signalrank:admin_pulse:hourly") or "signalrank:admin_pulse:hourly")
 
-    require_lock = (
-        str(os.getenv("APP_ENV", "") or "").strip().lower() == "production"
-        or str(os.getenv("ENGINE_PULSE_REQUIRE_DISTRIBUTED_LOCK", "0") or "0").lower()
-        in {"1", "true", "yes", "on"}
-    )
+    require_lock = str(os.getenv("APP_ENV", "") or "").strip().lower() == "production" or str(
+        os.getenv("ENGINE_PULSE_REQUIRE_DISTRIBUTED_LOCK", "0") or "0"
+    ).lower() in {"1", "true", "yes", "on"}
+
     def _claim() -> bool:
         try:
             from core.redis_state import state
+
             client = state._get_redis_sync()
             if client is None:
-                logger.warning("[engine_pulse_leadership] acquired=false reason=lock_unavailable required=%s", require_lock)
+                logger.warning(
+                    "[engine_pulse_leadership] acquired=false reason=lock_unavailable required=%s", require_lock
+                )
                 return not require_lock
             token = f"{os.getpid()}:{datetime.now(timezone.utc).isoformat()}"
             acquired = bool(client.set(key, token, nx=True, ex=ttl))
             logger.info("[engine_pulse_leadership] acquired=%s key=%s ttl=%s", acquired, key, ttl)
             return acquired
         except Exception as exc:
-            logger.warning("[engine_pulse_leadership] acquired=false reason=lock_error required=%s error=%s", require_lock, type(exc).__name__)
+            logger.warning(
+                "[engine_pulse_leadership] acquired=false reason=lock_error required=%s error=%s",
+                require_lock,
+                type(exc).__name__,
+            )
             return not require_lock
 
     return await asyncio.to_thread(_claim)
 
 
+async def _run_weekly_report_if_due() -> None:
+    """Weekly filter-efficacy report: run once per configured weekday/hour."""
+    try:
+        # Default weekday env not set -> use current weekday (no-op); recommend ADMIN_WEEKLY_REPORT_WEEKDAY=6 for Sunday
+        report_weekday = int(os.getenv("ADMIN_WEEKLY_REPORT_WEEKDAY", "6"))
+        report_hour = int(os.getenv("ADMIN_WEEKLY_REPORT_HOUR_UTC", "9"))
+        now = datetime.now(timezone.utc)
+        if now.weekday() == report_weekday and now.hour == report_hour:
+            # Avoid duplicate runs by checking runtime_state key
+            try:
+                from db.session import get_session
+                from sqlalchemy import text
+
+                async with get_session() as session:
+                    row = (
+                        await session.execute(
+                            text("SELECT value FROM runtime_state WHERE key = :k"),
+                            {"k": "admin_pulse_last_weekly_run"},
+                        )
+                    ).first()
+                    await session.rollback()
+                last = None
+                if row and row[0]:
+                    last = str(row[0])
+                # If last run is today, skip
+                if last and str(now.date()) in last:
+                    pass
+                else:
+                    # Run the report with no session held: it opens its own, which
+                    # waited on this one (one critical lane) and came back empty.
+                    try:
+                        await send_weekly_filter_efficacy_via_telegram(window_days=7)
+                    except Exception:
+                        logger.exception("[admin_pulse] weekly report failed")
+                    # persist last run
+                    val = json.dumps(now.isoformat())
+                    async with get_session() as session:
+                        await session.execute(
+                            text(
+                                "INSERT INTO runtime_state(key,value,expires_at,updated_at) VALUES (:k, CAST(:v AS JSONB), NULL, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()"
+                            ),
+                            {"k": "admin_pulse_last_weekly_run", "v": val},
+                        )
+                        await session.commit()
+            except Exception:
+                logger.debug("[admin_pulse] weekly run check failed", exc_info=True)
+    except Exception:
+        logger.debug("[admin_pulse] weekly scheduling check error", exc_info=True)
+
+
 async def start_pulse_loop(interval_seconds: int = None) -> None:
-    interval = int(os.getenv("ENGINE_PULSE_INTERVAL_SECONDS", "3600") or 3600) if interval_seconds is None else int(interval_seconds)
+    interval = (
+        int(os.getenv("ENGINE_PULSE_INTERVAL_SECONDS", "3600") or 3600)
+        if interval_seconds is None
+        else int(interval_seconds)
+    )
     initial_delay = int(os.getenv("ENGINE_PULSE_INITIAL_DELAY_SECONDS", "300") or 300)
     if initial_delay > 0:
         await asyncio.sleep(min(initial_delay, max(60, int(interval))))
@@ -990,39 +1203,22 @@ async def start_pulse_loop(interval_seconds: int = None) -> None:
                 logger.info("[admin_pulse] duplicate replica pulse skipped")
         except Exception:
             logger.exception("[admin_pulse] loop send failed")
-        # Weekly filter-efficacy report: run once per configured weekday/hour
-        try:
-            weekday = int(os.getenv("ADMIN_WEEKLY_REPORT_WEEKDAY", str(datetime.now(timezone.utc).weekday())))
-            # Default weekday env not set -> use current weekday (no-op); recommend ADMIN_WEEKLY_REPORT_WEEKDAY=6 for Sunday
-            report_weekday = int(os.getenv("ADMIN_WEEKLY_REPORT_WEEKDAY", "6"))
-            report_hour = int(os.getenv("ADMIN_WEEKLY_REPORT_HOUR_UTC", "9"))
-            now = datetime.now(timezone.utc)
-            if now.weekday() == report_weekday and now.hour == report_hour:
-                # Avoid duplicate runs by checking runtime_state key
-                try:
-                    from db.session import get_session
-                    from sqlalchemy import text
-                    async with get_session() as session:
-                        row = (await session.execute(text("SELECT value FROM runtime_state WHERE key = :k"), {"k": "admin_pulse_last_weekly_run"})).first()
-                        last = None
-                        if row and row[0]:
-                            last = str(row[0])
-                        # If last run is today, skip
-                        if last and str(now.date()) in last:
-                            pass
-                        else:
-                            # run weekly report
-                            try:
-                                await send_weekly_filter_efficacy_via_telegram(window_days=7)
-                            except Exception:
-                                logger.exception("[admin_pulse] weekly report failed")
-                            # persist last run
-                            val = json.dumps(now.isoformat())
-                            await session.execute(text("INSERT INTO runtime_state(key,value,expires_at,updated_at) VALUES (:k, CAST(:v AS JSONB), NULL, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()"), {"k": "admin_pulse_last_weekly_run", "v": val})
-                            await session.commit()
-                except Exception:
-                    logger.debug("[admin_pulse] weekly run check failed", exc_info=True)
-        except Exception:
-            logger.debug("[admin_pulse] weekly scheduling check error", exc_info=True)
-
+        await _run_weekly_report_if_due()
         await asyncio.sleep(max(60, int(interval)))
+
+
+def _score_text(issued: Any, candidate: Any) -> str:
+    for value, suffix in ((issued, ""), (candidate, " (best candidate, before gates)")):
+        try:
+            if value is not None:
+                return f"{float(value):.1f}{suffix}"
+        except (TypeError, ValueError):
+            continue
+    return "n/a"
+
+
+def _pct_text(value: Any) -> str:
+    try:
+        return f"{float(value) * 100.0:.1f}%"
+    except (TypeError, ValueError):
+        return "n/a"

@@ -215,7 +215,7 @@ async def unlock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     # ── Check DB for belt-and-suspenders (in case Redis was flushed) ────────
     already_used_db = False
     try:
-        from db.session import get_engine_for_event_loop, get_session
+        from db.session import get_session
         from db.models import BotEvent
         from db.repository import get_or_create_user
         from sqlalchemy import select
@@ -251,11 +251,10 @@ async def unlock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     # ── Grant 7-day Premium ─────────────────────────────────────────────────
-    from datetime import datetime, timedelta
     premium_until = now_utc_naive() + timedelta(days=7)
 
     try:
-        from db.session import get_engine_for_event_loop, get_session
+        from db.session import get_session
         from db.repository import get_or_create_user
         from db.models import BotEvent, Subscription, AdminEvent
         from db.pg_features import record_bot_event
@@ -331,8 +330,8 @@ async def unlock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
-async def provider_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Owner/admin command: show provider health and circuit-breaker snapshot.
+async def _provider_status_snapshot_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner/admin helper: show provider health and circuit-breaker snapshot.
 
     Returns a short report listing unhealthy providers (down > threshold),
     a small provider-health summary from the in-process cache, and the
@@ -433,7 +432,7 @@ async def dev_force_signal(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     ]
     candidate_timeframes = [requested_tf] if requested_tf else ["15m", "1h", "4h"]
 
-    from db.session import get_engine_for_event_loop, get_session
+    from db.session import get_session
     from db.models import Signal, AdminEvent
     from engine.market_state import get_market_state_async
     from engine.strategies.signal_generator import SignalGenerator
@@ -663,7 +662,7 @@ async def dev_invalidate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     signal_id = context.args[0].strip()
 
-    from db.session import get_engine_for_event_loop, get_session
+    from db.session import get_session
     from db.models import Signal, AdminEvent
     from sqlalchemy import select, or_
 
@@ -706,7 +705,7 @@ async def owner_users(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     try:
-        from db.session import get_engine_for_event_loop, get_session
+        from db.session import get_session
         if get_engine_for_event_loop() is None:
             await update.message.reply_text("Postgres not configured.")
             return
@@ -714,7 +713,7 @@ async def owner_users(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         from sqlalchemy import select, func
         from datetime import datetime, timezone
 
-        now = datetime.now(timezone.utc)
+        now = now_utc_naive()  # subscriptions.expires_at is timestamp without time zone
         async with get_session() as session:
             res_users = await session.execute(select(func.count(User.id)))
             total_users = int(res_users.scalar() or 0)
@@ -750,7 +749,7 @@ async def owner_revenue(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     try:
-        from db.session import get_engine_for_event_loop, get_session
+        from db.session import get_session
         if get_engine_for_event_loop() is None:
             await update.message.reply_text("Postgres not configured.")
             return
@@ -867,7 +866,7 @@ async def correct_signal(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     
     try:
-        from db.session import get_engine_for_event_loop, get_session
+        from db.session import get_session
         if get_engine_for_event_loop() is None:
             await update.message.reply_text("Postgres not configured.")
             return
@@ -1076,7 +1075,6 @@ async def qa_report_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         await update.message.reply_text("Usage: /qa_report [days] [min=N]")
         return
 
-    from datetime import datetime, timedelta
     from sqlalchemy import select, func, or_
     from db.models import SignalDelivery, Signal, Outcome
     from data.fetcher import get_asset_type
@@ -1393,6 +1391,186 @@ async def performance_rebuild_command(update: Update, context: ContextTypes.DEFA
         f"{json.dumps(result.as_dict(), sort_keys=True)}\n"
         "The worker will continue from the saved cursor after apply."
     )
+
+
+async def delivery_latency_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: where signal delivery time goes, by asset class and timeframe (8 Nov 2026)."""
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    try:
+        hours = max(1, min(24 * 30, int(context.args[0]))) if context.args else 24
+    except (TypeError, ValueError):
+        hours = 24
+    from services.delivery_latency import delivery_latency_report, format_latency_lines
+
+    async with get_session() as session:
+        report = await delivery_latency_report(session, hours=hours)
+        await session.rollback()
+    await update.message.reply_text("\n".join(format_latency_lines(report, limit=20))[:3900])
+
+
+async def ml_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: the ML model's lifecycle (9 Nov 2026; the stale-model alert points here)."""
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from ml.lifecycle_status import lifecycle_status
+
+    status = lifecycle_status()
+    try:
+        from engine.ml import get_model_integrity_status
+
+        model = get_model_integrity_status(ensure_loaded=False)
+    except Exception:
+        model = {}
+    last = status.get("last_training_run") or {}
+    lines = [
+        "🧠 ML model status",
+        f"Champion trained: {status.get('champion_trained_at') or model.get('trained_at') or 'unknown'}"
+        f" ({status.get('champion_age_days')} days ago)" if status.get("champion_age_days") is not None else
+        f"Champion trained: {model.get('trained_at') or 'unknown'}",
+        f"Stale (over {status.get('stale_after_days'):.0f} days): {'yes' if status.get('stale') else 'no'}",
+        f"Calibration validated: {'yes' if model.get('validated') else 'no'}",
+        f"Last training run: {last.get('status') or 'none recorded yet'}"
+        + (f" ({last.get('reason')})" if last.get("reason") else "")
+        + (f" at {last.get('finished_at')}" if last.get("finished_at") else ""),
+        f"Why not replaced: {status.get('why_not_replaced')}",
+    ]
+    ds = status.get("last_run_dataset") or {}
+    if ds:
+        lines.append(f"Training rows: {ds.get('rows')} • sources: {ds.get('sources')}")
+        gate = ds.get("quality_gate") or {}
+        if gate:
+            lines.append("Gate: AUC {auc} (need {min_auc}) • balanced acc {balanced_accuracy} • expected R {expected_r} "
+                         "• overfit gap {overfit_gap}".format(**{k: gate.get(k, "?") for k in (
+                             "auc", "min_auc", "balanced_accuracy", "expected_r", "overfit_gap")}))
+        if ds.get("specialists"):
+            lines.append(f"Asset-class specialists: {ds['specialists']}")
+    lines += [
+        "",
+        "Challenger details: /ml_candidate • promote after review: /ml_candidate_promote CONFIRM",
+        "The ML filter is a gate: a candidate below its certified bar is not issued (it may go to paper-only recovery).",
+    ]
+    await update.message.reply_text("\n".join(lines)[:3900])
+
+
+async def ml_retrain_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: start an ML training run now instead of waiting for the daily one (10 Nov 2026).
+
+    The run uses the same data, gates and promotion rules as the scheduled run; it only
+    changes *when* it starts. Analytics checks for the request every minute.
+    """
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from core.redis_state import state
+    from runtime.analytics import ML_FORCE_TRAIN_KEY
+
+    try:
+        state.set_sync(ML_FORCE_TRAIN_KEY, "1", ex=6 * 3600)
+    except Exception as exc:
+        await update.message.reply_text(f"⚠️ Could not queue the training run ({type(exc).__name__}).")
+        return
+    await update.message.reply_text(
+        "🧠 Training run requested. It starts within a minute (after any run already in progress) and takes "
+        "a few minutes. Gates are unchanged. Check the result with /ml_status.")
+
+
+async def verify_email_campaign_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: ask existing unverified users to verify their email (9 Nov 2026).
+
+    /verify_email_campaign       how many accounts would be asked (nothing is sent)
+    /verify_email_campaign send  email each a fresh link and message linked Telegram users
+    """
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from core.app_url import public_app_base_url
+    from services.platform.email_verification_campaign import TELEGRAM_TEXT, run_campaign
+
+    send = bool(context.args) and str(context.args[0]).strip().lower() == "send"
+    async with get_session() as session:
+        report = await run_campaign(session, base_url=public_app_base_url(), send=send)
+    if not send:
+        await update.message.reply_text(
+            f"📧 Unverified accounts to ask now: {report['eligible']} ({report['with_telegram']} linked to Telegram). "
+            "Anyone emailed in the last 24 h is skipped. Send with /verify_email_campaign send")
+        return
+    sent_tg = 0
+    for telegram_id in report["telegram_ids"]:
+        try:
+            await context.bot.send_message(chat_id=int(telegram_id), text=TELEGRAM_TEXT)
+            sent_tg += 1
+        except Exception:
+            continue
+    await update.message.reply_text(
+        f"✅ Verification emails queued: {report['queued']} (skipped {report['skipped']}). "
+        f"Telegram reminders sent: {sent_tg} of {len(report['telegram_ids'])}.")
+
+
+async def stale_tick_relabel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only review and apply of the stale-tick shadow label correction (8 Nov 2026).
+
+    /stale_tick_relabel          show the dry-run counts (analytics runs the dry run after deploy)
+    /stale_tick_relabel preview  run the dry run again
+    /stale_tick_relabel apply    apply the audited correction (only after a dry run)
+    """
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from services import post_deploy_maintenance as pdm
+
+    action = str(context.args[0] if context.args else "status").strip().lower()
+    if action not in {"status", "preview", "apply"}:
+        await update.message.reply_text("Usage: /stale_tick_relabel [preview | apply]")
+        return
+    preview = state.get_sync(pdm.PREVIEW_KEY)
+    done = state.get_sync(pdm.RELABEL_MARKER)
+    if action == "status":
+        await update.message.reply_text(
+            "Stale-tick label correction (labels tracked before "
+            f"{pdm.RELABEL_UNTIL.isoformat()} UTC from July market_ticks prices)\n"
+            f"Dry run: {preview or 'not run yet (analytics runs it after deploy; or /stale_tick_relabel preview)'}\n"
+            f"Applied: {done or 'no'}\n"
+            "Apply with /stale_tick_relabel apply. Every change keeps the previous label in meta.label_correction."
+        )
+        return
+    if action == "apply" and done:
+        await update.message.reply_text(f"Already applied: {done}")
+        return
+    if action == "apply" and not preview:
+        await update.message.reply_text("Run the dry run first: /stale_tick_relabel preview")
+        return
+    chat_id = int(update.effective_chat.id) if update.effective_chat else int(update.effective_user.id)
+    await update.message.reply_text(f"Started the {'correction' if action == 'apply' else 'dry run'}; "
+                                    "it takes several minutes. I will message you when it finishes.")
+
+    async def _job() -> None:
+        try:
+            summary = await pdm.run_stale_tick_relabel(apply=(action == "apply"))
+            text = f"Stale-tick label {'correction applied' if action == 'apply' else 'dry run'}:\n" + json.dumps(
+                summary, sort_keys=True)
+        except Exception as exc:
+            text = f"Stale-tick label {action} failed: {type(exc).__name__}"
+        try:
+            await context.bot.send_message(chat_id=chat_id, text=text[:3900])
+        except Exception:
+            _owner_logger.warning("[stale_tick_relabel] result message failed")
+
+    import asyncio as _asyncio
+
+    _asyncio.create_task(_job(), name=f"stale-tick-relabel-{action}")
 
 
 async def performance_audit_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2050,8 +2228,45 @@ async def kill_switch_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     await update.message.reply_text(
         "Kill switch\n"
         f"enabled={bool(getattr(status, 'enabled', True))}\n"
-        f"reason={str(getattr(status, 'reason', '') or 'none')}"
+        f"reason={str(getattr(status, 'reason', '') or 'none')}\n\n"
+        + await _scoped_kill_switch_summary()
     )
+
+
+async def _scoped_kill_switch_summary(limit: int = 10) -> str:
+    """Read-only view of the strategy/instrument/asset-class switches.
+
+    Engaging or releasing one needs the web/API owner control, which requires
+    explicit confirmation and a recent sign-in that Telegram cannot prove.
+    """
+    from core.scoped_kill_switch import SCOPES
+
+    try:
+        document = await state.get_scoped_killswitches()
+    except Exception:
+        return (
+            "Scoped switches: store unavailable, so every execution stays blocked "
+            "(fail closed)."
+        )
+    switches = dict(document.get("switches") or {})
+    lines = ["Scoped switches (read-only here):"]
+    engaged = 0
+    for scope in SCOPES:
+        entries = dict(switches.get(scope) or {})
+        engaged += len(entries)
+        for key in sorted(entries)[:limit]:
+            entry = dict(entries.get(key) or {})
+            reason = str(entry.get("reason") or "no reason given")[:80]
+            lines.append(f"- {scope}:{key} by {entry.get('actor') or 'unknown'} ({reason})")
+        if len(entries) > limit:
+            lines.append(f"- {scope}: {len(entries) - limit} more")
+    if not engaged:
+        lines.append("- none engaged")
+    lines.append(
+        "Engage or release scoped switches from the web/API owner control "
+        "(explicit confirmation and recent sign-in required)."
+    )
+    return "\n".join(lines)
 
 async def ml_candidate_command(
     update: Update,

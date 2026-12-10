@@ -4,28 +4,37 @@ All endpoints resolve the existing ``users.id`` canonical account. Telegram,
 web, mobile, subscriptions, deliveries and paper positions therefore share one
 identity instead of maintaining parallel user stores.
 """
+
 from __future__ import annotations
 
 import json
 import logging
 import os
+import re
 import secrets
+import time
 from decimal import Decimal
-from datetime import datetime, timedelta
-from typing import Any
-from urllib.parse import quote, urlparse
+from datetime import datetime, timedelta, timezone
+from typing import Any, Mapping
+from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import StrictBool, BaseModel, Field
 from sqlalchemy import text
 
 from db.session import get_session, is_db_configured
 from services.security import encrypt_secret, is_encryption_available
 from services.platform.webhooks import validate_webhook_destination
+from services.platform.decision_quality import quality_breakdowns as _quality_breakdowns
+from services.platform.privacy import (
+    ACCOUNT_DELETION_CATEGORY,
+    ACCOUNT_DELETION_PHRASE,
+    ACCOUNT_RETAINED_RECORDS,
+)
 from core.tier_policy import evaluate_command_access, evaluate_feature_access, get_entitlements, policy_snapshot
 from services.user_intelligence import (
     get_platform_user_trading_preferences,
@@ -56,6 +65,7 @@ from services.platform.identity import (
     request_password_reset,
     revoke_all_sessions,
     revoke_session,
+    revoke_refresh_session_family,
     rotate_refresh_token,
     user_snapshot,
     validate_telegram_login_payload,
@@ -73,10 +83,17 @@ SESSION_COOKIE = "sr_session"
 CSRF_COOKIE = "sr_csrf"
 
 
+CURRENT_PLATFORM_TERMS_VERSION = "2026-10-03"
+
+
 class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=320)
     password: str = Field(min_length=10, max_length=256)
     display_name: str | None = Field(default=None, max_length=160)
+    platform_terms_accepted: StrictBool = False
+    privacy_acknowledged: StrictBool = False
+    age_eligibility_confirmed: StrictBool = False
+    marketing_consent: StrictBool = False
     client_type: str = Field(default="web", pattern=r"^(web|mobile|pwa)$")
     device_id: str | None = Field(default=None, max_length=64)
     referral_code: str | None = Field(default=None, max_length=64)
@@ -92,6 +109,19 @@ class RegisterRequest(BaseModel):
 
 class OperatorKillSwitchRequest(BaseModel):
     action: str = Field(pattern=r"^(status|on|off)$")
+    confirm: bool = False
+
+
+class OperatorAccountMergeRequest(BaseModel):
+    confirm: bool = False
+    confirm_merge_id: str = Field(min_length=8, max_length=64)
+
+
+class OperatorScopedKillSwitchRequest(BaseModel):
+    action: str = Field(pattern=r"^(status|on|off)$")
+    scope: str | None = Field(default=None, pattern=r"^(strategy|instrument|asset_class)$")
+    key: str | None = Field(default=None, max_length=64)
+    reason: str = Field(default="", max_length=200)
     confirm: bool = False
 
 
@@ -111,6 +141,13 @@ class OperatorAdaptiveRequest(BaseModel):
     action: str = Field(pattern=r"^(status|pause|resume)$")
     asset: str | None = Field(default=None, max_length=32)
     confirm: bool = False
+
+
+class OperatorHealthBaselineRequest(BaseModel):
+    profile_id: str = Field(min_length=1, max_length=128)
+    profile_version: int = Field(strict=True, ge=1)
+    conditions: dict[str, Any]
+    confirm: bool = Field(default=False, strict=True)
 
 
 class OperatorMarketScanRequest(BaseModel):
@@ -140,10 +177,18 @@ class RefreshRequest(BaseModel):
     client_type: str = Field(default="web", pattern=r"^(web|mobile|pwa)$")
 
 
+class MobileLogoutRequest(BaseModel):
+    refresh_token: str = Field(min_length=20, max_length=512)
+
+
 class TelegramActivationCompleteRequest(BaseModel):
     token_or_code: str = Field(min_length=6, max_length=256)
     email: str = Field(min_length=5, max_length=320)
     password: str = Field(min_length=10, max_length=256)
+    platform_terms_accepted: StrictBool = False
+    privacy_acknowledged: StrictBool = False
+    age_eligibility_confirmed: StrictBool = False
+    marketing_consent: StrictBool = False
     client_type: str = Field(default="web", pattern=r"^(web|mobile|pwa)$")
     device_id: str | None = Field(default=None, max_length=64)
 
@@ -165,8 +210,9 @@ class TelegramLinkCreateRequest(BaseModel):
 
 
 class PushDeviceRequest(BaseModel):
-    provider: str = Field(default="expo", pattern=r"^(expo|fcm|apns)$")
-    push_token: str = Field(min_length=10, max_length=512)
+    provider: str = Field(default="expo", pattern=r"^(expo|fcm|apns|webpush)$")
+    # A Web Push subscription is stored as its JSON (endpoint + keys), longer than a device token.
+    push_token: str = Field(min_length=10, max_length=2048)
     platform: str = Field(pattern=r"^(android|ios|web)$")
     device_id: str | None = Field(default=None, max_length=64)
     app_version: str | None = Field(default=None, max_length=32)
@@ -175,6 +221,7 @@ class PushDeviceRequest(BaseModel):
 class CheckoutCreateRequest(BaseModel):
     product_id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]+$")
     currency: str = Field(default="NGN", pattern=r"^NGN$")
+    recurring_acknowledged: StrictBool = False
 
 
 class BillingConfirmRequest(BaseModel):
@@ -203,7 +250,7 @@ class PaperSettingsUpdateRequest(BaseModel):
     spread_bps: float | None = Field(default=None, ge=0.0, le=500.0)
     slippage_bps: float | None = Field(default=None, ge=0.0, le=500.0)
     fee_bps: float | None = Field(default=None, ge=0.0, le=500.0)
-    target_mode: str | None = Field(default=None, pattern=r"^(?i:tp1|tp2|tp3)$")
+    target_mode: str | None = Field(default=None, pattern=r"^(?i:tp1|tp2|tp3|plan)$")
     allowed_directions: str | None = Field(default=None, pattern=r"^(both|long|short)$")
     allowed_asset_classes: list[str] | None = Field(default=None, max_length=5)
 
@@ -354,7 +401,7 @@ class TradingProfileUpdateRequest(BaseModel):
 
 class SignalExecutionRequest(BaseModel):
     confirm: bool
-    provider: str = Field(default="mt5", pattern=r"^(mt4|mt5|bybit)$")
+    provider: str = Field(default="mt5", pattern=r"^(mt4|mt5|bybit|binance)$")
     connection_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
@@ -474,7 +521,7 @@ class ExecutionSettingsUpdateRequest(BaseModel):
         pattern=r"^(signals_only|none|manual|manual_confirmed|semi_auto|auto|copy|copy_trade)$",
     )
     trading_mode: str | None = Field(default=None, pattern=r"^(paper|live|both)$")
-    execution_provider: str | None = Field(default=None, pattern=r"^(auto|mt4|mt5|bybit)$")
+    execution_provider: str | None = Field(default=None, pattern=r"^(auto|mt4|mt5|bybit|binance)$")
     fixed_lot_size: float | None = Field(default=None, ge=0.001, le=1.0)
     auto_signals_daily_limit: int | None = Field(default=None, ge=-1, le=100)
 
@@ -485,7 +532,9 @@ class ExecutionTermsAcceptRequest(BaseModel):
 
 class OrganizationInviteRequest(BaseModel):
     email: str = Field(min_length=5, max_length=320)
-    role: str = Field(default="viewer", pattern=r"^(administrator|trader|analyst|risk_manager|viewer|developer|billing|auditor)$")
+    role: str = Field(
+        default="viewer", pattern=r"^(administrator|trader|analyst|risk_manager|viewer|developer|billing|auditor)$"
+    )
 
 
 class OrganizationInvitationAcceptRequest(BaseModel):
@@ -495,10 +544,11 @@ class OrganizationInvitationAcceptRequest(BaseModel):
 class AlertCreateRequest(BaseModel):
     instrument_id: str | None = Field(default=None, max_length=128)
     asset: str | None = Field(default=None, max_length=32)
-    alert_type: str = Field(pattern=r"^(price_above|price_below|signal_generated|entry_triggered|outcome|provider_status)$")
+    alert_type: str = Field(
+        pattern=r"^(price_above|price_below|signal_generated|entry_triggered|outcome|provider_status)$"
+    )
     condition: dict[str, Any] = Field(default_factory=dict)
     channels: list[str] = Field(default_factory=lambda: ["telegram", "web"], max_length=5)
-
 
 
 def _signal_targets_for_presentation(raw: Any) -> list[float]:
@@ -519,12 +569,7 @@ def _signal_targets_for_presentation(raw: Any) -> list[float]:
     for item in value:
         candidate = item
         if isinstance(item, dict):
-            candidate = (
-                item.get("price")
-                or item.get("tp")
-                or item.get("target")
-                or item.get("value")
-            )
+            candidate = item.get("price") or item.get("tp") or item.get("target") or item.get("value")
         try:
             parsed = float(candidate)
         except (TypeError, ValueError):
@@ -542,11 +587,26 @@ def _present_signal_for_tier(
     payload = dict(row or {})
     policy = get_entitlements(tier)
     targets = _signal_targets_for_presentation(payload.get("take_profit"))
+    # Where the trade stands and what it has made, from the lifecycle first
+    # (services.trade_status). Computed before tier projection hides levels.
+    try:
+        from services.trade_status import describe_trade
+
+        payload["trade_status"] = describe_trade(
+            lifecycle_state=payload.get("lifecycle_state"), outcome_status=payload.get("outcome_status"),
+            canonical_outcome=payload.get("canonical_outcome"), r_multiple=payload.get("r_multiple"),
+            pnl_pct=payload.get("pnl_pct"), highest_tp_hit=payload.get("highest_tp_hit"),
+            entry=payload.get("entry"), stop_loss=payload.get("stop_loss"), take_profit=targets,
+            direction=payload.get("direction"),
+        ).as_dict()
+    except Exception:
+        payload["trade_status"] = None
     # Compute canonical geometry from the complete stored trade before tier
     # projection truncates target depth. This keeps web and Telegram R:R/pip
     # values consistent.
     try:
         from engine.signal_calculations import format_enhanced_signal_data
+
         enhanced = format_enhanced_signal_data(payload)
     except Exception:
         enhanced = {}
@@ -641,6 +701,7 @@ def _assert_feature(user: dict[str, Any], feature: str) -> None:
             },
         )
 
+
 def _assert_command(user: dict[str, Any], command: str) -> None:
     decision = evaluate_command_access(command, str(user.get("tier") or "free"))
     if not decision.allowed:
@@ -657,37 +718,20 @@ def _assert_command(user: dict[str, Any], command: str) -> None:
 
 
 def _platform_operator_authority(user: dict[str, Any]) -> str | None:
-    from config import (
-        ADMIN_IDS,
-        OWNER_IDS,
-        OWNER_TELEGRAM_ID,
-        OWNER_TELEGRAM_IDS,
-    )
+    from services.platform.operator_authority import operator_authority
 
-    telegram_user_id = int(user.get("telegram_user_id") or 0)
-    owner_ids = {int(value) for value in (OWNER_IDS or set())}
-    owner_ids.update(int(value) for value in (OWNER_TELEGRAM_IDS or set()))
-    if int(OWNER_TELEGRAM_ID or 0) > 0:
-        owner_ids.add(int(OWNER_TELEGRAM_ID))
-    if telegram_user_id > 0 and telegram_user_id in owner_ids:
-        return "OWNER"
-
-    tier = str(user.get("tier") or "").strip().upper()
-    if tier == "OWNER":
-        return "OWNER"
-    admin_ids = {int(value) for value in (ADMIN_IDS or set())}
-    if telegram_user_id > 0 and telegram_user_id in admin_ids:
-        return "ADMIN"
-    if tier == "ADMIN":
-        return "ADMIN"
-    return None
-
+    return operator_authority(telegram_user_id=user.get("telegram_user_id"), tier=user.get("tier"))
 
 
 def _normalized_scopes(values: list[str]) -> list[str]:
     allowed = {
-        "signals:read", "instruments:read", "portfolio:read", "paper:read",
-        "journal:read", "webhooks:write", "organization:read",
+        "signals:read",
+        "instruments:read",
+        "portfolio:read",
+        "paper:read",
+        "journal:read",
+        "webhooks:write",
+        "organization:read",
     }
     result = sorted({str(value).strip().lower() for value in values if str(value).strip().lower() in allowed})
     if not result:
@@ -709,15 +753,19 @@ async def professional_api_user(
     secret_hash = __import__("hashlib").sha256(raw.encode("utf-8")).hexdigest()
     async with get_session() as session:
         row = (
-            await session.execute(
-                text(
-                    "SELECT key_id,user_id,scopes,expires_at FROM api_keys "
-                    "WHERE key_prefix=:prefix AND secret_hash=:secret_hash AND active=TRUE "
-                    "AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>NOW()) FOR UPDATE"
-                ),
-                {"prefix": key_prefix, "secret_hash": secret_hash},
+            (
+                await session.execute(
+                    text(
+                        "SELECT key_id,user_id,scopes,expires_at FROM api_keys "
+                        "WHERE key_prefix=:prefix AND secret_hash=:secret_hash AND active=TRUE "
+                        "AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>NOW()) FOR UPDATE"
+                    ),
+                    {"prefix": key_prefix, "secret_hash": secret_hash},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         if not row:
             raise HTTPException(status_code=401, detail="Invalid or expired API key")
         user = await user_snapshot(session, int(row["user_id"]))
@@ -740,20 +788,25 @@ def _require_api_scope(user: dict[str, Any], scope: str) -> None:
     if scope not in scopes and "*" not in scopes:
         raise HTTPException(status_code=403, detail=f"API key scope required: {scope}")
 
+
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",", 1)[0].strip()
-    return request.client.host if request.client else None
+    # Signed proxy address, then the edge-set header, then the socket (core/client_ip.py).
+    from core.client_ip import client_ip
+
+    return client_ip(request)
 
 
 def _app_base_url_from_env() -> str:
-    configured = str(
-        os.getenv("APP_BASE_URL")
-        or os.getenv("STAGING_APP_BASE_URL")
-        or os.getenv("RAILWAY_PUBLIC_DOMAIN")
-        or ""
-    ).strip().rstrip("/")
+    configured = (
+        str(os.getenv("APP_BASE_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN") or "")
+        .strip()
+        .rstrip("/")
+    )
+    from core.env import runtime_environment_name
+
+    if runtime_environment_name("dev") == "staging":
+        # A copied production APP_BASE_URL must never receive staging auth links.
+        configured = str(os.getenv("STAGING_APP_BASE_URL") or os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip().rstrip("/")
     if configured and not configured.startswith(("http://", "https://")):
         configured = f"https://{configured}"
     return configured
@@ -778,7 +831,9 @@ def _set_session_cookies(response: Response, *, access: str, refresh: str, sessi
         "path": "/",
     }
     refresh_max_age = max(86400, int(os.getenv("APP_REFRESH_TOKEN_TTL_DAYS", "30")) * 86400)
-    response.set_cookie(ACCESS_COOKIE, access, max_age=max(120, int(os.getenv("APP_ACCESS_TOKEN_TTL_MINUTES", "15")) * 60), **common)
+    response.set_cookie(
+        ACCESS_COOKIE, access, max_age=max(120, int(os.getenv("APP_ACCESS_TOKEN_TTL_MINUTES", "15")) * 60), **common
+    )
     response.set_cookie(REFRESH_COOKIE, refresh, max_age=refresh_max_age, **common)
     response.set_cookie(SESSION_COOKIE, session_id, max_age=refresh_max_age, **common)
     csrf = secrets.token_urlsafe(32)
@@ -856,7 +911,36 @@ async def current_user(
     if not user or user.get("account_status") != "active":
         raise HTTPException(status_code=401, detail="Account unavailable")
     user["session_id"] = claims.get("sid")
+    try:
+        issued_at = int(claims.get("iat"))
+        # Both sides are POSIX epoch seconds; a naive utcnow().timestamp() would
+        # be shifted by the host's UTC offset.
+        user["auth_age_seconds"] = max(0.0, time.time() - float(issued_at))
+    except (TypeError, ValueError, OverflowError):
+        # Missing/invalid signed issuance time is intentionally fail-closed by
+        # _require_recent_auth for security-sensitive actions.
+        user["auth_age_seconds"] = None
     return user
+
+
+def _require_recent_auth(user: dict[str, Any]) -> None:
+    """Require a freshly issued authenticated session for credential creation."""
+    max_age = max(
+        60.0,
+        min(
+            3600.0,
+            float(os.getenv("SENSITIVE_ACTION_RECENT_AUTH_SECONDS", "900") or 900),
+        ),
+    )
+    try:
+        age = float(user.get("auth_age_seconds"))
+    except (TypeError, ValueError):
+        age = max_age + 1.0
+    if age < 0 or age > max_age:
+        raise HTTPException(
+            status_code=403,
+            detail="Recent authentication is required for this security-sensitive action",
+        )
 
 
 async def _create_login_response(
@@ -892,18 +976,138 @@ async def _create_login_response(
             device_id=device_id,
         )
         await session.commit()
-    csrf = _set_session_cookies(response, access=tokens.access_token, refresh=tokens.refresh_token, session_id=tokens.session_id)
     payload = {**_token_response(tokens, client_type), "user": user}
     if client_type != "mobile":
-        payload["csrf_token"] = csrf
+        payload["csrf_token"] = _set_session_cookies(
+            response, access=tokens.access_token, refresh=tokens.refresh_token, session_id=tokens.session_id
+        )
     return payload
+
+
+@router.get("/public/track-record")
+async def public_track_record() -> dict[str, Any]:
+    """Live record of delivered signals, misses included; no login needed (9 Nov 2026)."""
+    from services.public_track_record import cached_track_record
+
+    try:
+        return await cached_track_record(
+            lambda: get_session(label="platform.public_track_record", timeout_seconds=10.0)
+        )
+    except Exception as exc:
+        logger.warning("[public_track_record] unavailable error=%s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Track record is temporarily unavailable") from exc
+
+
+class TradeIdeaRequest(BaseModel):
+    asset: str = Field(min_length=2, max_length=32)
+    direction: str = Field(min_length=3, max_length=8)
+    entry: float = Field(gt=0)
+    stop_loss: float = Field(gt=0)
+    take_profit: list[float] = Field(min_length=1, max_length=3)
+    timeframe: str = Field(default="1h", max_length=4)
+    notes: str = Field(default="", max_length=500)
+
+
+@router.post("/trade-ideas")
+async def trade_idea_analyse(
+    payload: TradeIdeaRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Analyse a trade the user plans to take, save it and track how it ends (10 Nov 2026)."""
+    from services.trade_ideas import IdeaError, submit
+
+    try:
+        async with get_session(label="platform.trade_idea", timeout_seconds=40.0) as session:
+            result = await submit(session, user_id=int(user["id"]), tier=str(user.get("tier") or "free"),
+                                  raw=payload.model_dump(), source="web")
+            await session.commit()
+    except IdeaError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result.pop("features", None)
+    return result
+
+
+@router.get("/trade-ideas")
+async def trade_idea_history(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """The user's analysed ideas, how each ended, and their hit rate."""
+    from services.trade_ideas import daily_limit, history, used_today
+
+    async with get_session(label="platform.trade_idea_history", timeout_seconds=10.0) as session:
+        out = await history(session, int(user["id"]))
+        out["used_today"] = await used_today(session, int(user["id"]))
+        await session.rollback()
+    out["daily_limit"] = daily_limit(str(user.get("tier") or "free"))
+    return out
+
+
+@router.get("/learning/lessons")
+async def learning_lessons(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """What the bot has learned from every resolved trade (ml/trade_review.py)."""
+    from ml.trade_review import lessons_text, load_snapshot
+
+    snap = await load_snapshot() or {}
+    keep = ("generated_at", "resolved_trades", "overall", "by_class", "lessons", "harmful", "trends", "method")
+    return {**{k: snap.get(k) for k in keep}, "text": lessons_text(snap or None)}
+
+
+@router.get("/signals/{signal_id}/review")
+async def signal_review(signal_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Why this signal worked or failed, what helped, what hurt, and what to change."""
+    from ml.trade_review import load_snapshot
+
+    reviews = (await load_snapshot() or {}).get("reviews") or {}
+    review = reviews.get(signal_id)
+    if review is None:
+        async with get_session(label="platform.signal_review", timeout_seconds=5.0) as session:
+            row = (await session.execute(
+                text("SELECT signal_id FROM signals WHERE display_id = :r OR signal_id = :r LIMIT 1"),
+                {"r": signal_id},
+            )).first()
+            await session.rollback()
+        review = reviews.get(str(row[0])) if row else None
+    if review is None:
+        raise HTTPException(status_code=404, detail="No review yet: reviews are written once a trade resolves.")
+    return review
+
+
+_DAILY_TOP_CACHE: dict[str, Any] = {}
+
+
+@router.get("/public/daily-top")
+async def public_daily_top() -> dict[str, Any]:
+    """Top three delivered signals per asset class in the last 24h, no levels (10 Nov 2026)."""
+    import time as _time
+
+    from services.daily_teaser import daily_top
+
+    cached = _DAILY_TOP_CACHE.get("value")
+    if cached and _time.monotonic() - float(_DAILY_TOP_CACHE.get("at") or 0) < 300:
+        return cached
+    try:
+        async with get_session(label="platform.public_daily_top", timeout_seconds=10.0) as session:
+            top = await daily_top(session)
+            await session.rollback()
+    except Exception as exc:
+        logger.warning("[public_daily_top] unavailable error=%s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Daily top list is temporarily unavailable") from exc
+    value = {"window_hours": 24, "classes": top,
+             "note": "Scores rank setups; they are not a chance of winning. Levels go to paid tiers in real time."}
+    _DAILY_TOP_CACHE.update(value=value, at=_time.monotonic())
+    return value
 
 
 @router.get("/capabilities")
 async def capabilities() -> dict[str, Any]:
     return {
         "account_model": "canonical_user_multi_identity",
-        "login_methods": ["email_password", "email_magic_link", "telegram_activation", "telegram_login", "telegram_mini_app", "totp_mfa"],
+        "login_methods": [
+            "email_password",
+            "email_magic_link",
+            "telegram_activation",
+            "telegram_login",
+            "telegram_mini_app",
+            "totp_mfa",
+        ],
         "planned_login_methods": ["google", "apple", "passkey", "institutional_sso"],
         "clients": ["telegram", "web", "pwa", "android", "ios", "api"],
         "live_execution_enabled": False,
@@ -986,20 +1190,25 @@ async def command_catalog(user: dict[str, Any] = Depends(current_user)) -> dict[
         "referral_rewards": "account",
         "referral_leaderboard": "account",
         "cancel": "account",
+        "quality": "markets",
+        "privacy": "account",
+        "apikey": "account",
     }
     items = []
     for spec in COMMANDS:
         if tier_rank(spec.tier) > effective_rank:
             continue
         view = command_views.get(spec.name) or section_views.get(spec.section) or "tools"
-        items.append({
-            "name": spec.name,
-            "description": spec.description,
-            "minimum_tier": spec.tier,
-            "section": spec.section,
-            "web_view": view,
-            "operator_only": view == "ops",
-        })
+        items.append(
+            {
+                "name": spec.name,
+                "description": spec.description,
+                "minimum_tier": spec.tier,
+                "section": spec.section,
+                "web_view": view,
+                "operator_only": view == "ops",
+            }
+        )
     return {
         "effective_tier": effective_tier,
         "authority": authority,
@@ -1009,6 +1218,15 @@ async def command_catalog(user: dict[str, Any] = Depends(current_user)) -> dict[
         "sections": sorted({item["section"] for item in items}),
         "parity_model": "shared_services_same_entitlements",
     }
+
+
+def _claude_provider_status() -> dict[str, Any]:
+    try:
+        from services.claude_ai import provider_status
+
+        return dict(provider_status())
+    except Exception:
+        return {"provider": "claude", "available": False}
 
 
 @router.get("/operator/overview")
@@ -1026,7 +1244,7 @@ async def operator_overview(user: dict[str, Any] = Depends(current_user)) -> dic
             "commit": str(os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT") or ""),
             "environment": str(os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("SIGNALRANK_ENV_PROFILE") or ""),
         },
-        "ai": dict(openai_provider_status() or {}),
+        "ai": {**dict(openai_provider_status() or {}), "claude": _claude_provider_status()},
         "execution": {
             "live_financial_features_enabled": env_bool("LIVE_FINANCIAL_FEATURES_ENABLED", False),
             "real_execution_enabled": env_bool("REAL_EXECUTION_ENABLED", False),
@@ -1048,6 +1266,7 @@ async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> 
     from data import fetcher
     from services.outcome_reconciliation import outcome_projection_health
     from services.performance_ledger import performance_ledger_health
+    from engine.adaptive.lifecycle import health_monitor_snapshot
 
     environment = str(runtime_environment_name("development") or "development").lower()
     unhealthy = []
@@ -1075,15 +1294,19 @@ async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> 
             outcomes = await outcome_projection_health(session, days=30)
             from sqlalchemy import func, select
             from db.models import PaymentEvent, PaymentReceipt, ProcessedWebhookEvent
+
             event_count = int((await session.execute(select(func.count(PaymentEvent.id)))).scalar_one() or 0)
             receipt_count = int((await session.execute(select(func.count(PaymentReceipt.id)))).scalar_one() or 0)
-            pending_hooks = int((
-                await session.execute(
-                    select(func.count(ProcessedWebhookEvent.id)).where(
-                        func.lower(ProcessedWebhookEvent.status).in_(("pending", "failed"))
+            pending_hooks = int(
+                (
+                    await session.execute(
+                        select(func.count(ProcessedWebhookEvent.id)).where(
+                            func.lower(ProcessedWebhookEvent.status).in_(("pending", "failed"))
+                        )
                     )
-                )
-            ).scalar_one() or 0)
+                ).scalar_one()
+                or 0
+            )
             payment = {
                 "payment_events": event_count,
                 "payment_receipts": receipt_count,
@@ -1098,22 +1321,19 @@ async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> 
     engine_cycle: dict[str, Any] = {}
     try:
         import asyncio as _asyncio
+
         raw_cycle = await _asyncio.to_thread(redis_state.get_sync, "engine:last_cycle")
-        parsed_cycle = (
-            raw_cycle
-            if isinstance(raw_cycle, dict)
-            else json.loads(str(raw_cycle))
-            if raw_cycle
-            else {}
-        )
+        parsed_cycle = raw_cycle if isinstance(raw_cycle, dict) else json.loads(str(raw_cycle)) if raw_cycle else {}
         if isinstance(parsed_cycle, dict):
             pipeline = parsed_cycle.get("pipeline_stats")
             pipeline = pipeline if isinstance(pipeline, dict) else {}
+
             def _cycle_value(key: str, default: Any = None) -> Any:
                 value = parsed_cycle.get(key)
                 if value is None:
                     value = pipeline.get(key)
                 return default if value is None else value
+
             engine_cycle = {
                 "status": str(_cycle_value("status", "unknown") or "unknown"),
                 "cycle": _cycle_value("cycle"),
@@ -1166,6 +1386,7 @@ async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> 
             "circuits": provider_circuits,
         },
         "engine": engine_cycle,
+        "adaptive_health": health_monitor_snapshot(redis_state),
         "performance": performance,
         "outcomes": outcomes,
         "payments": payment,
@@ -1177,12 +1398,73 @@ async def operator_ai_test(user: dict[str, Any] = Depends(current_user)) -> dict
     authority = _platform_operator_authority(user)
     if authority not in {"OWNER", "ADMIN"}:
         raise HTTPException(status_code=403, detail="Operator access required")
+    from services.ai_cost_ledger import ai_usage_attribution
     from services.openai_ai import provider_status, test_connection
+
     status = dict(provider_status() or {})
     if not bool(status.get("key_configured")):
         raise HTTPException(status_code=409, detail="OpenAI API key is not configured")
-    result = await test_connection()
+    with ai_usage_attribution(user_id=int(user["id"]), workload="diagnostics"):
+        result = await test_connection()
     return {"authority": authority, "status": status, "test": result}
+
+
+@router.get("/operator/request-identity")
+async def operator_request_identity(request: Request, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Owner check after deployment: which client address the server derived, and from where.
+
+    Echoes only the caller's own request. Open it in a browser and compare
+    ``client_ip`` with your public address; a forged X-Forwarded-For must not change it.
+    """
+    authority = _platform_operator_authority(user)
+    if authority != "OWNER":
+        raise HTTPException(status_code=403, detail="Strict owner access required")
+    from core.client_ip import resolve_client_ip, trusted_header
+
+    ip, source = resolve_client_ip(request)
+    return {
+        "client_ip": ip,
+        "source": source,
+        "trusted_header": trusted_header() or None,
+        "signed_proxy_configured": len(str(os.getenv("SIGNALRANK_CLIENT_IP_SECRET") or "")) >= 32,
+        "x_forwarded_for_received": request.headers.get("x-forwarded-for"),
+        "x_real_ip_received": request.headers.get("x-real-ip"),
+        "railway_edge": request.headers.get("x-railway-edge"),
+    }
+
+
+@router.get("/operator/ai-spend")
+async def operator_ai_spend(
+    days: int = Query(30, ge=1, le=366),
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Estimated OpenAI/Gemini spend by provider, workload, model and user, with budgets and alerts."""
+    authority = _platform_operator_authority(user)
+    if authority not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.ai_cost_ledger import spend_summary
+
+    try:
+        summary = await spend_summary(days=days)
+    except Exception as exc:
+        logger.warning("[operator] ai spend summary failed err=%s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="AI spend ledger unavailable")
+    return {"authority": authority, **summary}
+
+
+async def _audit_operator_action(user: dict[str, Any], event_type: str, metadata: dict[str, Any]) -> bool:
+    """Best effort: a control action must never fail because its audit row could not be written."""
+    try:
+        from services.platform.identity import record_security_event
+
+        async with get_session(label="platform.operator.audit", timeout_seconds=5.0) as session:
+            await record_security_event(session, user_id=int(user["id"]), event_type=event_type,
+                                        severity="warning", session_id=user.get("session_id"), metadata=metadata)
+            await session.commit()
+        return True
+    except Exception as exc:
+        logger.error("[operator] audit write failed event=%s err=%s", event_type, type(exc).__name__)
+        return False
 
 
 @router.post("/operator/kill-switch")
@@ -1194,6 +1476,7 @@ async def operator_kill_switch(
     if authority != "OWNER":
         raise HTTPException(status_code=403, detail="Strict owner access required")
     from core.redis_state import state as redis_state
+
     action = str(payload.action or "status").lower()
     if action in {"on", "off"} and payload.confirm is not True:
         raise HTTPException(status_code=422, detail="Explicit confirmation is required")
@@ -1201,12 +1484,116 @@ async def operator_kill_switch(
         await redis_state.set_killswitch(True, reason="platform_owner_kill_switch")
     elif action == "off":
         await redis_state.set_killswitch(False, reason="platform_owner_release")
+    if action in {"on", "off"}:
+        await _audit_operator_action(user, "operator.kill_switch_" + action, {"scope": "global"})
     status = await redis_state.get_killswitch()
     return {
         "authority": authority,
         "enabled": bool(getattr(status, "enabled", True)),
         "reason": str(getattr(status, "reason", "") or ""),
     }
+
+
+@router.post("/operator/kill-switch/scoped")
+async def operator_scoped_kill_switch(
+    payload: OperatorScopedKillSwitchRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Engage or release one strategy, instrument or asset-class execution switch."""
+    authority = _platform_operator_authority(user)
+    if authority != "OWNER":
+        raise HTTPException(status_code=403, detail="Strict owner access required")
+    from core.redis_state import state as redis_state
+    from core.scoped_kill_switch import apply_change
+
+    action = str(payload.action or "status").lower()
+    try:
+        document = await redis_state.get_scoped_killswitches()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Kill-switch store unavailable; execution stays blocked")
+    if action in {"on", "off"}:
+        if payload.confirm is not True:
+            raise HTTPException(status_code=422, detail="Explicit confirmation is required")
+        if not payload.scope or not payload.key:
+            raise HTTPException(status_code=422, detail="scope and key are required")
+        _require_recent_auth(user)
+        actor = f"owner:{user.get('public_user_id') or user.get('id') or 'unknown'}"
+        try:
+            document = apply_change(
+                document, scope=payload.scope, key=payload.key, active=(action == "on"),
+                actor=actor, reason=payload.reason,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        await redis_state.set_scoped_killswitches(document)
+        logger.warning("[operator] scoped kill switch %s %s:%s by %s", action, payload.scope, payload.key, actor)
+        await _audit_operator_action(user, "operator.kill_switch_" + action,
+                                     {"scope": payload.scope, "key": document["audit"][-1]["key"],
+                                      "reason": payload.reason})
+    return {
+        "authority": authority,
+        "switches": document.get("switches") or {},
+        "audit": list(document.get("audit") or [])[-20:],
+    }
+
+
+@router.get("/operator/account-merges")
+async def operator_account_merges(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Telegram/web merges waiting for review (owners and admins)."""
+    authority = _platform_operator_authority(user)
+    if authority not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    async with get_session(label="platform.operator.account_merges", timeout_seconds=8.0) as session:
+        rows = (await session.execute(text(
+            "SELECT merge_id, canonical_user_id, merged_user_id, created_at FROM account_merge_records "
+            "WHERE status = 'pending_review' ORDER BY created_at ASC LIMIT 200"
+        ))).mappings().all()
+        await session.rollback()
+    return {"authority": authority, "pending": [dict(row) for row in rows]}
+
+
+@router.get("/operator/account-merges/{merge_id}")
+async def operator_account_merge_preview(merge_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Read-only preview of what a merge would move, keep and never move."""
+    authority = _platform_operator_authority(user)
+    if authority not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.platform.account_merge import MergeRefused, plan_account_merge
+
+    async with get_session(label="platform.operator.account_merge_preview", timeout_seconds=15.0) as session:
+        try:
+            plan = await plan_account_merge(session, merge_id)
+        except MergeRefused as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        finally:
+            await session.rollback()
+    return {"authority": authority, "plan": plan}
+
+
+@router.post("/operator/account-merges/{merge_id}/apply")
+async def operator_account_merge_apply(
+    merge_id: str,
+    payload: OperatorAccountMergeRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Complete a reviewed merge; owner only, confirmed, recent sign-in, single transaction."""
+    authority = _platform_operator_authority(user)
+    if authority != "OWNER":
+        raise HTTPException(status_code=403, detail="Strict owner access required")
+    if payload.confirm is not True or payload.confirm_merge_id != merge_id:
+        raise HTTPException(status_code=422, detail="Confirm by repeating the merge id")
+    _require_recent_auth(user)
+    from services.platform.account_merge import MergeRefused, apply_account_merge
+
+    async with get_session(label="platform.operator.account_merge_apply", timeout_seconds=60.0) as session:
+        try:
+            evidence = await apply_account_merge(session, merge_id, reviewer_user_id=int(user["id"]))
+        except MergeRefused as exc:
+            await session.rollback()
+            raise HTTPException(status_code=409, detail=str(exc))
+        await session.commit()
+    logger.warning("[operator] account merge %s completed by user %s", merge_id, user.get("id"))
+    return {"authority": authority, "merge": evidence}
 
 
 @router.get("/operator/maintenance")
@@ -1245,61 +1632,75 @@ async def operator_maintenance(user: dict[str, Any] = Depends(current_user)) -> 
     async with get_session(label="platform.operator.maintenance", timeout_seconds=15.0) as session:
         notification_rows = (
             await session.execute(
-                select(OutcomeNotification.delivery_state, func.count(OutcomeNotification.id))
-                .group_by(OutcomeNotification.delivery_state)
+                select(OutcomeNotification.delivery_state, func.count(OutcomeNotification.id)).group_by(
+                    OutcomeNotification.delivery_state
+                )
             )
         ).all()
-        duplicate_attempts = int((
-            await session.execute(
-                select(func.count(OutcomeNotification.id)).where(
-                    OutcomeNotification.attempt_count > 1
+        duplicate_attempts = int(
+            (
+                await session.execute(
+                    select(func.count(OutcomeNotification.id)).where(OutcomeNotification.attempt_count > 1)
                 )
-            )
-        ).scalar_one() or 0)
-        missing_message_proof = int((
-            await session.execute(
-                select(func.count(SignalDelivery.id)).where(
-                    SignalDelivery.sent_ok.is_(True),
-                    SignalDelivery.telegram_message_id.is_(None),
+            ).scalar_one()
+            or 0
+        )
+        missing_message_proof = int(
+            (
+                await session.execute(
+                    select(func.count(SignalDelivery.id)).where(
+                        SignalDelivery.sent_ok.is_(True),
+                        SignalDelivery.telegram_message_id.is_(None),
+                    )
                 )
-            )
-        ).scalar_one() or 0)
+            ).scalar_one()
+            or 0
+        )
         paper_accounts = int((await session.execute(select(func.count(PaperAccount.id)))).scalar_one() or 0)
-        paper_open = int((
-            await session.execute(
-                select(func.count(PaperPosition.position_id)).where(
-                    func.lower(PaperPosition.status) == "open"
+        paper_open = int(
+            (
+                await session.execute(
+                    select(func.count(PaperPosition.position_id)).where(func.lower(PaperPosition.status) == "open")
                 )
-            )
-        ).scalar_one() or 0)
-        paper_closed = int((
-            await session.execute(
-                select(func.count(PaperPosition.position_id)).where(
-                    func.lower(PaperPosition.status) == "closed"
+            ).scalar_one()
+            or 0
+        )
+        paper_closed = int(
+            (
+                await session.execute(
+                    select(func.count(PaperPosition.position_id)).where(func.lower(PaperPosition.status) == "closed")
                 )
-            )
-        ).scalar_one() or 0)
+            ).scalar_one()
+            or 0
+        )
         paper_attempts = int((await session.execute(select(func.count(PaperTradeAttempt.id)))).scalar_one() or 0)
-        paper_skipped = int((
-            await session.execute(
-                select(func.count(PaperTradeAttempt.id)).where(
-                    func.lower(PaperTradeAttempt.decision).in_(("skip", "rejected", "retry"))
+        paper_skipped = int(
+            (
+                await session.execute(
+                    select(func.count(PaperTradeAttempt.id)).where(
+                        func.lower(PaperTradeAttempt.decision).in_(("skip", "rejected", "retry"))
+                    )
                 )
-            )
-        ).scalar_one() or 0)
+            ).scalar_one()
+            or 0
+        )
         paper_ledger = int((await session.execute(select(func.count(PaperLedgerEntry.id)))).scalar_one() or 0)
 
         adaptive_rows = (
-            await session.execute(
-                text(
-                    "SELECT profile_id,asset,version,state,is_current,sample_size "
-                    "FROM adaptive_asset_profiles ORDER BY is_current DESC,asset,version DESC LIMIT 24"
+            (
+                await session.execute(
+                    text(
+                        "SELECT profile_id,asset,version,state,is_current,sample_size "
+                        "FROM adaptive_asset_profiles ORDER BY is_current DESC,asset,version DESC LIMIT 24"
+                    )
                 )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
 
-    paused = str(redis_state.get_sync("adaptive:optimisation:paused") or "0").lower() in {"1","true","yes","on"}
+    paused = str(redis_state.get_sync("adaptive:optimisation:paused") or "0").lower() in {"1", "true", "yes", "on"}
     return {
         "authority": authority,
         "environment": environment,
@@ -1354,11 +1755,14 @@ async def operator_performance_rebuild(
     if payload.action == "status":
         raw = await asyncio.to_thread(redis_state.get_sync, status_key)
         async with get_session(label="platform.operator.performance.status", timeout_seconds=15.0) as session:
-            health = await performance_ledger_health(
-                session, days=int(payload.days), environment=environment
-            )
+            health = await performance_ledger_health(session, days=int(payload.days), environment=environment)
             await session.rollback()
-        return {"action": "status", "environment": environment, "last_batch": json.loads(raw) if raw else None, "health": health}
+        return {
+            "action": "status",
+            "environment": environment,
+            "last_batch": json.loads(raw) if raw else None,
+            "health": health,
+        }
 
     async with get_session(label="platform.operator.performance.rebuild", timeout_seconds=45.0) as session:
         result = await reconcile_all_performance_ledgers(
@@ -1398,6 +1802,7 @@ async def operator_outcome_rebuild(
         outcome_projection_health,
         repair_outcome_notification_outbox,
     )
+
     if payload.action == "status":
         async with get_session(label="platform.operator.outcome.status", timeout_seconds=15.0) as session:
             health = await outcome_projection_health(session, days=int(payload.days))
@@ -1456,13 +1861,15 @@ async def operator_queue_replay(
         for item in dlq_items:
             if not isinstance(item, dict):
                 continue
-            retry_items.append({
-                "internal_user_id": int(item.get("internal_user_id") or 0),
-                "telegram_user_id": int(item.get("telegram_user_id") or 0),
-                "attempts": 1,
-                "last_error_code": str(item.get("last_error_code") or "replay"),
-                "last_failed_at": datetime.now().isoformat(),
-            })
+            retry_items.append(
+                {
+                    "internal_user_id": int(item.get("internal_user_id") or 0),
+                    "telegram_user_id": int(item.get("telegram_user_id") or 0),
+                    "attempts": 1,
+                    "last_error_code": str(item.get("last_error_code") or "replay"),
+                    "last_failed_at": datetime.now().isoformat(),
+                }
+            )
             moved += 1
         await asyncio.to_thread(redis_state.set_sync, retry_key, json.dumps(retry_items, sort_keys=True))
         await asyncio.to_thread(redis_state.set_sync, dlq_key, json.dumps([], sort_keys=True))
@@ -1472,6 +1879,7 @@ async def operator_queue_replay(
         reconcile_all_performance_ledgers,
         persist_performance_reconciliation_result,
     )
+
     async with get_session(label="platform.operator.queue_replay", timeout_seconds=45.0) as session:
         result = await reconcile_all_performance_ledgers(
             session,
@@ -1504,21 +1912,64 @@ async def operator_adaptive(
     elif action == "resume":
         redis_state.set_sync("adaptive:optimisation:paused", "0")
 
-    paused = str(redis_state.get_sync("adaptive:optimisation:paused") or "0").lower() in {"1","true","yes","on"}
+    paused = str(redis_state.get_sync("adaptive:optimisation:paused") or "0").lower() in {"1", "true", "yes", "on"}
     asset = str(payload.asset or "").strip().upper() or None
     async with get_session(label="platform.operator.adaptive", timeout_seconds=10.0) as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT profile_id,asset,version,state,is_current,sample_size,data_sufficiency_score,metadata "
-                    "FROM adaptive_asset_profiles WHERE (:asset IS NULL OR asset=:asset) "
-                    "ORDER BY asset,is_current DESC,version DESC LIMIT 24"
-                ),
-                {"asset": asset},
+            (
+                await session.execute(
+                    text(
+                        "SELECT profile_id,asset,version,state,is_current,sample_size,data_sufficiency_score,metadata "
+                        "FROM adaptive_asset_profiles WHERE (CAST(:asset AS TEXT) IS NULL OR asset=:asset) "
+                        "ORDER BY asset,is_current DESC,version DESC LIMIT 24"
+                    ),
+                    {"asset": asset},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"action": action, "paused": paused, "profiles": [dict(row) for row in rows]}
+
+
+@router.get("/operator/research")
+async def operator_research(asset: str | None = None, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from engine.adaptive.research_ledger import research_snapshot
+    async with get_session(label="platform.operator.research", timeout_seconds=6.0) as session:
+        return await research_snapshot(session, asset=str(asset).strip().upper() if asset else None)
+
+
+@router.get("/operator/health-baseline")
+async def operator_health_baseline(profile_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    if not 1 <= len(profile_id) <= 128:
+        raise HTTPException(status_code=422, detail="Invalid profile identity")
+    from engine.adaptive.health_baselines import health_baseline_snapshot
+    async with get_session(label="platform.operator.health_baseline", timeout_seconds=6) as session:
+        return await health_baseline_snapshot(session, profile_id)
+
+
+@router.post("/operator/health-baseline")
+async def operator_approve_health_baseline(payload: OperatorHealthBaselineRequest,
+        user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    if _platform_operator_authority(user) != "OWNER":
+        raise HTTPException(status_code=403, detail="Strict owner access required")
+    if payload.confirm is not True:
+        raise HTTPException(status_code=422, detail="Explicit confirmation is required")
+    from engine.adaptive.health_baselines import HealthConditions, approve_health_baseline
+    try:
+        conditions = HealthConditions(**payload.conditions)
+        async with get_session(label="platform.operator.health_baseline.approve", timeout_seconds=6) as session:
+            result = await approve_health_baseline(session, profile_id=payload.profile_id,
+                profile_version=payload.profile_version, approved_by=user["id"], conditions=conditions)
+            await session.commit()
+            return result
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/operator/business")
@@ -1548,8 +1999,7 @@ async def operator_business(user: dict[str, Any] = Depends(current_user)) -> dic
                     PaymentEvent.kind,
                     PaymentEvent.tier,
                     func.coalesce(func.sum(PaymentEvent.amount_ngn), 0),
-                )
-                .group_by(PaymentEvent.kind, PaymentEvent.tier)
+                ).group_by(PaymentEvent.kind, PaymentEvent.tier)
             )
         ).all()
         plan_rows = (
@@ -1634,10 +2084,7 @@ async def operator_market_scan(
         approved = rejected = errors = 0
         for signal_row in signals:
             try:
-                signal_dict = {
-                    column.name: getattr(signal_row, column.name)
-                    for column in signal_row.__table__.columns
-                }
+                signal_dict = {column.name: getattr(signal_row, column.name) for column in signal_row.__table__.columns}
                 features = extract_features(signal_dict, {})
                 ok, _prob = ml_filter.ml_filter(features, threshold=threshold)
                 if ok:
@@ -1709,11 +2156,15 @@ async def operator_force_signal(
 
     requested_asset = str(payload.asset or "").upper().replace("/", "").strip()
     requested_tf = str(payload.timeframe or "").lower().strip()
-    candidate_assets = [requested_asset] if requested_asset else [
-        value.strip().upper().replace("/", "")
-        for value in str(getattr(config, "FORCE_SIGNAL_ASSETS", "BTCUSDT,ETHUSDT,XAUUSD,EURUSD") or "").split(",")
-        if value.strip()
-    ]
+    candidate_assets = (
+        [requested_asset]
+        if requested_asset
+        else [
+            value.strip().upper().replace("/", "")
+            for value in str(getattr(config, "FORCE_SIGNAL_ASSETS", "BTCUSDT,ETHUSDT,XAUUSD,EURUSD") or "").split(",")
+            if value.strip()
+        ]
+    )
     candidate_timeframes = [requested_tf] if requested_tf else ["15m", "1h", "4h"]
     generator = SignalGenerator()
     best_signal = None
@@ -1777,7 +2228,12 @@ async def operator_force_signal(
         ml_value = None
     min_score = float(getattr(config, "FORCE_SIGNAL_MIN_SCORE", 55.0) or 55.0)
     min_ml = float(getattr(config, "FORCE_SIGNAL_MIN_ML_PROB", 0.0) or 0.0)
-    strict_mode = str(getattr(config, "FORCE_SIGNAL_STRICT_MODE", "1") or "1").strip().lower() in {"1","true","yes","on"}
+    strict_mode = str(getattr(config, "FORCE_SIGNAL_STRICT_MODE", "1") or "1").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
     if strict_mode and not payload.override_quality:
         quality_ok = score_value >= min_score and (ml_value is None or ml_value >= min_ml)
         if not quality_ok:
@@ -1881,6 +2337,7 @@ async def operator_force_signal(
         try:
             from telegram import Bot
             from signalrank_telegram.bot import _deliver_or_update_signal_sync, _require_telegram_token
+
             delivered = bool(
                 await asyncio.to_thread(
                     _deliver_or_update_signal_sync,
@@ -1914,6 +2371,12 @@ async def operator_force_signal(
 async def register(payload: RegisterRequest, request: Request, response: Response) -> dict[str, Any]:
     if not is_db_configured():
         raise HTTPException(status_code=503, detail="Database unavailable")
+    if payload.platform_terms_accepted is not True:
+        raise HTTPException(status_code=422, detail="Accept the Terms of Use before creating an account")
+    if payload.privacy_acknowledged is not True:
+        raise HTTPException(status_code=422, detail="Acknowledge the Privacy Notice before creating an account")
+    if payload.age_eligibility_confirmed is not True:
+        raise HTTPException(status_code=422, detail="Confirm that you are at least 18 and legally able to use the service")
     try:
         async with get_session() as session:
             user_id = await create_email_account(
@@ -1921,6 +2384,17 @@ async def register(payload: RegisterRequest, request: Request, response: Respons
                 email=payload.email,
                 password=payload.password,
                 display_name=payload.display_name,
+            )
+            await session.execute(
+                text(
+                    "UPDATE users SET marketing_consent=:marketing, privacy_consent_at=NOW(), "
+                    "terms_version=:terms_version, terms_accepted_at=NOW(), updated_at=NOW() WHERE id=:uid"
+                ),
+                {
+                    "uid": int(user_id),
+                    "marketing": bool(payload.marketing_consent),
+                    "terms_version": CURRENT_PLATFORM_TERMS_VERSION,
+                },
             )
             signup_origin = str(request.headers.get("origin") or request.base_url).rstrip("/")[:255]
             signup_channel = str(payload.signup_source or payload.client_type or "web").strip().lower()[:32] or "web"
@@ -1950,6 +2424,8 @@ async def register(payload: RegisterRequest, request: Request, response: Respons
                         {
                             "host": str(request.url.hostname or "")[:255],
                             "web_first": payload.client_type in {"web", "pwa"},
+                            "age_eligibility_confirmed": bool(payload.age_eligibility_confirmed),
+                            "age_eligibility_version": CURRENT_PLATFORM_TERMS_VERSION,
                         },
                         separators=(",", ":"),
                     ),
@@ -1957,6 +2433,7 @@ async def register(payload: RegisterRequest, request: Request, response: Respons
             )
             if payload.referral_code:
                 from db.pg_features import process_referral_signup_for_user
+
                 referral_result = await process_referral_signup_for_user(
                     session,
                     referred_user_id=int(user_id),
@@ -1982,11 +2459,23 @@ async def register(payload: RegisterRequest, request: Request, response: Respons
 
 @router.post("/auth/login")
 async def login(payload: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+    import asyncio
+
+    from services.platform import login_throttle
+
+    # Keyed on the account, not the client-supplied forwarded address.
+    if await asyncio.to_thread(login_throttle.is_locked, payload.email):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed sign-in attempts. Wait 15 minutes, or sign in with an email link or reset your password.",
+            headers={"Retry-After": str(login_throttle.window_seconds())},
+        )
     try:
         async with get_session() as session:
             user_id = await authenticate_email_password(session, email=payload.email, password=payload.password)
             await session.commit()
     except (AuthenticationError, ValueError) as exc:
+        await asyncio.to_thread(login_throttle.record_failure, payload.email)
         raise HTTPException(status_code=401, detail="Invalid credentials") from exc
     return await _create_login_response(
         response,
@@ -1999,7 +2488,9 @@ async def login(payload: LoginRequest, request: Request, response: Response) -> 
 
 @router.post("/auth/refresh")
 async def refresh(payload: RefreshRequest, request: Request, response: Response) -> dict[str, Any]:
-    raw = str(payload.refresh_token or request.cookies.get(REFRESH_COOKIE) or "").strip()
+    # Mobile refresh is explicit proof, never authority from a cookie jar.
+    cookie_proof = request.cookies.get(REFRESH_COOKIE) if payload.client_type != "mobile" else None
+    raw = str(payload.refresh_token or cookie_proof or "").strip()
     if not raw:
         raise HTTPException(status_code=401, detail="Refresh token required")
     try:
@@ -2022,10 +2513,30 @@ async def refresh(payload: RefreshRequest, request: Request, response: Response)
             await session.commit()
     except AuthenticationError as exc:
         rejected = JSONResponse(status_code=401, content={"detail": str(exc)})
-        _clear_session_cookies(rejected)
+        if payload.client_type != "mobile":
+            _clear_session_cookies(rejected)
         return rejected
-    _set_session_cookies(response, access=tokens.access_token, refresh=tokens.refresh_token, session_id=tokens.session_id)
+    if payload.client_type != "mobile":
+        _set_session_cookies(
+            response, access=tokens.access_token, refresh=tokens.refresh_token, session_id=tokens.session_id
+        )
     return {**_token_response(tokens, payload.client_type), "user": user}
+
+
+async def _request_verification_quietly(session: Any, user_id: int, base_url: str) -> None:
+    """Send the verification email without ever failing the sign-in it belongs to."""
+    nested = getattr(session, "begin_nested", None)
+    try:
+        if nested is not None:
+            async with nested():
+                await request_email_verification(session, user_id=user_id, base_url=base_url)
+        else:
+            await request_email_verification(session, user_id=user_id, base_url=base_url)
+    except AuthenticationError:
+        pass  # no email on the account, or already verified
+    except Exception as exc:  # the account still completes; Settings can resend
+        logger.warning("[telegram_complete] verification email not queued user_id=%s error=%s",
+                       user_id, type(exc).__name__)
 
 
 @router.post("/auth/telegram/complete")
@@ -2034,6 +2545,12 @@ async def telegram_activation_complete(
     request: Request,
     response: Response,
 ) -> dict[str, Any]:
+    if payload.platform_terms_accepted is not True:
+        raise HTTPException(status_code=422, detail="Accept the Terms of Use before activating app access")
+    if payload.privacy_acknowledged is not True:
+        raise HTTPException(status_code=422, detail="Acknowledge the Privacy Notice before activating app access")
+    if payload.age_eligibility_confirmed is not True:
+        raise HTTPException(status_code=422, detail="Confirm that you are at least 18 and legally able to use the service")
     try:
         async with get_session() as session:
             user_id = await complete_telegram_activation(
@@ -2043,6 +2560,27 @@ async def telegram_activation_complete(
                 password=payload.password,
                 ip_address=_client_ip(request),
             )
+            await session.execute(
+                text(
+                    "UPDATE users SET marketing_consent=:marketing, privacy_consent_at=NOW(), "
+                    "terms_version=:terms_version, terms_accepted_at=NOW(), updated_at=NOW() WHERE id=:uid"
+                ),
+                {
+                    "uid": int(user_id),
+                    "marketing": bool(payload.marketing_consent),
+                    "terms_version": CURRENT_PLATFORM_TERMS_VERSION,
+                },
+            )
+            from services.platform.identity import record_security_event
+            await record_security_event(
+                session,
+                user_id=int(user_id),
+                event_type="account.age_eligibility_confirmed",
+                metadata={"version": CURRENT_PLATFORM_TERMS_VERSION, "client_type": payload.client_type},
+            )
+            # Every sign-up path asks for email verification (owner request, 9 Nov 2026);
+            # until 9 Nov only the web form did.
+            await _request_verification_quietly(session, int(user_id), _app_base_url(request))
             await session.commit()
     except IdentityConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -2138,6 +2676,18 @@ async def logout_all(response: Response, user: dict[str, Any] = Depends(current_
     return {"logged_out": True, "sessions_revoked": count}
 
 
+@router.post("/auth/logout-mobile")
+async def logout_mobile(payload: MobileLogoutRequest) -> dict[str, bool]:
+    # Explicit proof in the body supports expired/rotated access credentials.
+    # This route never consumes cookies, chooses a user, or returns new tokens.
+    if not is_db_configured():
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    async with get_session() as session:
+        await revoke_refresh_session_family(session, refresh_token=payload.refresh_token)
+        await session.commit()
+    return {"logged_out": True}
+
+
 @router.get("/me")
 async def me(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     payload = dict(user)
@@ -2184,28 +2734,36 @@ async def dashboard(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
     uid = int(user["id"])
     async with get_session() as session:
         summary = (
-            await session.execute(
-                text(
-                    "SELECT "
-                    "(SELECT COUNT(*) FROM signal_deliveries WHERE user_id=:uid AND sent_ok=TRUE) AS delivered_signals, "
-                    "(SELECT COUNT(*) FROM paper_positions WHERE user_id=:uid AND status='open') AS open_positions, "
-                    "(SELECT COALESCE(SUM(unrealized_pnl),0) FROM paper_positions WHERE user_id=:uid AND status='open') AS unrealized_pnl, "
-                    "(SELECT COALESCE(cash_balance,0) FROM paper_accounts WHERE user_id=:uid LIMIT 1) AS paper_cash, "
-                    "(SELECT COUNT(*) FROM watchlists WHERE user_id=:uid) AS watchlists"
-                ),
-                {"uid": uid},
+            (
+                await session.execute(
+                    text(
+                        "SELECT "
+                        "(SELECT COUNT(*) FROM signal_deliveries WHERE user_id=:uid AND sent_ok=TRUE) AS delivered_signals, "
+                        "(SELECT COUNT(*) FROM paper_positions WHERE user_id=:uid AND status='open') AS open_positions, "
+                        "(SELECT COALESCE(SUM(unrealized_pnl),0) FROM paper_positions WHERE user_id=:uid AND status='open') AS unrealized_pnl, "
+                        "(SELECT COALESCE(cash_balance,0) FROM paper_accounts WHERE user_id=:uid LIMIT 1) AS paper_cash, "
+                        "(SELECT COUNT(*) FROM watchlists WHERE user_id=:uid) AS watchlists"
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         subscription = (
-            await session.execute(
-                text(
-                    "SELECT tier,status,started_at,expires_at FROM subscriptions "
-                    "WHERE user_id=:uid AND status='active' AND (expires_at IS NULL OR expires_at>NOW()) "
-                    "ORDER BY started_at DESC LIMIT 1"
-                ),
-                {"uid": uid},
+            (
+                await session.execute(
+                    text(
+                        "SELECT tier,status,started_at,expires_at FROM subscriptions "
+                        "WHERE user_id=:uid AND status='active' AND (expires_at IS NULL OR expires_at>NOW()) "
+                        "ORDER BY started_at DESC LIMIT 1"
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         await session.rollback()
     return {"user": user, "summary": dict(summary or {}), "subscription": dict(subscription or {})}
 
@@ -2221,26 +2779,28 @@ async def signal_feed(
     status: str | None = Query(default=None, max_length=32),
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
-    filters = ["d.rn=1"]
-    params: dict[str, Any] = {"uid": int(user["id"]), "limit": int(limit), "offset": int(offset)}
-    if asset:
-        filters.append("s.asset=:asset")
-        params["asset"] = asset.upper()
+    class_aliases = {
+        "forex": "fx",
+        "equity": "stock",
+        "equities": "stock",
+        "indices": "index",
+        "commodities": "commodity",
+    }
+    normalized_class = None
     if asset_class:
-        class_aliases = {"forex": "fx", "equity": "stock", "equities": "stock", "indices": "index", "commodities": "commodity"}
-        normalized_class = class_aliases.get(asset_class.strip().lower(), asset_class.strip().lower())
-        filters.append("lower(COALESCE(s.asset_class,''))=:asset_class")
-        params["asset_class"] = normalized_class
-    if timeframe:
-        filters.append("lower(COALESCE(s.timeframe,''))=:timeframe")
-        params["timeframe"] = timeframe.strip().lower()
-    if strategy:
-        filters.append("lower(COALESCE(s.strategy_name,'')) LIKE :strategy")
-        params["strategy"] = f"%{strategy.strip().lower()}%"
-    if status:
-        filters.append("COALESCE(o.status,s.status)=:status")
-        params["status"] = status.lower()
-    sql = (
+        requested_class = asset_class.strip().lower()
+        normalized_class = class_aliases.get(requested_class, requested_class)
+    params: dict[str, Any] = {
+        "uid": int(user["id"]),
+        "limit": int(limit),
+        "offset": int(offset),
+        "asset": asset.upper() if asset else None,
+        "asset_class": normalized_class,
+        "timeframe": timeframe.strip().lower() if timeframe else None,
+        "strategy": f"%{strategy.strip().lower()}%" if strategy else None,
+        "status": status.lower() if status else None,
+    }
+    statement = text(
         "WITH receipt_rows AS ("
         " SELECT d.signal_id::text AS signal_id,d.delivered_at,"
         " d.delivery_latency_seconds,d.signal_age_at_delivery_seconds,"
@@ -2264,19 +2824,24 @@ async def signal_feed(
         " s.ml_recovery_certified_threshold,s.ml_recovery_challenger_probability,"
         " s.ml_recovery_challenger_threshold,s.ml_recovery_challenger_version,"
         " d.delivered_at,d.delivery_latency_seconds,d.signal_age_at_delivery_seconds,d.delivery_channel,"
-        " o.status AS outcome_status,o.r_multiple,o.pnl_pct"
+        " o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,"
+        " l.state AS lifecycle_state,l.highest_tp_hit"
         " FROM receipts d JOIN signals s ON s.signal_id=d.signal_id"
-        " LEFT JOIN outcomes o ON o.signal_id=s.signal_id WHERE " + " AND ".join(filters) +
+        " LEFT JOIN outcomes o ON o.signal_id=s.signal_id"
+        " LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id"
+        " WHERE d.rn=1"
+        " AND (CAST(:asset AS TEXT) IS NULL OR s.asset=:asset)"
+        " AND (CAST(:asset_class AS TEXT) IS NULL OR lower(COALESCE(s.asset_class,''))=:asset_class)"
+        " AND (CAST(:timeframe AS TEXT) IS NULL OR lower(COALESCE(s.timeframe,''))=:timeframe)"
+        " AND (CAST(:strategy AS TEXT) IS NULL OR lower(COALESCE(s.strategy_name,'')) LIKE :strategy)"
+        " AND (CAST(:status AS TEXT) IS NULL OR COALESCE(o.status,s.status)=:status)"
         " ORDER BY d.delivered_at DESC LIMIT :limit OFFSET :offset"
     )
     async with get_session() as session:
-        rows = (await session.execute(text(sql), params)).mappings().all()
+        rows = (await session.execute(statement, params)).mappings().all()
         await session.rollback()
     return {
-        "signals": [
-            _present_signal_for_tier(row, str(user.get("tier") or "free"))
-            for row in rows
-        ],
+        "signals": [_present_signal_for_tier(row, str(user.get("tier") or "free")) for row in rows],
         "limit": limit,
         "offset": offset,
     }
@@ -2291,64 +2856,109 @@ async def signal_detail(
     if not ref or len(ref) > 64:
         raise HTTPException(status_code=422, detail="Invalid signal reference")
     async with get_session(label="platform.signal_detail", timeout_seconds=10.0) as session:
-        row = (await session.execute(text(
-            "WITH receipt_rows AS ("
-            " SELECT d.signal_id::text AS signal_id,d.delivered_at,d.delivered_at_utc,"
-            " d.delivery_confirmed_at,d.delivery_state,d.delivery_latency_seconds,"
-            " d.signal_age_at_delivery_seconds,d.telegram_message_id,"
-            " 'telegram'::text AS delivery_channel"
-            " FROM signal_deliveries d"
-            " WHERE d.user_id=:uid AND d.sent_ok=TRUE AND d.signal_id=:sid"
-            " UNION ALL"
-            " SELECT ne.channel_data->>'signal_id' AS signal_id,ne.created_at AS delivered_at,"
-            " ne.created_at AS delivered_at_utc,ne.created_at AS delivery_confirmed_at,"
-            " 'web_confirmed'::text AS delivery_state,NULL::integer AS delivery_latency_seconds,"
-            " NULL::integer AS signal_age_at_delivery_seconds,NULL::bigint AS telegram_message_id,"
-            " 'web'::text AS delivery_channel"
-            " FROM notification_events ne"
-            " WHERE ne.user_id=:uid AND ne.event_type='signal'"
-            " AND ne.channel_data->>'signal_id'=:sid"
-            "), receipt AS ("
-            " SELECT * FROM receipt_rows ORDER BY delivered_at DESC,delivery_channel LIMIT 1"
-            ")"
-            " SELECT "
-            "s.signal_id,s.display_id,s.asset,s.asset_class,s.timeframe,s.direction,s.entry,s.stop_loss,s.take_profit,"
-            "s.rr_estimate,s.score,s.strategy_name,s.strategy_group,s.regime,s.status,s.created_at,s.expires_at,"
-            "s.ml_probability,s.ml_probability_calibrated,"
-            "s.ml_recovery_mode,s.ml_recovery_reason,s.ml_recovery_champion_raw_probability,"
-            "s.ml_recovery_certified_threshold,s.ml_recovery_challenger_probability,"
-            "s.ml_recovery_challenger_threshold,s.ml_recovery_challenger_version,"
-            "d.delivered_at,d.delivered_at_utc,d.delivery_confirmed_at,d.delivery_state,d.delivery_latency_seconds,"
-            "d.signal_age_at_delivery_seconds,d.telegram_message_id,d.delivery_channel,"
-            "o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,o.opened_at AS outcome_opened_at,"
-            "o.closed_at AS outcome_closed_at,o.duration_seconds,o.provenance AS outcome_provenance,"
-            "l.state AS lifecycle_state,l.entry_touched_at,l.tp1_hit_at,l.tp2_hit_at,l.tp3_hit_at,l.sl_hit_at,"
-            "l.breakeven_at,l.expired_at,l.closed_at AS lifecycle_closed_at,l.last_price,l.last_checked_at,"
-            "l.mfe_pct,l.mae_pct,l.mfe_r,l.mae_r,l.highest_tp_hit,l.terminal_event_type,l.terminal_price "
-            "FROM receipt d JOIN signals s ON s.signal_id=d.signal_id "
-            "LEFT JOIN outcomes o ON o.signal_id=s.signal_id "
-            "LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id "
-            "WHERE s.signal_id=:sid LIMIT 1"
-        ), {"uid": int(user["id"]), "sid": ref})).mappings().first()
+        row = (
+            (
+                await session.execute(
+                    text(
+                        "WITH receipt_rows AS ("
+                        " SELECT d.signal_id::text AS signal_id,d.delivered_at,d.delivered_at_utc,"
+                        " d.delivery_confirmed_at,d.delivery_state,d.delivery_latency_seconds,"
+                        " d.signal_age_at_delivery_seconds,d.telegram_message_id,"
+                        " 'telegram'::text AS delivery_channel"
+                        " FROM signal_deliveries d"
+                        " WHERE d.user_id=:uid AND d.sent_ok=TRUE AND d.signal_id=:sid"
+                        " UNION ALL"
+                        " SELECT ne.channel_data->>'signal_id' AS signal_id,ne.created_at AS delivered_at,"
+                        " ne.created_at AS delivered_at_utc,ne.created_at AS delivery_confirmed_at,"
+                        " 'web_confirmed'::text AS delivery_state,NULL::integer AS delivery_latency_seconds,"
+                        " NULL::integer AS signal_age_at_delivery_seconds,NULL::bigint AS telegram_message_id,"
+                        " 'web'::text AS delivery_channel"
+                        " FROM notification_events ne"
+                        " WHERE ne.user_id=:uid AND ne.event_type='signal'"
+                        " AND ne.channel_data->>'signal_id'=:sid"
+                        "), receipt AS ("
+                        " SELECT * FROM receipt_rows ORDER BY delivered_at DESC,delivery_channel LIMIT 1"
+                        ")"
+                        " SELECT "
+                        "s.signal_id,s.display_id,s.asset,s.asset_class,s.timeframe,s.direction,s.entry,s.stop_loss,s.take_profit,"
+                        "s.rr_estimate,s.score,s.strategy_name,s.strategy_group,s.regime,s.status,s.created_at,s.expires_at,"
+                        "s.ml_probability,s.ml_probability_calibrated,"
+                        "s.ml_recovery_mode,s.ml_recovery_reason,s.ml_recovery_champion_raw_probability,"
+                        "s.ml_recovery_certified_threshold,s.ml_recovery_challenger_probability,"
+                        "s.ml_recovery_challenger_threshold,s.ml_recovery_challenger_version,"
+                        "d.delivered_at,d.delivered_at_utc,d.delivery_confirmed_at,d.delivery_state,d.delivery_latency_seconds,"
+                        "d.signal_age_at_delivery_seconds,d.telegram_message_id,d.delivery_channel,"
+                        "o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,o.opened_at AS outcome_opened_at,"
+                        "o.closed_at AS outcome_closed_at,o.duration_seconds,o.provenance AS outcome_provenance,"
+                        "l.state AS lifecycle_state,l.entry_touched_at,l.tp1_hit_at,l.tp2_hit_at,l.tp3_hit_at,l.sl_hit_at,"
+                        "l.breakeven_at,l.expired_at,l.closed_at AS lifecycle_closed_at,l.last_price,l.last_checked_at,"
+                        "l.mfe_pct,l.mae_pct,l.mfe_r,l.mae_r,l.highest_tp_hit,l.terminal_event_type,l.terminal_price "
+                        "FROM receipt d JOIN signals s ON s.signal_id=d.signal_id "
+                        "LEFT JOIN outcomes o ON o.signal_id=s.signal_id "
+                        "LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id "
+                        "WHERE s.signal_id=:sid LIMIT 1"
+                    ),
+                    {"uid": int(user["id"]), "sid": ref},
+                )
+            )
+            .mappings()
+            .first()
+        )
         if not row:
             raise HTTPException(status_code=404, detail="Signal not found in your delivery history")
-        events = (await session.execute(text(
-            "SELECT event_type,event_time,price,r_multiple,meta "
-            "FROM signal_tracking_events WHERE signal_id=:sid ORDER BY event_time,id LIMIT 100"
-        ), {"sid": ref})).mappings().all()
+        events = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT event_type,event_time,price,r_multiple,meta "
+                        "FROM signal_tracking_events WHERE signal_id=:sid ORDER BY event_time,id LIMIT 100"
+                    ),
+                    {"sid": ref},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        chart = await _signal_chart_candles(session, row)
+        setup_record = await _setup_record(session, row)
+        rank = None
+        try:
+            # Why this rank (10 Nov 2026): the score components stored with the issued decision.
+            from engine.rank_factors import rank_factors
+
+            async with session.begin_nested():
+                components = (
+                    await session.execute(
+                        text(
+                            "SELECT meta->'score_components' FROM decision_log "
+                            "WHERE signal_id=:sid AND decision='issued' ORDER BY id DESC LIMIT 1"
+                        ),
+                        {"sid": ref},
+                    )
+                ).scalar()
+            rank = rank_factors({"score_components": components}) if components else None
+        except Exception:
+            rank = None
         await session.rollback()
     channel = str(row.get("delivery_channel") or "telegram")
     telegram_proven = bool(
-        channel == "telegram"
-        and row.get("delivery_confirmed_at")
-        and row.get("telegram_message_id")
+        channel == "telegram" and row.get("delivery_confirmed_at") and row.get("telegram_message_id")
     )
     web_proven = bool(channel == "web" and row.get("delivery_confirmed_at"))
+    presented = _present_signal_for_tier(row, str(user.get("tier") or "free"))
+    order_plan = None
+    if not presented.get("exact_levels_locked"):
+        try:
+            # Order type and pip/risk breakdown, as on the Telegram card (10 Nov 2026).
+            from engine.order_plan import build_order_plan
+
+            order_plan = build_order_plan(presented)
+        except Exception:
+            order_plan = None
     return {
-        "signal": _present_signal_for_tier(
-            row,
-            str(user.get("tier") or "free"),
-        ),
+        "signal": presented,
+        "order_plan": order_plan,
+        "rank_factors": rank,
         "events": _present_signal_events_for_tier(
             [dict(event) for event in events],
             str(user.get("tier") or "free"),
@@ -2362,6 +2972,157 @@ async def signal_detail(
             "delivery_confirmed_at": row.get("delivery_confirmed_at"),
             "signal_age_at_delivery_seconds": row.get("signal_age_at_delivery_seconds"),
         },
+        "chart": chart,
+        "setup_record": setup_record,
+    }
+
+
+async def _setup_record(session: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The setup's measured 60-day TP1 record and this plan's break-even, as the bot shows it.
+
+    From the current evidence snapshot only; None when there is no current
+    evidence for this setup (nothing is estimated or filled in).
+    """
+    from services import segment_evidence
+
+    try:
+        snapshot = await segment_evidence.load_snapshot(session)
+    except Exception:
+        return None
+    if not segment_evidence.snapshot_is_current(snapshot):
+        return None
+    record = segment_evidence.record_for(dict(row), dict((snapshot or {}).get("segments") or {}))
+    if not record:
+        return None
+    return {**record, "computed_at": (snapshot or {}).get("computed_at"),
+            "lookback_days": (snapshot or {}).get("lookback_days")}
+
+
+_CHART_TF_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
+                "4h": 14_400_000, "1d": 86_400_000}
+
+
+async def _signal_chart_candles(session: Any, row: Mapping[str, Any]) -> dict[str, Any]:
+    """Stored candles around one delivered signal for the website chart (read only, best effort).
+
+    Up to 120 bars before the signal and the bars after it until closure or now,
+    at most 300, from ``market_candles``. Levels come from the signal itself.
+    """
+    timeframe = str(row.get("timeframe") or "").lower()
+    timeframe = {"24h": "1d", "1day": "1d", "60m": "1h"}.get(timeframe, timeframe)
+    bar_ms = _CHART_TF_MS.get(timeframe)
+    created = row.get("created_at")
+    if not bar_ms or created is None:
+        return {"candles": [], "timeframe": timeframe, "reason": "timeframe_unsupported"}
+    try:
+        created_ms = int(created.replace(tzinfo=timezone.utc).timestamp() * 1000) if created.tzinfo is None else int(
+            created.timestamp() * 1000)
+        closed = row.get("lifecycle_closed_at") or row.get("outcome_closed_at")
+        end_ms = (int(closed.replace(tzinfo=timezone.utc).timestamp() * 1000) if closed else
+                  int(datetime.now(timezone.utc).timestamp() * 1000)) + 10 * bar_ms
+        start_ms = created_ms - 120 * bar_ms
+        end_ms = min(end_ms, start_ms + 300 * bar_ms)
+        candles = (
+            await session.execute(
+                text(
+                    "SELECT open_time_ms,open,high,low,close FROM market_candles "
+                    "WHERE symbol=:s AND timeframe=:tf AND open_time_ms BETWEEN :a AND :b "
+                    "ORDER BY open_time_ms LIMIT 300"
+                ),
+                {"s": str(row.get("asset") or "").upper(), "tf": timeframe, "a": start_ms, "b": end_ms},
+            )
+        ).all()
+    except Exception as exc:
+        logger.info("[platform_signal_chart] unavailable type=%s", type(exc).__name__)
+        return {"candles": [], "timeframe": timeframe, "reason": "candles_unavailable"}
+    return {
+        "timeframe": timeframe,
+        "signal_time_ms": created_ms,
+        "candles": [
+            {"t": int(c[0]), "o": float(c[1]), "h": float(c[2]), "l": float(c[3]), "c": float(c[4])}
+            for c in candles
+            if c[1] is not None and c[4] is not None
+        ],
+        "source": "signalrank_market_candles",
+    }
+
+
+@router.get("/signals/{signal_id}/candles")
+async def signal_live_candles(
+    signal_id: str,
+    after_ms: int = Query(0, ge=0),
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Candles newer than ``after_ms`` for a delivered signal's chart, plus its live state.
+
+    Owner request, 8 Nov 2026: show the candles of a signal flowing in real time.
+    Read only; the same delivery proof as the detail view authorizes it. The bar
+    still forming is included (its close moves as new prices arrive).
+    """
+    ref = str(signal_id or "").strip()
+    if not ref or len(ref) > 64:
+        raise HTTPException(status_code=422, detail="Invalid signal reference")
+    async with get_session(label="platform.signal_live_candles", timeout_seconds=8.0) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT s.signal_id,s.asset,s.timeframe,s.direction,s.entry,s.stop_loss,s.take_profit,s.created_at,"
+                    "o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,"
+                    "l.state AS lifecycle_state,l.highest_tp_hit,l.last_price,l.last_checked_at,"
+                    "l.closed_at AS lifecycle_closed_at "
+                    "FROM signals s LEFT JOIN outcomes o ON o.signal_id=s.signal_id "
+                    "LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id "
+                    "WHERE s.signal_id=:sid AND (EXISTS(SELECT 1 FROM signal_deliveries d WHERE d.signal_id=s.signal_id "
+                    "AND d.user_id=:uid AND d.sent_ok=TRUE) OR EXISTS(SELECT 1 FROM notification_events ne "
+                    "WHERE ne.user_id=:uid AND ne.event_type='signal' AND ne.channel_data->>'signal_id'=s.signal_id)) "
+                    "LIMIT 1"
+                ),
+                {"uid": int(user["id"]), "sid": ref},
+            )
+        ).mappings().first()
+        if not row:
+            raise HTTPException(status_code=404, detail="Signal not found in your delivery history")
+        timeframe = str(row.get("timeframe") or "").lower()
+        timeframe = {"24h": "1d", "1day": "1d", "60m": "1h"}.get(timeframe, timeframe)
+        bar_ms = _CHART_TF_MS.get(timeframe)
+        candles: list[Any] = []
+        if bar_ms:
+            # Re-send the last known bar too: it may still be forming.
+            floor_ms = max(0, int(after_ms) - bar_ms) if after_ms else int(
+                datetime.now(timezone.utc).timestamp() * 1000) - 300 * bar_ms
+            candles = list((
+                await session.execute(
+                    text(
+                        "SELECT open_time_ms,open,high,low,close FROM market_candles "
+                        "WHERE symbol=:s AND timeframe=:tf AND open_time_ms>=:a "
+                        "ORDER BY open_time_ms DESC LIMIT 300"
+                    ),
+                    {"s": str(row.get("asset") or "").upper(), "tf": timeframe, "a": floor_ms},
+                )
+            ).all())
+            candles.reverse()
+        await session.rollback()
+    from services.trade_status import describe_trade
+
+    status = describe_trade(
+        lifecycle_state=row.get("lifecycle_state"), outcome_status=row.get("outcome_status"),
+        canonical_outcome=row.get("canonical_outcome"), r_multiple=row.get("r_multiple"), pnl_pct=row.get("pnl_pct"),
+        highest_tp_hit=row.get("highest_tp_hit"), entry=row.get("entry"), stop_loss=row.get("stop_loss"),
+        take_profit=row.get("take_profit"), direction=row.get("direction"),
+    ).as_dict()
+    checked = row.get("last_checked_at")
+    return {
+        "timeframe": timeframe,
+        "candles": [
+            {"t": int(c[0]), "o": float(c[1]), "h": float(c[2]), "l": float(c[3]), "c": float(c[4])}
+            for c in candles if c[1] is not None and c[4] is not None
+        ],
+        "last_price": float(row["last_price"]) if row.get("last_price") is not None else None,
+        "last_checked_at": checked.isoformat() if checked is not None else None,
+        "trade_status": status,
+        "closed": bool(status.get("closed")),
+        "server_time": datetime.now(timezone.utc).isoformat(),
+        "source": "signalrank_market_candles",
     }
 
 
@@ -2413,11 +3174,15 @@ async def execute_signal_from_platform(
             )
 
         row = (
-            await session.execute(
-                text("SELECT * FROM signals WHERE signal_id=:sid LIMIT 1"),
-                {"sid": ref},
+            (
+                await session.execute(
+                    text("SELECT * FROM signals WHERE signal_id=:sid LIMIT 1"),
+                    {"sid": ref},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         await session.rollback()
 
     if not row:
@@ -2428,7 +3193,16 @@ async def execute_signal_from_platform(
     signal["evidence_signal_id"] = ref
     signal["execution_source"] = "web_manual_confirmed"
 
-    if payload.provider == "bybit":
+    if payload.provider == "binance":
+        from services.bybit_signal_router import route_platform_signal_to_binance
+
+        result = await route_platform_signal_to_binance(
+            signal,
+            uid,
+            execution_mode="manual_confirmed",
+            connection_id=payload.connection_id,
+        )
+    elif payload.provider == "bybit":
         from services.bybit_signal_router import route_platform_signal_to_bybit
 
         result = await route_platform_signal_to_bybit(
@@ -2494,67 +3268,30 @@ async def submit_signal_feedback(
     payload: SignalFeedbackRequest,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
-    """Persist delivery-scoped signal feedback in the canonical account ledger."""
+    """Persist delivery-scoped signal feedback in the canonical account ledger.
+
+    Telegram /feedback records through the same service, so both channels
+    accept only signals the person received and write the same event.
+    """
     _assert_command(user, "feedback")
-    ref = str(signal_id or "").strip()
-    if not ref or len(ref) > 64:
-        raise HTTPException(status_code=422, detail="Invalid signal reference")
-    issue = str(payload.issue or "").strip().lower() or None
-    comment = str(payload.comment or "").strip() or None
-    if payload.rating is None and issue is None:
-        raise HTTPException(status_code=422, detail="Provide a rating or issue")
-    allowed_issues = {
-        "stale",
-        "bad_setup",
-        "wrong_levels",
-        "wrong_outcome",
-        "late_delivery",
-        "duplicate",
-        "unclear",
-        "other",
-    }
-    if issue is not None and issue not in allowed_issues:
-        raise HTTPException(status_code=422, detail="Unsupported feedback issue")
+    from services.platform.signal_feedback import FeedbackRejected, record_signal_feedback
 
     async with get_session(label="platform.signal_feedback", timeout_seconds=8.0) as session:
-        delivered = (
-            await session.execute(
-                text(
-                    """
-                    SELECT 1 FROM (
-                        SELECT sd.signal_id::text AS signal_id
-                        FROM signal_deliveries sd
-                        WHERE sd.user_id=:uid AND sd.signal_id=:sid AND sd.sent_ok=TRUE
-                        UNION ALL
-                        SELECT ne.channel_data->>'signal_id' AS signal_id
-                        FROM notification_events ne
-                        WHERE ne.user_id=:uid AND ne.event_type='signal'
-                          AND ne.channel_data->>'signal_id'=:sid
-                    ) receipt
-                    LIMIT 1
-                    """
-                ),
-                {"uid": int(user["id"]), "sid": ref},
+        try:
+            result = await record_signal_feedback(
+                session,
+                user_id=int(user["id"]),
+                signal_ref=signal_id,
+                rating=payload.rating,
+                issue=payload.issue,
+                comment=payload.comment,
+                source="web",
             )
-        ).scalar_one_or_none()
-        if delivered is None:
-            raise HTTPException(status_code=404, detail="Signal not found in your delivery history")
-        from db.pg_features import record_user_event
-        await record_user_event(
-            session,
-            user_id=int(user["id"]),
-            event_type="feedback",
-            meta={
-                "source": "web",
-                "signal_id": ref,
-                "rating": payload.rating,
-                "issue": issue,
-                "comment": comment,
-                "submitted_at": datetime.utcnow().isoformat(),
-            },
-        )
+        except FeedbackRejected as exc:
+            await session.rollback()
+            raise HTTPException(status_code=exc.status, detail=str(exc))
         await session.commit()
-    return {"recorded": True, "signal_id": ref}
+    return result
 
 
 @router.get("/live-price")
@@ -2613,38 +3350,73 @@ async def weekly_recap(user: dict[str, Any] = Depends(current_user)) -> dict[str
     uid = int(user["id"])
     proof_states = "('sent','delivered','confirmed','reconciled')"
     async with get_session(label="platform.weekly_recap", timeout_seconds=10.0) as session:
-        total = int((await session.execute(text(
-            "SELECT COUNT(DISTINCT d.signal_id) FROM signal_deliveries d "
-            "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
-            f"AND lower(COALESCE(d.delivery_state,'')) IN {proof_states} "
-            "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days'"
-        ), {"uid": uid})).scalar() or 0)
-        assets = (await session.execute(text(
-            "SELECT s.asset,COUNT(DISTINCT d.signal_id) AS n FROM signal_deliveries d "
-            "JOIN signals s ON s.signal_id=d.signal_id "
-            "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
-            f"AND lower(COALESCE(d.delivery_state,'')) IN {proof_states} "
-            "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days' "
-            "GROUP BY s.asset ORDER BY n DESC,s.asset LIMIT 5"
-        ), {"uid": uid})).mappings().all()
-        strategies = (await session.execute(text(
-            "SELECT COALESCE(s.strategy_name,'Unknown') AS strategy,COUNT(DISTINCT d.signal_id) AS n "
-            "FROM signal_deliveries d JOIN signals s ON s.signal_id=d.signal_id "
-            "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
-            f"AND lower(COALESCE(d.delivery_state,'')) IN {proof_states} "
-            "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days' "
-            "GROUP BY COALESCE(s.strategy_name,'Unknown') ORDER BY n DESC,strategy LIMIT 5"
-        ), {"uid": uid})).mappings().all()
-        outcomes = (await session.execute(text(
-            "SELECT "
-            "COUNT(DISTINCT d.signal_id) FILTER (WHERE lower(COALESCE(o.status,'')) IN ('tp','tp1','tp2','tp3','partial_tp','partial_win','partial_win_be','win')) AS wins,"
-            "COUNT(DISTINCT d.signal_id) FILTER (WHERE lower(COALESCE(o.status,'')) IN ('sl','loss','stop_loss')) AS losses,"
-            "COALESCE(AVG(o.r_multiple) FILTER (WHERE o.r_multiple IS NOT NULL),0) AS average_r "
-            "FROM signal_deliveries d LEFT JOIN outcomes o ON o.signal_id=d.signal_id "
-            "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
-            f"AND lower(COALESCE(d.delivery_state,'')) IN {proof_states} "
-            "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days'"
-        ), {"uid": uid})).mappings().first()
+        total = int(
+            (
+                await session.execute(
+                    text(
+                        "SELECT COUNT(DISTINCT d.signal_id) FROM signal_deliveries d "
+                        "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
+                        "AND lower(COALESCE(d.delivery_state,'')) IN ('sent','delivered','confirmed','reconciled') "
+                        "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days'"
+                    ),
+                    {"uid": uid},
+                )
+            ).scalar()
+            or 0
+        )
+        assets = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT s.asset,COUNT(DISTINCT d.signal_id) AS n FROM signal_deliveries d "
+                        "JOIN signals s ON s.signal_id=d.signal_id "
+                        "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
+                        "AND lower(COALESCE(d.delivery_state,'')) IN ('sent','delivered','confirmed','reconciled') "
+                        "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days' "
+                        "GROUP BY s.asset ORDER BY n DESC,s.asset LIMIT 5"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        strategies = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT COALESCE(s.strategy_name,'Unknown') AS strategy,COUNT(DISTINCT d.signal_id) AS n "
+                        "FROM signal_deliveries d JOIN signals s ON s.signal_id=d.signal_id "
+                        "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
+                        "AND lower(COALESCE(d.delivery_state,'')) IN ('sent','delivered','confirmed','reconciled') "
+                        "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days' "
+                        "GROUP BY COALESCE(s.strategy_name,'Unknown') ORDER BY n DESC,strategy LIMIT 5"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        outcomes = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT "
+                        "COUNT(DISTINCT d.signal_id) FILTER (WHERE lower(COALESCE(o.status,'')) IN ('tp','tp1','tp2','tp3','partial_tp','partial_win','partial_win_be','win')) AS wins,"
+                        "COUNT(DISTINCT d.signal_id) FILTER (WHERE lower(COALESCE(o.status,'')) IN ('sl','loss','stop_loss')) AS losses,"
+                        "COALESCE(AVG(o.r_multiple) FILTER (WHERE o.r_multiple IS NOT NULL),0) AS average_r "
+                        "FROM signal_deliveries d LEFT JOIN outcomes o ON o.signal_id=d.signal_id "
+                        "WHERE d.user_id=:uid AND d.sent_ok=TRUE "
+                        "AND lower(COALESCE(d.delivery_state,'')) IN ('sent','delivered','confirmed','reconciled') "
+                        "AND COALESCE(d.delivery_confirmed_at,d.delivered_at_utc,d.delivered_at) >= NOW() - INTERVAL '7 days'"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .first()
+        )
         await session.rollback()
     summary = dict(outcomes or {})
     resolved = int(summary.get("wins") or 0) + int(summary.get("losses") or 0)
@@ -2713,7 +3485,10 @@ async def ai_analyze(
         explanation = None
         if openai_available():
             try:
-                explanation = await explain_signal(setup)
+                from services.ai_cost_ledger import ai_usage_attribution
+
+                with ai_usage_attribution(user_id=int(user["id"]), workload="explanation"):
+                    explanation = await explain_signal(setup)
             except Exception as exc:
                 logger.info("[platform_ai_analyze] explanation unavailable type=%s", type(exc).__name__)
         return {
@@ -2749,17 +3524,29 @@ async def paper_summary(user: dict[str, Any] = Depends(current_user)) -> dict[st
         raise HTTPException(status_code=404, detail="Paper account is unavailable")
     async with get_session() as session:
         account = (
-            await session.execute(text("SELECT * FROM paper_accounts WHERE user_id=:uid LIMIT 1"), {"uid": uid})
-        ).mappings().first()
+            (await session.execute(text("SELECT * FROM paper_accounts WHERE user_id=:uid LIMIT 1"), {"uid": uid}))
+            .mappings()
+            .first()
+        )
         positions = (
-            await session.execute(
-                text(
-                    "SELECT position_id,signal_id,asset,asset_class,timeframe,direction,status,fill_entry,current_price,stop_loss,take_profits,target_price,quantity,notional,unrealized_pnl,realized_pnl,r_multiple,opened_at,closed_at,exit_reason "
-                    "FROM paper_positions WHERE user_id=:uid ORDER BY opened_at DESC LIMIT 100"
-                ),
-                {"uid": uid},
+            (
+                await session.execute(
+                    text(
+                        "SELECT p.position_id,p.signal_id,p.asset,p.asset_class,p.timeframe,p.direction,p.status,p.fill_entry,"
+                        "p.current_price,p.stop_loss,p.take_profits,p.target_price,p.quantity,p.notional,p.unrealized_pnl,"
+                        "p.realized_pnl,p.r_multiple,p.opened_at,p.closed_at,p.exit_reason,p.entry_fee,p.exit_fee,"
+                        # Exit price of a closed position is recorded on its close ledger entry.
+                        "(SELECT CAST(e.meta::jsonb->>'exit_price' AS DOUBLE PRECISION) FROM paper_ledger_entries e "
+                        " WHERE e.position_id=p.position_id AND e.entry_type='POSITION_CLOSED' "
+                        " ORDER BY e.id DESC LIMIT 1) AS exit_price "
+                        "FROM paper_positions p WHERE p.user_id=:uid ORDER BY p.opened_at DESC LIMIT 100"
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {
         "account": dict(account or {}),
@@ -2772,11 +3559,7 @@ def _paper_snapshot_dict(snapshot: Any) -> dict[str, Any]:
     if snapshot is None:
         return {}
     return {
-        "telegram_user_id": (
-            int(snapshot.telegram_user_id)
-            if snapshot.telegram_user_id is not None
-            else None
-        ),
+        "telegram_user_id": (int(snapshot.telegram_user_id) if snapshot.telegram_user_id is not None else None),
         "user_id": int(snapshot.user_id),
         "identity": str(snapshot.identity),
         "starting_balance": float(snapshot.starting_balance),
@@ -2842,10 +3625,7 @@ async def paper_detail(user: dict[str, Any] = Depends(current_user)) -> dict[str
         "closed_positions": closed,
         "skipped_positions": skipped,
         "activity": activity,
-        "disclaimer": (
-            "Paper trading uses virtual funds only. "
-            "It does not submit live broker orders."
-        ),
+        "disclaimer": ("Paper trading uses virtual funds only. It does not submit live broker orders."),
     }
 
 
@@ -2913,11 +3693,7 @@ async def paper_close_all(
         uid,
         user_identity="platform",
         allow_last_mark_fallback=bool(payload.allow_last_mark_fallback),
-        reason=(
-            "WEB_MANUAL_CLOSE_ALL_FORCE"
-            if payload.allow_last_mark_fallback
-            else "WEB_MANUAL_CLOSE_ALL"
-        ),
+        reason=("WEB_MANUAL_CLOSE_ALL_FORCE" if payload.allow_last_mark_fallback else "WEB_MANUAL_CLOSE_ALL"),
     )
     snapshot = await paper_trading_service.snapshot(
         uid,
@@ -2979,63 +3755,61 @@ async def instrument_search(
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
     del user
-    filters = ["i.active=TRUE"]
-    params: dict[str, Any] = {"q": f"%{q.strip()}%", "limit": int(limit)}
-    if q.strip():
-        filters.append("(i.canonical_symbol ILIKE :q OR i.display_symbol ILIKE :q OR pi.provider_symbol ILIKE :q OR i.underlying ILIKE :q)")
-    if asset_class:
-        filters.append("i.asset_class=:asset_class")
-        params["asset_class"] = asset_class.lower()
-    if instrument_type:
-        filters.append("i.instrument_type=:instrument_type")
-        params["instrument_type"] = instrument_type.lower()
-    if venue:
-        filters.append("pi.venue=:venue")
-        params["venue"] = venue.lower()
-    sql = (
-        "SELECT i.instrument_id,i.canonical_symbol,i.display_symbol,i.asset_class,i.instrument_type,i.market_type,i.base_currency,i.quote_currency,i.settlement_currency,i.underlying,i.tick_size,i.quantity_step,i.minimum_notional,i.tradable,i.discovery_status,"
-        "COUNT(pi.id) AS provider_count,ARRAY_REMOVE(ARRAY_AGG(DISTINCT pi.provider),NULL) AS providers,ARRAY_REMOVE(ARRAY_AGG(DISTINCT pi.venue),NULL) AS venues "
+    params: dict[str, Any] = {
+        "q": f"%{q.strip()}%" if q.strip() else None,
+        "asset_class": asset_class.lower() if asset_class else None,
+        "instrument_type": instrument_type.lower() if instrument_type else None,
+        "venue": venue.lower() if venue else None,
+        "limit": int(limit),
+    }
+    statement = text(
+        "SELECT i.instrument_id,i.canonical_symbol,i.display_symbol,i.asset_class,i.instrument_type,i.market_type,"
+        "i.base_currency,i.quote_currency,i.settlement_currency,i.underlying,i.tick_size,i.quantity_step,"
+        "i.minimum_notional,i.tradable,i.discovery_status,"
+        "COUNT(pi.id) AS provider_count,ARRAY_REMOVE(ARRAY_AGG(DISTINCT pi.provider),NULL) AS providers,"
+        "ARRAY_REMOVE(ARRAY_AGG(DISTINCT pi.venue),NULL) AS venues "
         "FROM instruments i LEFT JOIN provider_instruments pi ON pi.canonical_instrument_id=i.instrument_id "
-        "WHERE " + " AND ".join(filters) + " GROUP BY i.instrument_id ORDER BY i.tradable DESC,provider_count DESC,i.canonical_symbol LIMIT :limit"
+        "WHERE i.active=TRUE "
+        "AND (CAST(:q AS TEXT) IS NULL OR i.canonical_symbol ILIKE :q OR i.display_symbol ILIKE :q "
+        "OR pi.provider_symbol ILIKE :q OR i.underlying ILIKE :q) "
+        "AND (CAST(:asset_class AS TEXT) IS NULL OR i.asset_class=:asset_class) "
+        "AND (CAST(:instrument_type AS TEXT) IS NULL OR i.instrument_type=:instrument_type) "
+        "AND (CAST(:venue AS TEXT) IS NULL OR pi.venue=:venue) "
+        "GROUP BY i.instrument_id ORDER BY i.tradable DESC,provider_count DESC,i.canonical_symbol LIMIT :limit"
     )
     async with get_session() as session:
-        rows = (await session.execute(text(sql), params)).mappings().all()
+        rows = (await session.execute(statement, params)).mappings().all()
         await session.rollback()
     return {"instruments": [dict(row) for row in rows]}
 
 
 @router.get("/watchlists")
 async def list_watchlists(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    # Shared with the Telegram /watchlist command (services/platform/watchlists.py).
+    from services.platform import watchlists
+
     async with get_session() as session:
-        rows = (
-            await session.execute(
-                text(
-                    "SELECT w.watchlist_id,w.name,w.is_default,w.created_at,w.updated_at,"
-                    "COALESCE(jsonb_agg(jsonb_build_object('instrument_id',wi.instrument_id)) FILTER (WHERE wi.instrument_id IS NOT NULL),'[]'::jsonb) AS items "
-                    "FROM watchlists w LEFT JOIN watchlist_items wi ON wi.watchlist_id=w.watchlist_id "
-                    "WHERE w.user_id=:uid GROUP BY w.watchlist_id ORDER BY w.is_default DESC,w.created_at"
-                ),
-                {"uid": int(user["id"])},
-            )
-        ).mappings().all()
+        rows = await watchlists.list_watchlists(session, int(user["id"]))
         await session.rollback()
-    return {"watchlists": [dict(row) for row in rows]}
+    return {"watchlists": rows}
 
 
 @router.post("/watchlists", status_code=201)
-async def create_watchlist(payload: WatchlistCreateRequest, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
-    watchlist_id = str(uuid4())
+async def create_watchlist(
+    payload: WatchlistCreateRequest, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
+    from services.platform import watchlists
+
     async with get_session() as session:
         try:
-            await session.execute(
-                text("INSERT INTO watchlists(watchlist_id,user_id,name) VALUES(:wid,:uid,:name)"),
-                {"wid": watchlist_id, "uid": int(user["id"]), "name": payload.name.strip()},
-            )
+            created = await watchlists.create_watchlist(session, int(user["id"]), payload.name)
             await session.commit()
-        except Exception as exc:
+        except watchlists.WatchlistError as exc:
             await session.rollback()
+            if str(exc) == "invalid_name":
+                raise HTTPException(status_code=422, detail="Watchlist name is required") from exc
             raise HTTPException(status_code=409, detail="Watchlist already exists") from exc
-    return {"watchlist_id": watchlist_id, "name": payload.name.strip()}
+    return created
 
 
 @router.post("/watchlists/{watchlist_id}/items", status_code=201)
@@ -3044,24 +3818,15 @@ async def add_watchlist_item(
     payload: WatchlistItemRequest,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
+    from services.platform import watchlists
+
     async with get_session() as session:
-        owner = (
-            await session.execute(
-                text("SELECT 1 FROM watchlists WHERE watchlist_id=:wid AND user_id=:uid"),
-                {"wid": watchlist_id, "uid": int(user["id"])},
-            )
-        ).first()
-        if not owner:
-            raise HTTPException(status_code=404, detail="Watchlist not found")
-        instrument = (
-            await session.execute(text("SELECT 1 FROM instruments WHERE instrument_id=:iid"), {"iid": payload.instrument_id})
-        ).first()
-        if not instrument:
-            raise HTTPException(status_code=404, detail="Instrument not found")
-        await session.execute(
-            text("INSERT INTO watchlist_items(watchlist_id,instrument_id) VALUES(:wid,:iid) ON CONFLICT DO NOTHING"),
-            {"wid": watchlist_id, "iid": payload.instrument_id},
-        )
+        try:
+            await watchlists.add_item(session, int(user["id"]), watchlist_id, payload.instrument_id)
+        except watchlists.WatchlistError as exc:
+            await session.rollback()
+            detail = "Watchlist not found" if str(exc) == "watchlist_not_found" else "Instrument not found"
+            raise HTTPException(status_code=404, detail=detail) from exc
         await session.commit()
     return {"added": True}
 
@@ -3088,10 +3853,7 @@ async def referrals(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
         total = int(
             (
                 await session.execute(
-                    text(
-                        "SELECT COUNT(*) FROM referrals "
-                        "WHERE referrer_user_id=:uid AND is_successful IS TRUE"
-                    ),
+                    text("SELECT COUNT(*) FROM referrals WHERE referrer_user_id=:uid AND is_successful IS TRUE"),
                     {"uid": int(user["id"])},
                 )
             ).scalar()
@@ -3102,8 +3864,18 @@ async def referrals(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
                 await session.execute(
                     text(
                         "SELECT COALESCE(SUM(reward_value),0) FROM referral_rewards "
-                        "WHERE referrer_user_id=:uid AND reward_type='premium_days'"
+                        "WHERE referrer_user_id=:uid AND reward_type IN ('premium_days','conversion_days')"
                     ),
+                    {"uid": int(user["id"])},
+                )
+            ).scalar()
+            or 0
+        )
+        paid = int(
+            (
+                await session.execute(
+                    text("SELECT COUNT(*) FROM referral_rewards WHERE referrer_user_id=:uid "
+                         "AND reward_type='first_purchase_conversion'"),
                     {"uid": int(user["id"])},
                 )
             ).scalar()
@@ -3127,6 +3899,11 @@ async def referrals(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
         "toward_next": toward_next,
         "needed_for_next": requirement if toward_next == 0 else requirement - toward_next,
         "reward_days": max(1, int(os.getenv("REFERRAL_BONUS_DAYS", "7") or 7)),
+        # Paid referrals (11 Nov 2026): both sides are rewarded on a first payment.
+        "paid_referrals": paid,
+        "conversion_bonus_days": max(0, int(os.getenv("REFERRAL_CONVERSION_BONUS_DAYS", "14") or 14)),
+        "welcome_bonus_days": max(0, int(os.getenv("REFERRAL_WELCOME_BONUS_DAYS", "5") or 5)),
+        "monthly_cap_days": max(1, int(os.getenv("REFERRAL_MONTHLY_CAP_DAYS", "28") or 28)),
     }
 
 
@@ -3137,9 +3914,10 @@ async def referral_leaderboard(
     _assert_command(user, "referral_leaderboard")
     async with get_session(label="platform.referral_leaderboard", timeout_seconds=8.0) as session:
         rows = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT r.referrer_user_id,
                            COUNT(*) AS valid_referrals,
                            u.username,
@@ -3151,16 +3929,16 @@ async def referral_leaderboard(
                     ORDER BY COUNT(*) DESC,r.referrer_user_id
                     LIMIT 10
                     """
+                    )
                 )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         own = int(
             (
                 await session.execute(
-                    text(
-                        "SELECT COUNT(*) FROM referrals "
-                        "WHERE referrer_user_id=:uid AND is_successful IS TRUE"
-                    ),
+                    text("SELECT COUNT(*) FROM referrals WHERE referrer_user_id=:uid AND is_successful IS TRUE"),
                     {"uid": int(user["id"])},
                 )
             ).scalar()
@@ -3184,16 +3962,51 @@ async def referral_leaderboard(
     return {"leaders": leaders, "your_valid_referrals": own}
 
 
+_BOT_USERNAME_CACHE: dict[str, str] = {}
+
+
+async def _telegram_bot_username() -> str:
+    """The bot's @username: BOT_USERNAME/TELEGRAM_BOT_USERNAME, else Telegram's getMe (cached).
+
+    Without it the app could not offer the one-tap "Open in Telegram" link and
+    users had to copy the linking code by hand (owner request, 8 Nov 2026).
+    """
+    configured = str(os.getenv("BOT_USERNAME") or os.getenv("TELEGRAM_BOT_USERNAME") or "").strip().lstrip("@")
+    if configured:
+        return configured
+    if "username" in _BOT_USERNAME_CACHE:
+        return _BOT_USERNAME_CACHE["username"]
+    token = str(os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+    if not token:
+        return ""
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=5.0) as http:
+            response = await http.get(f"https://api.telegram.org/bot{token}/getMe")
+        username = str(((response.json() or {}).get("result") or {}).get("username") or "") if response.status_code == 200 else ""
+    except Exception as exc:
+        logger.info("[telegram_link] bot username lookup unavailable: %s", type(exc).__name__)
+        username = ""
+    if re.fullmatch(r"[A-Za-z0-9_]{5,64}", username or ""):
+        _BOT_USERNAME_CACHE["username"] = username
+        return username
+    return ""
+
+
 @router.post("/account/telegram-link")
 async def create_telegram_link(
     payload: TelegramLinkCreateRequest,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
     """Create a one-time Telegram deep-link for an authenticated app user."""
-    if user.get("telegram_user_id") is not None:
+    if user.get("telegram_user_id") is not None or user.get("telegram_link_status") == "linked":
         raise HTTPException(
             status_code=409,
-            detail={"code": "telegram_already_linked", "message": "Telegram is already linked to this SignalRank account."},
+            detail={
+                "code": "telegram_already_linked",
+                "message": "Telegram is already linked to this SignalRank account.",
+            },
         )
     if str(user.get("telegram_link_status") or "").strip().lower() == "merge_review":
         raise HTTPException(
@@ -3204,9 +4017,17 @@ async def create_telegram_link(
             },
         )
     async with get_session() as session:
-        request = await create_telegram_link_request(session, user_id=int(user["id"]))
+        try:
+            request = await create_telegram_link_request(session, user_id=int(user["id"]))
+        except IdentityConflict as exc:
+            await session.rollback()
+            code = str(exc)
+            raise HTTPException(status_code=409, detail={
+                "code": code,
+                "message": "Telegram is already verified for this account. Refresh its connection status.",
+            }) from exc
         await session.commit()
-    username = str(os.getenv("BOT_USERNAME") or os.getenv("TELEGRAM_BOT_USERNAME") or "").strip().lstrip("@")
+    username = await _telegram_bot_username()
     deep_link = f"https://t.me/{username}?start=link_{request.code}" if username else None
     return {
         "code": request.code,
@@ -3217,7 +4038,9 @@ async def create_telegram_link(
 
 
 @router.post("/push-devices")
-async def register_push_device(payload: PushDeviceRequest, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+async def register_push_device(
+    payload: PushDeviceRequest, user: dict[str, Any] = Depends(current_user)
+) -> dict[str, Any]:
     token_hash = __import__("hashlib").sha256(payload.push_token.encode("utf-8")).hexdigest()
     if not is_encryption_available():
         raise HTTPException(status_code=503, detail="Push registration requires ENCRYPTION_KEY")
@@ -3225,7 +4048,8 @@ async def register_push_device(payload: PushDeviceRequest, user: dict[str, Any] 
     if not encrypted_token:
         raise HTTPException(status_code=503, detail="Push token encryption unavailable")
     async with get_session() as session:
-        await session.execute(text("""
+        await session.execute(
+            text("""
             INSERT INTO push_devices(
               push_device_id,user_id,device_id,provider,push_token_hash,encrypted_push_token,
               platform,app_version,active,last_registered_at
@@ -3237,23 +4061,51 @@ async def register_push_device(payload: PushDeviceRequest, user: dict[str, Any] 
               encrypted_push_token=EXCLUDED.encrypted_push_token,
               platform=EXCLUDED.platform,app_version=EXCLUDED.app_version,
               active=TRUE,last_registered_at=NOW(),revoked_at=NULL
-        """), {
-            "id": str(uuid4()), "uid": int(user["id"]), "device_id": payload.device_id,
-            "provider": payload.provider, "token_hash": token_hash,
-            "token": encrypted_token, "platform": payload.platform,
-            "app_version": payload.app_version,
-        })
+        """),
+            {
+                "id": str(uuid4()),
+                "uid": int(user["id"]),
+                "device_id": payload.device_id,
+                "provider": payload.provider,
+                "token_hash": token_hash,
+                "token": encrypted_token,
+                "platform": payload.platform,
+                "app_version": payload.app_version,
+            },
+        )
+        # Registering a device is the user allowing notifications on it. The web app also set
+        # push_enabled itself, the Android app did not, so its users received no pushes (15 Nov 2026).
+        await session.execute(
+            text("INSERT INTO notification_preferences(user_id, push_enabled, email_enabled) VALUES (:uid, TRUE, TRUE) "
+                 "ON CONFLICT (user_id) DO UPDATE SET push_enabled=TRUE, updated_at=NOW()"),
+            {"uid": int(user["id"])},
+        )
         await session.commit()
     return {"registered": True, "provider": payload.provider, "platform": payload.platform}
+
+
+@router.get("/push/vapid-public-key")
+async def web_push_public_key(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """The server's Web Push (VAPID) public key, for the browser's push subscription."""
+    if not is_encryption_available():
+        raise HTTPException(status_code=503, detail="Web push requires ENCRYPTION_KEY")
+    from services.web_push import vapid_public_key
+
+    async with get_session(label="platform.web_push_key", timeout_seconds=8.0) as session:
+        key = await vapid_public_key(session)
+    return {"public_key": key}
 
 
 @router.delete("/push-devices/{push_device_id}")
 async def revoke_push_device(push_device_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
-        result = await session.execute(text("""
+        result = await session.execute(
+            text("""
             UPDATE push_devices SET active=FALSE,revoked_at=NOW()
             WHERE push_device_id=:id AND user_id=:uid
-        """), {"id": push_device_id, "uid": int(user["id"])})
+        """),
+            {"id": push_device_id, "uid": int(user["id"])},
+        )
         await session.commit()
     if not result.rowcount:
         raise HTTPException(status_code=404, detail="Push device not found")
@@ -3264,14 +4116,18 @@ async def revoke_push_device(push_device_id: str, user: dict[str, Any] = Depends
 async def devices(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT session_id,device_id,created_at,last_used_at,expires_at,revoked_at,revoke_reason "
-                    "FROM user_sessions WHERE user_id=:uid ORDER BY created_at DESC LIMIT 100"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT session_id,device_id,created_at,last_used_at,expires_at,revoked_at,revoke_reason "
+                        "FROM user_sessions WHERE user_id=:uid ORDER BY created_at DESC LIMIT 100"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"sessions": [dict(row) for row in rows], "current_session_id": user.get("session_id")}
 
@@ -3280,8 +4136,14 @@ async def devices(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any
 async def get_notification_preferences(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
         row = (
-            await session.execute(text("SELECT * FROM notification_preferences WHERE user_id=:uid"), {"uid": int(user["id"])})
-        ).mappings().first()
+            (
+                await session.execute(
+                    text("SELECT * FROM notification_preferences WHERE user_id=:uid"), {"uid": int(user["id"])}
+                )
+            )
+            .mappings()
+            .first()
+        )
         await session.rollback()
     return {"preferences": dict(row or {})}
 
@@ -3294,20 +4156,46 @@ async def update_notification_preferences(
     fields = payload.model_dump(exclude_unset=True)
     if not fields:
         return await get_notification_preferences(user)
-    assignments = []
+
+    allowed = {
+        "telegram_enabled",
+        "web_enabled",
+        "email_enabled",
+        "push_enabled",
+        "webhook_enabled",
+        "quiet_hours_start",
+        "quiet_hours_end",
+        "timezone",
+    }
+    if not set(fields).issubset(allowed):
+        raise HTTPException(status_code=422, detail="Unsupported notification preference field")
+
     params: dict[str, Any] = {"uid": int(user["id"])}
-    for key, value in fields.items():
-        assignments.append(f"{key}=:{key}")
-        params[key] = value
+    for field in allowed:
+        params[f"has_{field}"] = field in fields
+        params[field] = fields.get(field)
+
     async with get_session() as session:
         await session.execute(
-            text(
-                "INSERT INTO notification_preferences(user_id) VALUES(:uid) ON CONFLICT(user_id) DO NOTHING"
-            ),
+            text("INSERT INTO notification_preferences(user_id, email_enabled) VALUES(:uid, TRUE) ON CONFLICT(user_id) DO NOTHING"),
             {"uid": int(user["id"])},
         )
         await session.execute(
-            text("UPDATE notification_preferences SET " + ",".join(assignments) + ",updated_at=NOW() WHERE user_id=:uid"),
+            text(
+                "UPDATE notification_preferences SET "
+                "telegram_enabled=CASE WHEN :has_telegram_enabled THEN :telegram_enabled ELSE telegram_enabled END,"
+                "web_enabled=CASE WHEN :has_web_enabled THEN :web_enabled ELSE web_enabled END,"
+                "email_enabled=CASE WHEN :has_email_enabled THEN :email_enabled ELSE email_enabled END,"
+                "push_enabled=CASE WHEN :has_push_enabled THEN :push_enabled ELSE push_enabled END,"
+                "webhook_enabled=CASE WHEN :has_webhook_enabled THEN :webhook_enabled ELSE webhook_enabled END,"
+                "quiet_hours_start=CASE WHEN :has_quiet_hours_start THEN :quiet_hours_start ELSE quiet_hours_start END,"
+                "quiet_hours_end=CASE WHEN :has_quiet_hours_end THEN :quiet_hours_end ELSE quiet_hours_end END,"
+                "timezone=CASE WHEN :has_timezone THEN COALESCE(:timezone,timezone) ELSE timezone END,"
+                # 25 Nov 2026: remember an explicit email choice, so the default-on backfill never overrides it.
+                "preferences=CASE WHEN :has_email_enabled THEN preferences || jsonb_build_object('email_choice', "
+                "CASE WHEN :email_enabled THEN 'on' ELSE 'off' END) ELSE preferences END,"
+                "updated_at=NOW() WHERE user_id=:uid"
+            ),
             params,
         )
         await session.commit()
@@ -3320,19 +4208,13 @@ async def journal_entries(
     offset: int = Query(0, ge=0),
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
+    # Shared with the Telegram /journal command (services/platform/journal.py).
+    from services.platform import journal
+
     async with get_session() as session:
-        rows = (
-            await session.execute(
-                text(
-                    "SELECT journal_entry_id,signal_id,paper_position_id,title,notes,emotion,mistake_category,"
-                    "plan_adherence,result_r,tags,occurred_at,created_at,updated_at "
-                    "FROM journal_entries WHERE user_id=:uid ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset"
-                ),
-                {"uid": int(user["id"]), "limit": int(limit), "offset": int(offset)},
-            )
-        ).mappings().all()
+        rows = await journal.list_entries(session, int(user["id"]), limit=int(limit), offset=int(offset))
         await session.rollback()
-    return {"entries": [dict(row) for row in rows]}
+    return {"entries": rows}
 
 
 @router.post("/journal", status_code=201)
@@ -3340,31 +4222,22 @@ async def create_journal_entry(
     payload: JournalEntryRequest,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
-    entry_id = str(uuid4())
-    tags = sorted({str(value).strip()[:64] for value in payload.tags if str(value).strip()})
+    from services.platform import journal
+
     async with get_session() as session:
-        await session.execute(
-            text(
-                "INSERT INTO journal_entries("
-                "journal_entry_id,user_id,signal_id,paper_position_id,title,notes,emotion,mistake_category,"
-                "plan_adherence,result_r,tags,occurred_at"
-                ") VALUES(:entry_id,:uid,:signal_id,:position_id,:title,:notes,:emotion,:mistake,"
-                ":adherence,:result_r,CAST(:tags AS JSONB),COALESCE(:occurred_at,NOW()))"
-            ),
-            {
-                "entry_id": entry_id,
-                "uid": int(user["id"]),
-                "signal_id": payload.signal_id,
-                "position_id": payload.paper_position_id,
-                "title": payload.title,
-                "notes": payload.notes,
-                "emotion": payload.emotion,
-                "mistake": payload.mistake_category,
-                "adherence": payload.plan_adherence,
-                "result_r": payload.result_r,
-                "tags": json.dumps(tags, separators=(",", ":")),
-                "occurred_at": payload.occurred_at,
-            },
+        entry_id = await journal.create_entry(
+            session,
+            int(user["id"]),
+            notes=payload.notes,
+            title=payload.title,
+            signal_id=payload.signal_id,
+            paper_position_id=payload.paper_position_id,
+            emotion=payload.emotion,
+            mistake_category=payload.mistake_category,
+            plan_adherence=payload.plan_adherence,
+            result_r=payload.result_r,
+            tags=payload.tags,
+            occurred_at=payload.occurred_at,
         )
         await session.commit()
     return {"journal_entry_id": entry_id, "created": True}
@@ -3375,13 +4248,12 @@ async def delete_journal_entry(
     journal_entry_id: str,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
+    from services.platform import journal
+
     async with get_session() as session:
-        result = await session.execute(
-            text("DELETE FROM journal_entries WHERE journal_entry_id=:entry_id AND user_id=:uid"),
-            {"entry_id": journal_entry_id, "uid": int(user["id"])},
-        )
+        deleted = await journal.delete_entry(session, int(user["id"]), journal_entry_id)
         await session.commit()
-    if not result.rowcount:
+    if not deleted:
         raise HTTPException(status_code=404, detail="Journal entry not found")
     return {"deleted": True}
 
@@ -3391,14 +4263,18 @@ async def list_api_keys(user: dict[str, Any] = Depends(current_user)) -> dict[st
     _assert_feature(user, "rest_api")
     async with get_session() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT key_id,name,key_prefix,scopes,active,expires_at,last_used_at,revoked_at,created_at "
-                    "FROM api_keys WHERE user_id=:uid ORDER BY created_at DESC"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT key_id,name,key_prefix,scopes,active,expires_at,last_used_at,revoked_at,created_at "
+                        "FROM api_keys WHERE user_id=:uid ORDER BY created_at DESC"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"api_keys": [dict(row) for row in rows]}
 
@@ -3409,6 +4285,7 @@ async def create_api_key(
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
     _assert_feature(user, "rest_api")
+    _require_recent_auth(user)
     scopes = _normalized_scopes(payload.scopes)
     key_id = str(uuid4())
     prefix = "srk_" + key_id.replace("-", "")[:12]
@@ -3492,26 +4369,29 @@ async def professional_signal_feed(
         " s.ml_recovery_mode,s.ml_recovery_reason,s.ml_recovery_champion_raw_probability,"
         " s.ml_recovery_certified_threshold,s.ml_recovery_challenger_probability,"
         " s.ml_recovery_challenger_threshold,s.ml_recovery_challenger_version,"
-        " d.delivered_at,d.delivery_channel,o.status AS outcome_status,o.r_multiple,o.pnl_pct"
+        " d.delivered_at,d.delivery_channel,o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,"
+        " l.state AS lifecycle_state,l.highest_tp_hit"
         " FROM receipts d"
         " JOIN signals s ON s.signal_id=d.signal_id"
         " LEFT JOIN outcomes o ON o.signal_id=s.signal_id"
+        " LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id"
         " WHERE d.rn=1"
         " ORDER BY d.delivered_at DESC LIMIT :limit OFFSET :offset"
     )
     async with get_session(label="platform.professional_signals", timeout_seconds=10.0) as session:
         rows = (
-            await session.execute(
-                text(sql),
-                {"uid": int(user["id"]), "limit": int(limit), "offset": int(offset)},
+            (
+                await session.execute(
+                    text(sql),
+                    {"uid": int(user["id"]), "limit": int(limit), "offset": int(offset)},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {
-        "signals": [
-            _present_signal_for_tier(row, str(user.get("tier") or "professional"))
-            for row in rows
-        ],
+        "signals": [_present_signal_for_tier(row, str(user.get("tier") or "professional")) for row in rows],
         "api_key_id": user.get("api_key_id"),
         "limit": int(limit),
         "offset": int(offset),
@@ -3525,14 +4405,18 @@ async def execution_webhook_status(
     _assert_command(user, "setwebhook")
     async with get_session(label="platform.execution_webhook", timeout_seconds=8.0) as session:
         row = (
-            await session.execute(
-                text(
-                    "SELECT webhook_url,is_active,created_at,updated_at "
-                    "FROM user_webhooks WHERE user_id=:uid LIMIT 1"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT webhook_url,is_active,created_at,updated_at "
+                        "FROM user_webhooks WHERE user_id=:uid LIMIT 1"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         await session.rollback()
     return {"webhook": dict(row) if row else None}
 
@@ -3570,10 +4454,7 @@ async def disable_execution_webhook(
     _assert_command(user, "setwebhook")
     async with get_session(label="platform.execution_webhook.disable", timeout_seconds=8.0) as session:
         await session.execute(
-            text(
-                "UPDATE user_webhooks SET is_active=FALSE,updated_at=NOW() "
-                "WHERE user_id=:uid"
-            ),
+            text("UPDATE user_webhooks SET is_active=FALSE,updated_at=NOW() WHERE user_id=:uid"),
             {"uid": int(user["id"])},
         )
         await session.commit()
@@ -3585,14 +4466,18 @@ async def list_webhooks(user: dict[str, Any] = Depends(current_user)) -> dict[st
     _assert_feature(user, "outbound_webhooks")
     async with get_session() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT webhook_endpoint_id,url,subscribed_events,active,created_at,updated_at "
-                    "FROM webhook_endpoints WHERE user_id=:uid ORDER BY created_at DESC"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT webhook_endpoint_id,url,subscribed_events,active,created_at,updated_at "
+                        "FROM webhook_endpoints WHERE user_id=:uid ORDER BY created_at DESC"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"webhooks": [dict(row) for row in rows]}
 
@@ -3667,15 +4552,19 @@ async def organizations(user: dict[str, Any] = Depends(current_user)) -> dict[st
     _assert_feature(user, "team_workspace")
     async with get_session() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT o.organization_id,o.name,o.slug,o.tier,o.status,m.role,m.joined_at "
-                    "FROM organizations o JOIN organization_members m ON m.organization_id=o.organization_id "
-                    "WHERE m.user_id=:uid AND m.status='active' ORDER BY o.created_at DESC"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT o.organization_id,o.name,o.slug,o.tier,o.status,m.role,m.joined_at "
+                        "FROM organizations o JOIN organization_members m ON m.organization_id=o.organization_id "
+                        "WHERE m.user_id=:uid AND m.status='active' ORDER BY o.created_at DESC"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"organizations": [dict(row) for row in rows]}
 
@@ -3686,7 +4575,9 @@ async def create_organization(
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
     _assert_feature(user, "team_workspace")
-    slug = payload.slug or "-".join(filter(None, "".join(ch.lower() if ch.isalnum() else " " for ch in payload.name).split()))
+    slug = payload.slug or "-".join(
+        filter(None, "".join(ch.lower() if ch.isalnum() else " " for ch in payload.name).split())
+    )
     if len(slug) < 2:
         slug = "signalrank-team-" + secrets.token_hex(3)
     organization_id = str(uuid4())
@@ -3723,16 +4614,163 @@ async def create_organization(
 async def support_tickets(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
         rows = (
-            await session.execute(
-                text(
-                    "SELECT ticket_id,subject,category,priority,status,created_at,updated_at,closed_at "
-                    "FROM support_tickets WHERE user_id=:uid ORDER BY created_at DESC LIMIT 100"
-                ),
-                {"uid": int(user["id"])},
+            (
+                await session.execute(
+                    text(
+                        "SELECT ticket_id,subject,category,priority,status,created_at,updated_at,closed_at "
+                        "FROM support_tickets WHERE user_id=:uid ORDER BY created_at DESC LIMIT 100"
+                    ),
+                    {"uid": int(user["id"])},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"tickets": [dict(row) for row in rows]}
+
+
+class AccountDeletionRequest(BaseModel):
+    confirm_phrase: str = Field(min_length=1, max_length=64)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+@router.get("/account/export")
+async def export_account_data(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Return a machine-readable copy of the caller's own account data.
+
+    Each section reuses the same owner-scoped read used by its screen, so the
+    export can never include another user's records. Plan-gated sections the
+    caller cannot read are reported as unavailable rather than silently empty.
+    """
+    uid = int(user["id"])
+    sections: dict[str, Any] = {}
+    unavailable: dict[str, str] = {}
+
+    async def take(name: str, reader: Any) -> None:
+        try:
+            sections[name] = await reader
+        except HTTPException as exc:
+            unavailable[name] = "not_included_in_plan" if exc.status_code == 403 else f"http_{exc.status_code}"
+
+    await take("account", me(user=user))
+    await take("entitlements", entitlements(user=user))
+    await take("trading_profile", trading_profile(user=user))
+    await take("notification_preferences", get_notification_preferences(user=user))
+    await take("devices", devices(user=user))
+    await take("watchlists", list_watchlists(user=user))
+    await take("journal", journal_entries(limit=200, offset=0, user=user))
+    await take("alerts", list_alerts(user=user))
+    await take("notifications", notification_center(unread_only=False, limit=200, user=user))
+    await take("support_tickets", support_tickets(user=user))
+    await take("billing", billing(user=user))
+    await take("api_keys", list_api_keys(user=user))
+    await take("webhooks", list_webhooks(user=user))
+
+    async with get_session() as session:
+        messages = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT m.ticket_id,m.author_role,m.message,m.created_at FROM support_messages m "
+                        "JOIN support_tickets t ON t.ticket_id=m.ticket_id "
+                        "WHERE t.user_id=:uid ORDER BY m.created_at LIMIT 2000"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        deliveries = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT signal_id,tier_at_send,delivery_state,sent_ok,delivered_at,delivery_confirmed_at "
+                        "FROM signal_deliveries WHERE user_id=:uid ORDER BY delivered_at DESC LIMIT 5000"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        await session.rollback()
+    sections["support_messages"] = [dict(row) for row in messages]
+    sections["signal_deliveries"] = [dict(row) for row in deliveries]
+
+    return {
+        "export_version": 1,
+        "generated_at": datetime.utcnow().isoformat() + "Z",
+        "user_id": uid,
+        "sections": sections,
+        "unavailable": unavailable,
+        "excluded": [
+            "password hashes, session tokens and MFA secrets",
+            "full API keys and webhook signing secrets (shown once at creation)",
+            "encrypted broker credentials",
+        ],
+    }
+
+
+@router.post("/account/deletion-request", status_code=202)
+async def request_account_deletion(
+    payload: AccountDeletionRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Open an audited deletion review; nothing is deleted by this call."""
+    _require_recent_auth(user)
+    if payload.confirm_phrase.strip() != ACCOUNT_DELETION_PHRASE:
+        raise HTTPException(status_code=422, detail=f'Type "{ACCOUNT_DELETION_PHRASE}" to confirm')
+    uid = int(user["id"])
+    retained = list(ACCOUNT_RETAINED_RECORDS)
+    async with get_session() as session:
+        existing = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT ticket_id,status,created_at FROM support_tickets "
+                        "WHERE user_id=:uid AND category=:category AND status<>'closed' "
+                        "ORDER BY created_at DESC LIMIT 1"
+                    ),
+                    {"uid": uid, "category": ACCOUNT_DELETION_CATEGORY},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if existing:
+            await session.rollback()
+            return {
+                "ticket_id": existing["ticket_id"],
+                "status": existing["status"],
+                "already_requested": True,
+                "retained_records": retained,
+            }
+        ticket_id, message_id = str(uuid4()), str(uuid4())
+        reason = (payload.reason or "").strip()
+        await session.execute(
+            text(
+                "INSERT INTO support_tickets(ticket_id,user_id,subject,category,priority) "
+                "VALUES(:ticket_id,:uid,'Account deletion request',:category,'priority')"
+            ),
+            {"ticket_id": ticket_id, "uid": uid, "category": ACCOUNT_DELETION_CATEGORY},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO support_messages(message_id,ticket_id,author_user_id,author_role,message) "
+                "VALUES(:message_id,:ticket_id,:uid,'user',:message)"
+            ),
+            {
+                "message_id": message_id,
+                "ticket_id": ticket_id,
+                "uid": uid,
+                "message": "The account owner confirmed a deletion request."
+                + (f"\n\nReason given: {reason}" if reason else ""),
+            },
+        )
+        await session.commit()
+    return {"ticket_id": ticket_id, "status": "open", "already_requested": False, "retained_records": retained}
 
 
 @router.post("/support/tickets", status_code=201)
@@ -3742,7 +4780,11 @@ async def create_support_ticket(
 ) -> dict[str, Any]:
     ticket_id = str(uuid4())
     message_id = str(uuid4())
-    priority = "priority" if get_entitlements(str(user.get("tier") or "free")).support_level in {"priority", "professional", "dedicated"} else "normal"
+    priority = (
+        "priority"
+        if get_entitlements(str(user.get("tier") or "free")).support_level in {"priority", "professional", "dedicated"}
+        else "normal"
+    )
     async with get_session() as session:
         await session.execute(
             text(
@@ -3877,6 +4919,8 @@ async def email_verification_request(
     except AuthenticationError as exc:
         if str(exc) == "email_already_verified":
             return {"accepted": True, "already_verified": True}
+        if str(exc) == "verification_recently_sent":
+            return {"accepted": True, "recently_sent": True}
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"accepted": True}
 
@@ -3912,7 +4956,11 @@ async def setup_mfa(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
             await session.commit()
     except AuthenticationError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return {"secret": setup.secret, "provisioning_uri": setup.provisioning_uri, "expires_at": setup.expires_at.isoformat()}
+    return {
+        "secret": setup.secret,
+        "provisioning_uri": setup.provisioning_uri,
+        "expires_at": setup.expires_at.isoformat(),
+    }
 
 
 @router.post("/security/mfa/enable")
@@ -3923,7 +4971,11 @@ async def confirm_mfa(payload: MFACodeRequest, user: dict[str, Any] = Depends(cu
             await session.commit()
     except AuthenticationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"enabled": True, "recovery_codes": recovery_codes, "warning": "Store these once-only codes offline. They will not be shown again."}
+    return {
+        "enabled": True,
+        "recovery_codes": recovery_codes,
+        "warning": "Store these once-only codes offline. They will not be shown again.",
+    }
 
 
 @router.post("/security/mfa/disable")
@@ -3945,8 +4997,13 @@ async def update_profile(payload: ProfileUpdateRequest, user: dict[str, Any] = D
     assignments: list[str] = []
     params: dict[str, Any] = {"uid": int(user["id"])}
     allowed = {
-        "display_name", "timezone", "locale", "max_risk_percentage",
-        "max_daily_drawdown_pct", "timezone_auto_update", "marketing_consent",
+        "display_name",
+        "timezone",
+        "locale",
+        "max_risk_percentage",
+        "max_daily_drawdown_pct",
+        "timezone_auto_update",
+        "marketing_consent",
     }
     for key, value in values.items():
         if key not in allowed and key not in {"country", "preferred_currency"}:
@@ -3967,16 +5024,10 @@ async def update_profile(payload: ProfileUpdateRequest, user: dict[str, Any] = D
             ]
         )
     elif "timezone_auto_update" in values:
-        assignments.append(
-            "timezone_updated_at=COALESCE(timezone_updated_at,NOW())"
-        )
+        assignments.append("timezone_updated_at=COALESCE(timezone_updated_at,NOW())")
     async with get_session() as session:
         await session.execute(
-            text(
-                "UPDATE users SET "
-                + ",".join(assignments)
-                + ",updated_at=NOW() WHERE id=:uid"
-            ),
+            text("UPDATE users SET " + ",".join(assignments) + ",updated_at=NOW() WHERE id=:uid"),
             params,
         )
         updated = await user_snapshot(session, int(user["id"]))
@@ -3993,8 +5044,7 @@ async def trading_profile(user: dict[str, Any] = Depends(current_user)) -> dict[
     projected = preferences_to_payload(prefs)
     allowed_classes = set(policy.allowed_asset_classes)
     projected_classes = [
-        value for value in list(projected.get("asset_classes") or [])
-        if str(value).strip().lower() in allowed_classes
+        value for value in list(projected.get("asset_classes") or []) if str(value).strip().lower() in allowed_classes
     ]
     projected["asset_classes"] = projected_classes or list(policy.allowed_asset_classes)
     profile = str(projected.get("trade_profile") or "all").strip().lower()
@@ -4068,7 +5118,7 @@ async def update_trading_profile(
             )
         values["asset_classes"] = normalized_classes
 
-    allowed_profiles = {"all", "scalp", "day", "swing", "position"}
+    allowed_profiles = {"all", "scalp", "day", "swing", "position", "flip"}
     if values.get("trade_profile") is not None:
         profile = str(values["trade_profile"]).strip().lower()
         if profile not in allowed_profiles:
@@ -4109,7 +5159,9 @@ async def update_trading_profile(
 
     allowed_timeframes = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "1w"}
     if "preferred_timeframes" in values and values["preferred_timeframes"] is not None:
-        normalized_tfs = [str(value or "").strip().lower() for value in values["preferred_timeframes"] if str(value or "").strip()]
+        normalized_tfs = [
+            str(value or "").strip().lower() for value in values["preferred_timeframes"] if str(value or "").strip()
+        ]
         invalid = sorted(set(normalized_tfs) - allowed_timeframes)
         if invalid:
             raise HTTPException(status_code=422, detail=f"Unsupported timeframe(s): {', '.join(invalid)}")
@@ -4117,11 +5169,15 @@ async def update_trading_profile(
 
     for key in ("preferred_assets", "blocked_assets"):
         if key in values and values[key] is not None:
-            values[key] = list(dict.fromkeys(str(value or "").strip().upper() for value in values[key] if str(value or "").strip()))
+            values[key] = list(
+                dict.fromkeys(str(value or "").strip().upper() for value in values[key] if str(value or "").strip())
+            )
 
     for key in ("preferred_strategies", "preferred_regimes", "sessions"):
         if key in values and values[key] is not None:
-            values[key] = list(dict.fromkeys(str(value or "").strip().lower() for value in values[key] if str(value or "").strip()))
+            values[key] = list(
+                dict.fromkeys(str(value or "").strip().lower() for value in values[key] if str(value or "").strip())
+            )
 
     async with get_session() as session:
         current = await get_platform_user_trading_preferences(session, int(user["id"]))
@@ -4190,25 +5246,13 @@ async def delivered_signal_simulation(
             ),
         }
 
-    capital = float(
-        payload.starting_capital
-        if payload.starting_capital is not None
-        else snapshot.equity
-    )
-    risk_pct = float(
-        payload.risk_pct
-        if payload.risk_pct is not None
-        else snapshot.risk_pct
-    )
+    capital = float(payload.starting_capital if payload.starting_capital is not None else snapshot.equity)
+    risk_pct = float(payload.risk_pct if payload.risk_pct is not None else snapshot.risk_pct)
     wins = [value for value in r_values if value > 0]
     losses = [value for value in r_values if value <= 0]
     win_rate = len(wins) / len(r_values)
     avg_win_r = sum(wins) / max(1, len(wins))
-    avg_loss_r = (
-        abs(sum(losses) / max(1, len(losses)))
-        if losses
-        else 1.0
-    )
+    avg_loss_r = abs(sum(losses) / max(1, len(losses))) if losses else 1.0
     first = evidence.get("first")
     last = evidence.get("last")
     days = 30.0
@@ -4280,28 +5324,29 @@ async def elite_signal_feed(
         " SELECT s.signal_id,s.display_id,s.asset,s.asset_class,s.timeframe,s.direction,"
         " s.entry,s.stop_loss,s.take_profit,s.rr_estimate,s.score,s.strategy_name,"
         " s.strategy_group,s.regime,s.created_at,s.ml_probability_calibrated,"
-        " r.delivered_at,o.status AS outcome_status,o.r_multiple,o.pnl_pct"
+        " r.delivered_at,o.status AS outcome_status,o.canonical_outcome,o.r_multiple,o.pnl_pct,"
+        " l.state AS lifecycle_state,l.highest_tp_hit"
         " FROM receipts r JOIN signals s ON s.signal_id=r.signal_id"
         " LEFT JOIN outcomes o ON o.signal_id=s.signal_id"
+        " LEFT JOIN signal_lifecycles l ON l.signal_id=s.signal_id"
         " WHERE r.rn=1 AND s.created_at>=:cutoff AND s.score>=85"
         " ORDER BY s.score DESC,r.delivered_at DESC LIMIT 5"
     )
     async with get_session(label="platform.elite_signals", timeout_seconds=8.0) as session:
         rows = (
-            await session.execute(
-                text(sql),
-                {"uid": int(user["id"]), "cutoff": cutoff},
+            (
+                await session.execute(
+                    text(sql),
+                    {"uid": int(user["id"]), "cutoff": cutoff},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {
-        "signals": [
-            _present_signal_for_tier(row, str(user.get("tier") or "vip"))
-            for row in rows
-        ],
-        "priority_delivery_active": get_entitlements(
-            str(user.get("tier") or "free")
-        ).has("priority_delivery"),
+        "signals": [_present_signal_for_tier(row, str(user.get("tier") or "vip")) for row in rows],
+        "priority_delivery_active": get_entitlements(str(user.get("tier") or "free")).has("priority_delivery"),
         "window_days": 7,
     }
 
@@ -4313,59 +5358,12 @@ async def quality_report(
 ) -> dict[str, Any]:
     """Expose the same decision-quality view as Telegram /quality."""
     _assert_command(user, "quality")
-    cutoff = datetime.utcnow() - timedelta(hours=int(hours))
-    async with get_session(label="platform.quality", timeout_seconds=8.0) as session:
-        rows = (
-            await session.execute(
-                text(
-                    """
-                    SELECT decision, COALESCE(reason, '') AS reason, COUNT(*) AS rows
-                    FROM decision_log
-                    WHERE created_at >= :cutoff
-                    GROUP BY decision, reason
-                    ORDER BY COUNT(*) DESC
-                    """
-                ),
-                {"cutoff": cutoff},
-            )
-        ).mappings().all()
-        await session.rollback()
+    from services.platform.decision_quality import decision_quality_report
 
-    issued = 0
-    rejected = 0
-    buckets = {"score": 0, "ml": 0, "news": 0, "stale": 0, "slippage": 0, "other": 0}
-    reason_counts: dict[str, int] = {}
-    for row in rows:
-        decision = str(row.get("decision") or "").lower()
-        reason = str(row.get("reason") or "").lower()
-        count = int(row.get("rows") or 0)
-        if decision == "issued":
-            issued += count
-        if decision in {"rejected", "skipped"}:
-            rejected += count
-            reason_counts[reason or "(empty)"] = reason_counts.get(reason or "(empty)", 0) + count
-            if "slippage" in reason:
-                buckets["slippage"] += count
-            elif "stale" in reason:
-                buckets["stale"] += count
-            elif "news" in reason:
-                buckets["news"] += count
-            elif "ml" in reason:
-                buckets["ml"] += count
-            elif "score" in reason:
-                buckets["score"] += count
-            else:
-                buckets["other"] += count
-    total = issued + rejected
-    top_reasons = sorted(reason_counts.items(), key=lambda item: item[1], reverse=True)[:10]
-    return {
-        "window_hours": int(hours),
-        "issued": issued,
-        "rejected_or_skipped": rejected,
-        "acceptance_rate": (issued / total if total else None),
-        "reject_buckets": buckets,
-        "top_reasons": [{"reason": reason, "rows": count} for reason, count in top_reasons],
-    }
+    async with get_session(label="platform.quality", timeout_seconds=8.0) as session:
+        report = await decision_quality_report(session, hours=int(hours))
+        await session.rollback()
+    return report
 
 
 @router.get("/shadow-report")
@@ -4378,9 +5376,10 @@ async def shadow_report(
     cutoff = datetime.utcnow() - timedelta(days=int(days))
     async with get_session(label="platform.shadow_report", timeout_seconds=8.0) as session:
         summary = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT COUNT(*) AS samples,
                            COUNT(*) FILTER (WHERE outcome_tracked_at IS NOT NULL) AS tracked,
                            COUNT(*) FILTER (
@@ -4393,14 +5392,18 @@ async def shadow_report(
                     FROM ml_rejected_signals
                     WHERE created_at >= :cutoff
                     """
-                ),
-                {"cutoff": cutoff},
+                    ),
+                    {"cutoff": cutoff},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         by_reason = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT rejection_reason, COUNT(*) AS rows,
                            COUNT(*) FILTER (WHERE outcome_tracked_at IS NOT NULL) AS tracked
                     FROM ml_rejected_signals
@@ -4409,17 +5412,20 @@ async def shadow_report(
                     ORDER BY COUNT(*) DESC
                     LIMIT 12
                     """
-                ),
-                {"cutoff": cutoff},
+                    ),
+                    {"cutoff": cutoff},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     result = dict(summary or {})
     tracked = int(result.get("tracked") or 0)
     wins = int(result.get("wins") or 0)
     losses = int(result.get("losses") or 0)
     resolved = wins + losses
-    result["counterfactual_win_rate"] = (wins / resolved if resolved else None)
+    result["counterfactual_win_rate"] = wins / resolved if resolved else None
     result["resolved"] = resolved
     result["methodology"] = (
         "Rejected/skipped candidates are tracked in shadow only. These observations are "
@@ -4441,9 +5447,10 @@ async def strategy_leaderboard(
     cutoff = datetime.utcnow() - timedelta(days=int(days))
     async with get_session(label="platform.strategy_leaderboard", timeout_seconds=8.0) as session:
         rows = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT COALESCE(strategy_name,'unknown') AS strategy_name, COUNT(*) AS signals
                     FROM signals
                     WHERE created_at >= :cutoff
@@ -4451,12 +5458,54 @@ async def strategy_leaderboard(
                     ORDER BY COUNT(*) DESC
                     LIMIT 20
                     """
-                ),
-                {"cutoff": cutoff},
+                    ),
+                    {"cutoff": cutoff},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"window_days": int(days), "strategies": [dict(row) for row in rows]}
+
+
+@router.get("/setup-records")
+async def setup_records(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Each setup's measured record and what it allows (owner request, 8 Nov 2026).
+
+    A setup (strategy x timeframe x direction) may signal only while the lower
+    bound of its TP1 rate beats the break-even of the plan it publishes,
+    ``1 / (1 + f1 x RR_TP1)``. Solving for RR gives the smallest TP1 reward/risk
+    the record supports; a setup with no record supports none. Read only; the
+    same 60-day snapshot the engine uses.
+    """
+    from core.partial_exit_accounting import planned_exit_fractions
+    from services import segment_evidence
+
+    deck = {"zone flip retest", "trendline break retest", "channel break"}
+    async with get_session(label="platform.setup_records", timeout_seconds=8.0) as session:
+        snapshot = await segment_evidence.load_snapshot(session) or {}
+        await session.rollback()
+    f1 = planned_exit_fractions()[0] or 0.5
+    z = segment_evidence.confidence_z()
+    rows = []
+    for key, row in dict(snapshot.get("segments") or {}).items():
+        strategy, _, rest = str(key).partition("|")
+        timeframe, _, direction = rest.partition("|")
+        trades, wins = int(row.get("n") or 0), int(row.get("wins") or 0)
+        lower = segment_evidence.wilson_lower_bound(wins, trades, z)
+        min_rr = ((1.0 / lower) - 1.0) / f1 if lower > 0 else None
+        rows.append({
+            "strategy": strategy, "timeframe": timeframe, "direction": direction, "trades": trades, "wins": wins,
+            "tp1_rate": (wins / trades) if trades else None, "lower_bound": lower,
+            "min_tp1_rr": None if min_rr is None else round(min_rr, 2), "deck_strategy": strategy in deck,
+        })
+    rows.sort(key=lambda r: (not r["deck_strategy"], -r["trades"]))
+    return {
+        "computed_at": snapshot.get("computed_at"), "lookback_days": snapshot.get("lookback_days"),
+        "current": segment_evidence.snapshot_is_current(snapshot), "tp1_close_fraction": f1,
+        "setups": rows[:120],
+    }
 
 
 @router.get("/broker/risk-presets")
@@ -4475,10 +5524,7 @@ async def broker_risk_presets(user: dict[str, Any] = Depends(current_user)) -> d
     return {
         "recommended": "conservative",
         "first_live_canary": "live_canary",
-        "presets": {
-            name: serialise(dict(values))
-            for name, values in RISK_PRESETS.items()
-        },
+        "presets": {name: serialise(dict(values)) for name, values in RISK_PRESETS.items()},
         "rule": "External broker/prop-firm limits may only make these limits stricter.",
     }
 
@@ -4526,20 +5572,21 @@ async def link_broker_exchange(
         assert_connection_capacity,
         register_platform_exchange_connection,
     )
+
     try:
         await assert_connection_capacity(int(user["id"]), str(user.get("tier") or "free"))
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
 
-    provider=payload.provider.strip().lower()
-    permissions={
+    provider = payload.provider.strip().lower()
+    permissions = {
         "read": True,
         "trade": True,
         "withdraw": False,
         "internal_transfer": False,
     }
-    permissions_verified=False
-    verification_note="Provider-side permission verification is required before execution can be enabled."
+    permissions_verified = False
+    verification_note = "Provider-side permission verification is required before execution can be enabled."
 
     if provider == "bybit":
         from services.bybit_client import (
@@ -4548,21 +5595,35 @@ async def link_broker_exchange(
             BybitPermissionError,
             BybitV5Client,
         )
+
         try:
-            verifier=BybitV5Client(
-                BybitCredentials(payload.api_key, payload.api_secret, bool(payload.sandbox))
-            )
-            verified=await verifier.verify_trade_only_key(
+            verifier = BybitV5Client(BybitCredentials(payload.api_key, payload.api_secret, bool(payload.sandbox)))
+            verified = await verifier.verify_trade_only_key(
                 require_ip_binding=str(os.getenv("BYBIT_REQUIRE_IP_BINDING") or "1").lower()
-                in {"1","true","yes","on"}
+                in {"1", "true", "yes", "on"}
             )
             permissions.update(dict(verified or {}))
-            permissions_verified=True
-            verification_note="Provider-side read/trade permissions verified; execution remains separately disabled."
+            permissions_verified = True
+            verification_note = "Provider-side read/trade permissions verified; execution remains separately disabled."
         except (BybitPermissionError, BybitError) as exc:
             raise HTTPException(status_code=422, detail=f"Bybit credential verification failed: {exc}") from exc
+    elif provider == "binance":
+        from services.binance_futures_client import BinanceUsdmClient
+        from services.bybit_client import BybitCredentials, BybitError
 
-    credential_payload={
+        try:
+            verifier = BinanceUsdmClient(BybitCredentials(payload.api_key, payload.api_secret, bool(payload.sandbox)))
+            verified = await verifier.verify_trade_only_key(
+                require_ip_binding=str(os.getenv("BINANCE_REQUIRE_IP_BINDING") or "1").lower()
+                in {"1", "true", "yes", "on"}
+            )
+            permissions.update(dict(verified or {}))
+            permissions_verified = True
+            verification_note = "Binance futures trade permission verified (no withdrawals or transfers); execution remains separately disabled."
+        except BybitError as exc:
+            raise HTTPException(status_code=422, detail=f"Binance credential verification failed: {exc}") from exc
+
+    credential_payload = {
         "provider": provider,
         "api_key": payload.api_key,
         "api_secret": payload.api_secret,
@@ -4572,7 +5633,7 @@ async def link_broker_exchange(
         "account_label": payload.account_label,
     }
     try:
-        connection=await register_platform_exchange_connection(
+        connection = await register_platform_exchange_connection(
             int(user["id"]),
             provider=provider,
             api_key=payload.api_key,
@@ -4610,7 +5671,15 @@ async def search_broker_metatrader_servers(
     if not result.get("success"):
         code = str(result.get("code") or "server_search_failed")
         raise HTTPException(
-            status_code=503 if code in {"provider_unavailable", "provider_not_configured", "provider_authorization_failed", "provider_permissions_missing"} else 502,
+            status_code=503
+            if code
+            in {
+                "provider_unavailable",
+                "provider_not_configured",
+                "provider_authorization_failed",
+                "provider_permissions_missing",
+            }
+            else 502,
             detail={
                 "code": code,
                 "message": str(result.get("error") or "MetaTrader server search failed"),
@@ -4671,7 +5740,24 @@ async def link_broker_metatrader(
             "can_use_secure_link": bool(result.get("can_use_secure_link")),
             "transaction_id": result.get("transaction_id"),
         }
-        status_code = 503 if detail["code"] in {"provider_unavailable", "provider_authorization_failed", "provider_permissions_missing"} else 429 if detail["code"] == "provider_rate_limited" else 422 if detail["code"] in {"server_not_found", "authentication_failed", "account_disabled", "no_symbols", "password_change_required", "broker_settings_detection_failed"} else 502
+        status_code = (
+            503
+            if detail["code"]
+            in {"provider_unavailable", "provider_authorization_failed", "provider_permissions_missing"}
+            else 429
+            if detail["code"] == "provider_rate_limited"
+            else 422
+            if detail["code"]
+            in {
+                "server_not_found",
+                "authentication_failed",
+                "account_disabled",
+                "no_symbols",
+                "password_change_required",
+                "broker_settings_detection_failed",
+            }
+            else 502
+        )
         raise HTTPException(status_code=status_code, detail=detail)
     return result
 
@@ -4719,7 +5805,24 @@ async def create_broker_metatrader_secure_link(
             "can_use_secure_link": bool(result.get("can_use_secure_link")),
             "transaction_id": result.get("transaction_id"),
         }
-        status_code = 503 if detail["code"] in {"provider_unavailable", "provider_authorization_failed", "provider_permissions_missing"} else 429 if detail["code"] == "provider_rate_limited" else 422 if detail["code"] in {"server_not_found", "authentication_failed", "account_disabled", "no_symbols", "password_change_required", "broker_settings_detection_failed"} else 502
+        status_code = (
+            503
+            if detail["code"]
+            in {"provider_unavailable", "provider_authorization_failed", "provider_permissions_missing"}
+            else 429
+            if detail["code"] == "provider_rate_limited"
+            else 422
+            if detail["code"]
+            in {
+                "server_not_found",
+                "authentication_failed",
+                "account_disabled",
+                "no_symbols",
+                "password_change_required",
+                "broker_settings_detection_failed",
+            }
+            else 502
+        )
         raise HTTPException(status_code=status_code, detail=detail)
     return result
 
@@ -4774,6 +5877,104 @@ async def broker_account_policy(
     return {"policy": policy, "reconciliation": reconciliation}
 
 
+@router.get("/broker/prop-presets")
+async def broker_prop_presets(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Published prop-firm rule presets (core/prop_rules.py) with their source and check date."""
+    _assert_feature(user, "broker_connection")
+    from core.prop_rules import list_presets
+
+    return {"presets": list_presets(), "verify_against_firm_dashboard": True}
+
+
+class PropPresetRequest(BaseModel):
+    preset: str = Field(min_length=3, max_length=64)
+    initial_balance: Decimal = Field(gt=0)
+    phase: str | None = Field(default=None, max_length=32)
+    funded: bool = False
+    safety_buffer_pct: Decimal = Field(default=Decimal("0.005"), ge=0, le=Decimal("0.05"))
+    max_risk_per_trade_pct: Decimal = Field(default=Decimal("0.005"), gt=0, le=Decimal("0.02"))
+    max_open_positions: int = Field(default=3, ge=1, le=20)
+    reset_timezone: str = "UTC"
+    confirm: bool = False
+
+
+@router.put("/broker/connections/{connection_id}/prop-preset")
+async def apply_broker_prop_preset(
+    connection_id: str,
+    payload: PropPresetRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Configure a PROP account from a firm preset. Execution stays disabled until certification."""
+    _assert_feature(user, "broker_connection")
+    if payload.confirm is not True:
+        raise HTTPException(status_code=422, detail="Explicit confirmation is required")
+    from core.prop_rules import policy_fields_from_preset
+    from services.account_policies import configure_account_policy
+
+    try:
+        fields = policy_fields_from_preset(
+            payload.preset,
+            initial_balance=payload.initial_balance,
+            phase=payload.phase,
+            funded=payload.funded,
+            safety_buffer_pct=payload.safety_buffer_pct,
+        )
+        policy = await configure_account_policy(
+            int(user["id"]),
+            connection_id,
+            execution_permission="SIGNALS_ONLY",
+            reset_timezone=payload.reset_timezone,
+            max_risk_per_trade_pct=payload.max_risk_per_trade_pct,
+            max_open_positions=payload.max_open_positions,
+            **fields,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"policy": policy, "execution_remains_disabled": True, "prop_certification_required": True}
+
+
+class PropObjectivesRequest(BaseModel):
+    starting_balance: Decimal | None = Field(default=None, gt=0)
+    profit_target_pct: Decimal | None = Field(default=None, gt=0, le=1)
+    min_trading_days: int | None = Field(default=None, ge=0, le=365)
+
+
+@router.get("/broker/connections/{connection_id}/prop-dashboard")
+async def broker_prop_dashboard(
+    connection_id: str,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Limit usage, trading days and target progress from the account's own policy and ledger."""
+    _assert_feature(user, "broker_connection")
+    from services.prop_dashboard import prop_dashboard
+
+    try:
+        return await prop_dashboard(int(user["id"]), connection_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/broker/connections/{connection_id}/prop-objectives")
+async def update_broker_prop_objectives(
+    connection_id: str,
+    payload: PropObjectivesRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Display-only objectives from the firm's rules; the risk policy and certification are untouched."""
+    _assert_feature(user, "broker_connection")
+    from services.prop_dashboard import set_prop_objectives
+
+    try:
+        objectives = await set_prop_objectives(int(user["id"]), connection_id, payload.model_dump(exclude_none=True))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"objectives": objectives, "policy_changed": False}
+
+
 @router.get("/broker/connections/{connection_id}/ledger")
 async def broker_account_ledger(
     connection_id: str,
@@ -4819,10 +6020,7 @@ async def update_broker_account_policy(
                 status_code=422,
                 detail="PROP accounts require prop_firm and prop_rules_version",
             )
-        if (
-            payload.external_max_daily_loss_pct is None
-            or payload.external_max_total_drawdown_pct is None
-        ):
+        if payload.external_max_daily_loss_pct is None or payload.external_max_total_drawdown_pct is None:
             raise HTTPException(
                 status_code=422,
                 detail="PROP accounts require the firm's daily-loss and drawdown limits",
@@ -4893,10 +6091,7 @@ async def certify_broker_prop_policy(
     ) as session:
         target_user_id = (
             await session.execute(
-                text(
-                    "SELECT user_id FROM broker_connections "
-                    "WHERE connection_id=:connection_id LIMIT 1"
-                ),
+                text("SELECT user_id FROM broker_connections WHERE connection_id=:connection_id LIMIT 1"),
                 {"connection_id": str(connection_id)},
             )
         ).scalar_one_or_none()
@@ -5131,36 +6326,45 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
     platforms = platform_catalog(str(user.get("tier") or "free"))
     async with get_session(label="platform.broker.status", timeout_seconds=8.0) as session:
         account = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT telegram_user_id,execution_mode,auto_signals_daily_limit,
                            fixed_lot_size,accepted_terms
                     FROM users WHERE id=:uid
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         prefs = await get_platform_user_trading_preferences(session, uid)
         mt5_stats = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT COUNT(*) AS executions,
                            COUNT(*) FILTER (WHERE LOWER(status) IN ('tp','tp1','tp2','tp3')) AS wins,
                            COUNT(*) FILTER (WHERE LOWER(status)='sl') AS losses,
                            COALESCE(SUM(realized_pnl) FILTER (WHERE realized_pnl IS NOT NULL),0) AS realized_pnl
                     FROM mt5_executions WHERE user_id=:uid
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         readiness_rows = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT c.connection_id,
                            p.policy_id,
                            p.policy_version,
@@ -5180,14 +6384,18 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
                       ON r.connection_id=c.connection_id AND r.user_id=c.user_id
                     WHERE c.user_id=:uid
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         provider_stats = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT provider,COUNT(*) AS executions,
                            COUNT(*) FILTER (WHERE LOWER(status) IN ('confirmed','open','closed','filled')) AS confirmed
                     FROM broker_executions
@@ -5195,14 +6403,18 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
                     GROUP BY provider
                     ORDER BY COUNT(*) DESC
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         mt5_account_stats = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT connection_id,
                            COUNT(*) AS executions,
                            COUNT(*) FILTER (WHERE realized_pnl > 0) AS wins,
@@ -5213,14 +6425,18 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
                     WHERE user_id=:uid AND connection_id IS NOT NULL
                     GROUP BY connection_id
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         provider_account_stats = (
-            await session.execute(
-                text(
-                    """
+            (
+                await session.execute(
+                    text(
+                        """
                     SELECT connection_id,provider,
                            COUNT(*) AS executions,
                            COUNT(*) FILTER (WHERE LOWER(status)='closed') AS closed,
@@ -5231,17 +6447,16 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
                     WHERE user_id=:uid AND connection_id IS NOT NULL
                     GROUP BY connection_id,provider
                     """
-                ),
-                {"uid": uid},
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
         await session.rollback()
     account_payload = dict(account or {})
-    connection_by_id = {
-        str(item.get("connection_id")): item
-        for item in connections
-        if item.get("connection_id")
-    }
+    connection_by_id = {str(item.get("connection_id")): item for item in connections if item.get("connection_id")}
     account_stats: list[dict[str, Any]] = []
     for row in mt5_account_stats:
         item = dict(row)
@@ -5250,9 +6465,7 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
             {
                 **item,
                 "provider": str(connection.get("platform") or "mt5"),
-                "account_mode": str(
-                    connection.get("account_classification") or "UNKNOWN"
-                ),
+                "account_mode": str(connection.get("account_classification") or "UNKNOWN"),
                 "environment": str(connection.get("environment") or "unknown"),
                 "metric_scope": "single_account",
                 "realized_pnl_pct": None,
@@ -5264,24 +6477,15 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
         account_stats.append(
             {
                 **item,
-                "account_mode": str(
-                    connection.get("account_classification") or "UNKNOWN"
-                ),
+                "account_mode": str(connection.get("account_classification") or "UNKNOWN"),
                 "environment": str(connection.get("environment") or "unknown"),
                 "metric_scope": "single_account",
                 "realized_pnl": None,
             }
         )
 
-    readiness_by_id = {
-        str(row.get("connection_id")): dict(row)
-        for row in readiness_rows
-        if row.get("connection_id")
-    }
-    platform_by_name = {
-        str(row.get("platform") or "").strip().lower(): row
-        for row in platforms
-    }
+    readiness_by_id = {str(row.get("connection_id")): dict(row) for row in readiness_rows if row.get("connection_id")}
+    platform_by_name = {str(row.get("platform") or "").strip().lower(): row for row in platforms}
     accepted_terms = bool(account_payload.get("accepted_terms"))
     preflight_entitled = evaluate_feature_access(
         str(user.get("tier") or "free"),
@@ -5297,10 +6501,7 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
             blockers.append({"code": code, "message": message})
 
         platform_name = str(connection.get("platform") or "").strip().lower()
-        adapter = str(
-            (platform_by_name.get(platform_name) or {}).get("execution_adapter")
-            or "custom"
-        )
+        adapter = str((platform_by_name.get(platform_name) or {}).get("execution_adapter") or "custom")
         if adapter != "ready":
             block(
                 "provider_execution_adapter_not_certified",
@@ -5329,16 +6530,13 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
                 )
             account_mode = str(snapshot.get("account_mode") or "").strip().upper()
             if account_mode == "PROP" and (
-                snapshot.get("certified_at") is None
-                or not str(snapshot.get("prop_rules_version") or "").strip()
+                snapshot.get("certified_at") is None or not str(snapshot.get("prop_rules_version") or "").strip()
             ):
                 block(
                     "prop_policy_certification_required",
                     "This exact prop-firm ruleset must be owner/admin certified before execution.",
                 )
-        reconciliation_status = str(
-            snapshot.get("reconciliation_status") or "UNKNOWN"
-        ).strip().upper()
+        reconciliation_status = str(snapshot.get("reconciliation_status") or "UNKNOWN").strip().upper()
         if reconciliation_status != "HEALTHY" or snapshot.get("reconciliation_frozen_at") is not None:
             block(
                 "reconciliation_required",
@@ -5375,49 +6573,42 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
     for connection in enriched_connections:
         connection_id = str(connection.get("connection_id") or "")
         snapshot = readiness_by_id.get(connection_id) or {}
-        account_mode = str(
-            snapshot.get("account_mode")
-            or connection.get("account_classification")
-            or ""
-        ).strip().upper()
+        account_mode = (
+            str(snapshot.get("account_mode") or connection.get("account_classification") or "").strip().upper()
+        )
         if account_mode != "DEMO":
             continue
 
         status = str(connection.get("status") or "").strip().lower()
         permission = str(snapshot.get("execution_permission") or "").strip().upper()
-        reconciliation_status = str(
-            snapshot.get("reconciliation_status") or "UNKNOWN"
-        ).strip().upper()
+        reconciliation_status = str(snapshot.get("reconciliation_status") or "UNKNOWN").strip().upper()
         credential_format = str(connection.get("credential_format") or "").strip().lower()
-        provider_adapter = str(
-            (connection.get("readiness") or {}).get("provider_execution_adapter")
-            or "custom"
-        ).strip().lower()
+        provider_adapter = (
+            str((connection.get("readiness") or {}).get("provider_execution_adapter") or "custom").strip().lower()
+        )
 
         checklist = {
             "connected_as_demo": True,
             "read_only_verified": (
-                status in {"verified", "ready", "linked"}
-                and connection.get("verified_at") is not None
+                status in {"verified", "ready", "linked"} and connection.get("verified_at") is not None
             ),
-            "canonical_credentials_ready": credential_format in {
+            "canonical_credentials_ready": credential_format
+            in {
                 "envelope_v1",
                 "provider_managed",
             },
             "demo_policy_configured": bool(snapshot.get("policy_id")),
-            "explicit_execution_permission": permission in {
+            "explicit_execution_permission": permission
+            in {
                 "MANUAL",
                 "ASSISTED_EXECUTION",
                 "AUTO_EXECUTION",
             },
             "reconciliation_healthy": (
-                reconciliation_status == "HEALTHY"
-                and snapshot.get("reconciliation_frozen_at") is None
+                reconciliation_status == "HEALTHY" and snapshot.get("reconciliation_frozen_at") is None
             ),
             "policy_unfrozen": snapshot.get("policy_frozen_at") is None,
-            "execution_disabled_for_preflight": not bool(
-                connection.get("execution_enabled")
-            ),
+            "execution_disabled_for_preflight": not bool(connection.get("execution_enabled")),
             "execution_terms_accepted": accepted_terms,
             "provider_execution_adapter_ready": provider_adapter == "ready",
         }
@@ -5530,27 +6721,18 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
         },
         "demo_certification": {
             "status": (
-                "PREFLIGHT_READY"
-                if any(row["preflight_ready"] for row in demo_accounts)
-                else "ACTION_REQUIRED"
+                "PREFLIGHT_READY" if any(row["preflight_ready"] for row in demo_accounts) else "ACTION_REQUIRED"
             ),
             "connected_demo_accounts": len(demo_accounts),
-            "preflight_ready_accounts": sum(
-                1 for row in demo_accounts if row["preflight_ready"]
-            ),
-            "bounded_lifecycle_ready_accounts": sum(
-                1 for row in demo_accounts if row["bounded_lifecycle_ready"]
-            ),
+            "preflight_ready_accounts": sum(1 for row in demo_accounts if row["preflight_ready"]),
+            "bounded_lifecycle_ready_accounts": sum(1 for row in demo_accounts if row["bounded_lifecycle_ready"]),
             "accounts": demo_accounts,
             "blockers": demo_summary_blockers,
             "activation_performed": False,
             "orders_placed_by_readiness_check": 0,
             "bounded_demo_lifecycle_required": True,
             "certification_report_required_for_live_activation": True,
-            "note": (
-                "This readiness summary is read-only. It never enables execution "
-                "or places an order."
-            ),
+            "note": ("This readiness summary is read-only. It never enables execution or places an order."),
         },
         "execution": {
             "execution_mode": str(account_payload.get("execution_mode") or prefs.execution_mode or "manual"),
@@ -5559,7 +6741,7 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
             "auto_signals_daily_limit": int(account_payload.get("auto_signals_daily_limit") or 0),
             "fixed_lot_size": float(account_payload.get("fixed_lot_size") or 0.01),
             "accepted_terms": bool(account_payload.get("accepted_terms")),
-            "telegram_linked": account_payload.get("telegram_user_id") is not None,
+            "telegram_linked": user.get("telegram_link_status") == "linked" or account_payload.get("telegram_user_id") is not None,
         },
         "stats": {
             "accounts": account_stats,
@@ -5575,9 +6757,7 @@ async def broker_status(user: dict[str, Any] = Depends(current_user)) -> dict[st
             },
         },
         "safety": {
-            "live_execution_requested": bool(
-                str(prefs.trading_mode or "paper").lower() in {"live", "both"}
-            ),
+            "live_execution_requested": bool(str(prefs.trading_mode or "paper").lower() in {"live", "both"}),
             "execution_preflight_entitled": bool(preflight_entitled),
             "global_activation_still_required": True,
         },
@@ -5673,24 +6853,14 @@ async def update_execution_settings(
 
     async with get_session(label="platform.execution_settings", timeout_seconds=10.0) as session:
         current = await get_platform_user_trading_preferences(session, uid)
-        effective_provider = str(
-            values.get("execution_provider")
-            or current.execution_provider
-            or "auto"
-        ).strip().lower()
-        effective_trading_mode = str(
-            trading_mode
-            or current.trading_mode
-            or "paper"
-        ).strip().lower()
-        if effective_trading_mode in {"live", "both"} and effective_provider != "bybit":
+        effective_provider = (
+            str(values.get("execution_provider") or current.execution_provider or "auto").strip().lower()
+        )
+        effective_trading_mode = str(trading_mode or current.trading_mode or "paper").strip().lower()
+        if effective_trading_mode in {"live", "both"} and effective_provider not in {"bybit", "binance"}:
             from services.mt5_client import get_platform_metatrader_connection
 
-            platform_filter = (
-                effective_provider
-                if effective_provider in {"mt4", "mt5"}
-                else None
-            )
+            platform_filter = effective_provider if effective_provider in {"mt4", "mt5"} else None
             broker = await get_platform_metatrader_connection(
                 uid,
                 platform=platform_filter,
@@ -5700,9 +6870,7 @@ async def update_execution_settings(
                     status_code=409,
                     detail="Link a MetaTrader account before enabling broker mode",
                 )
-            if str(broker.get("status") or "").lower() not in {
-                "linked", "ready", "verified"
-            }:
+            if str(broker.get("status") or "").lower() not in {"linked", "ready", "verified"}:
                 raise HTTPException(
                     status_code=409,
                     detail="Verify the MetaTrader connection before enabling broker mode",
@@ -5806,13 +6974,12 @@ async def revoke_device_session(session_id: str, user: dict[str, Any] = Depends(
 
 @router.delete("/watchlists/{watchlist_id}")
 async def delete_watchlist(watchlist_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    from services.platform import watchlists
+
     async with get_session() as session:
-        result = await session.execute(
-            text("DELETE FROM watchlists WHERE watchlist_id=:id AND user_id=:uid"),
-            {"id": watchlist_id, "uid": int(user["id"])},
-        )
+        deleted = await watchlists.delete_watchlist(session, int(user["id"]), watchlist_id)
         await session.commit()
-    if not result.rowcount:
+    if not deleted:
         raise HTTPException(status_code=404, detail="Watchlist not found")
     return {"deleted": True}
 
@@ -5823,16 +6990,12 @@ async def remove_watchlist_item(
     instrument_id: str,
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
+    from services.platform import watchlists
+
     async with get_session() as session:
-        result = await session.execute(
-            text(
-                "DELETE FROM watchlist_items wi USING watchlists w WHERE wi.watchlist_id=w.watchlist_id "
-                "AND wi.watchlist_id=:watchlist_id AND wi.instrument_id=:instrument_id AND w.user_id=:uid"
-            ),
-            {"watchlist_id": watchlist_id, "instrument_id": instrument_id, "uid": int(user["id"])},
-        )
+        removed = await watchlists.remove_item(session, int(user["id"]), watchlist_id, instrument_id)
         await session.commit()
-    if not result.rowcount:
+    if not removed:
         raise HTTPException(status_code=404, detail="Watchlist item not found")
     return {"deleted": True}
 
@@ -5842,62 +7005,85 @@ async def portfolio(user: dict[str, Any] = Depends(current_user)) -> dict[str, A
     _assert_feature(user, "portfolio_analytics")
     uid = int(user["id"])
     async with get_session() as session:
-        account = (await session.execute(text("SELECT id,cash_balance,realized_pnl,currency FROM paper_accounts WHERE user_id=:uid"), {"uid": uid})).mappings().first()
-        exposures = (await session.execute(text(
-            "SELECT asset,asset_class,direction,COUNT(*) AS positions,COALESCE(SUM(notional),0) AS notional,"
-            "COALESCE(SUM(unrealized_pnl),0) AS unrealized_pnl FROM paper_positions "
-            "WHERE user_id=:uid AND status='open' GROUP BY asset,asset_class,direction ORDER BY ABS(SUM(notional)) DESC"
-        ), {"uid": uid})).mappings().all()
-        equity_curve = (await session.execute(text(
-            "SELECT created_at,balance_after,entry_type,amount FROM paper_ledger_entries WHERE user_id=:uid ORDER BY created_at DESC LIMIT 250"
-        ), {"uid": uid})).mappings().all()
+        account = (
+            (
+                await session.execute(
+                    text("SELECT id,cash_balance,realized_pnl,currency FROM paper_accounts WHERE user_id=:uid"),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .first()
+        )
+        exposures = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT asset,asset_class,direction,COUNT(*) AS positions,COALESCE(SUM(notional),0) AS notional,"
+                        "COALESCE(SUM(unrealized_pnl),0) AS unrealized_pnl FROM paper_positions "
+                        "WHERE user_id=:uid AND status='open' GROUP BY asset,asset_class,direction ORDER BY ABS(SUM(notional)) DESC"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        equity_curve = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT created_at,balance_after,entry_type,amount FROM paper_ledger_entries WHERE user_id=:uid ORDER BY created_at DESC LIMIT 250"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
         await session.rollback()
     cash = float((account or {}).get("cash_balance") or 0)
     unrealized = sum(float(row.get("unrealized_pnl") or 0) for row in exposures)
-    return {"account": dict(account or {}), "equity": cash + unrealized, "exposures": [dict(row) for row in exposures], "equity_curve": [dict(row) for row in reversed(equity_curve)]}
+    return {
+        "account": dict(account or {}),
+        "equity": cash + unrealized,
+        "exposures": [dict(row) for row in exposures],
+        "equity_curve": [dict(row) for row in reversed(equity_curve)],
+    }
 
 
 @router.get("/performance")
 async def performance(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     _assert_feature(user, "performance_analytics")
-    uid = int(user["id"])
+    from services.performance_ledger import ledger_summary
+
     async with get_session() as session:
-        summary = (await session.execute(text(
-            "SELECT COUNT(*) FILTER (WHERE included) AS signals,"
-            "COUNT(*) FILTER (WHERE included AND primary_bucket IN ('win','tp1','tp2','tp3','partial_win','partial_win_be')) AS wins,"
-            "COUNT(*) FILTER (WHERE included AND primary_bucket IN ('loss','sl')) AS losses,"
-            "COALESCE(AVG(final_realized_r) FILTER (WHERE included),0) AS average_r,"
-            "COALESCE(SUM(final_realized_r) FILTER (WHERE included),0) AS total_r "
-            "FROM performance_ledger_entries WHERE user_id=:uid"
-        ), {"uid": uid})).mappings().first()
-        breakdown = (await session.execute(text(
-            "SELECT asset,timeframe,COUNT(*) AS signals,COALESCE(AVG(final_realized_r),0) AS average_r,"
-            "COALESCE(SUM(final_realized_r),0) AS total_r FROM performance_ledger_entries "
-            "WHERE user_id=:uid AND included GROUP BY asset,timeframe ORDER BY COUNT(*) DESC LIMIT 100"
-        ), {"uid": uid})).mappings().all()
+        data, breakdown = await ledger_summary(session, int(user["id"]))
         await session.rollback()
-    data = dict(summary or {})
-    total = int(data.get("signals") or 0)
-    data["win_rate"] = (int(data.get("wins") or 0) / total) if total else None
     data["claim_certified"] = False
     data["disclaimer"] = "User-level proof-backed history; not a guaranteed future win rate."
-    return {"summary": data, "breakdown": [dict(row) for row in breakdown]}
+    return {"summary": data, "breakdown": breakdown}
 
 
 @router.get("/billing/products")
 async def billing_products(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     """Return current public checkout products from the server catalogue."""
     from payments.catalog import ProductCatalogueError, resolve_checkout_product
+
     products: list[dict[str, Any]] = []
     async with get_session(label="platform.billing.products", timeout_seconds=10.0) as session:
-        rows = (await session.execute(text(
-            "SELECT product_id FROM subscription_products WHERE active=TRUE ORDER BY product_id"
-        ))).all()
+        rows = (
+            await session.execute(
+                text("SELECT product_id FROM subscription_products WHERE active=TRUE ORDER BY product_id")
+            )
+        ).all()
         for row in rows:
             try:
                 product = await resolve_checkout_product(session, str(row[0]), currency="NGN")
             except ProductCatalogueError:
                 continue
+            from payments.checkout import is_recurring_product
+            recurring = is_recurring_product(product)
             products.append({
                 "product_id": product.product_id,
                 "tier": product.tier,
@@ -5905,6 +7091,12 @@ async def billing_products(user: dict[str, Any] = Depends(current_user)) -> dict
                 "duration_days": product.duration_days,
                 "currency": product.currency,
                 "price_ngn": product.price_ngn,
+                "recurring": recurring,
+                "renewal_disclosure": (
+                    "Renews automatically until cancelled. Cancel auto-renew from Account."
+                    if recurring else
+                    "One-off paid period. No automatic renewal is configured for this product."
+                ),
             })
         await session.rollback()
     return {"products": products}
@@ -5919,32 +7111,45 @@ async def create_billing_checkout(
     uid = int(user["id"])
     async with get_session(label="platform.billing.checkout.catalog", timeout_seconds=10.0) as session:
         account = (
-            await session.execute(
-                text(
-                    "SELECT id,primary_email,email_verified_at,telegram_user_id,account_status "
-                    "FROM users WHERE id=:uid"
-                ),
-                {"uid": uid},
+            (
+                await session.execute(
+                    text(
+                        "SELECT id,primary_email,email_verified_at,telegram_user_id,account_status "
+                        "FROM users WHERE id=:uid"
+                    ),
+                    {"uid": uid},
+                )
             )
-        ).mappings().first()
+            .mappings()
+            .first()
+        )
         if not account or str(account.get("account_status") or "active") != "active":
             raise HTTPException(status_code=403, detail="Account unavailable")
         if not account.get("primary_email") or account.get("email_verified_at") is None:
             raise HTTPException(status_code=409, detail="Verify an email address before checkout")
         try:
             from payments.catalog import ProductCatalogueError, resolve_checkout_product
+
             product = await resolve_checkout_product(session, payload.product_id, currency=payload.currency)
         except ProductCatalogueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         await session.rollback()
 
     try:
-        from payments.checkout import CheckoutInitializationError, initialize_paystack_checkout
+        from payments.checkout import CheckoutInitializationError, initialize_paystack_checkout, is_recurring_product
+        if is_recurring_product(product) and payload.recurring_acknowledged is not True:
+            raise HTTPException(
+                status_code=422,
+                detail="Confirm recurring billing before opening checkout for this plan",
+            )
         checkout = await initialize_paystack_checkout(
             product=product,
             canonical_user_id=uid,
-            telegram_user_id=(int(account["telegram_user_id"]) if account.get("telegram_user_id") is not None else None),
+            telegram_user_id=(
+                int(account["telegram_user_id"]) if account.get("telegram_user_id") is not None else None
+            ),
             email=str(account["primary_email"]),
+            recurring_acknowledged=bool(payload.recurring_acknowledged),
         )
     except CheckoutInitializationError as exc:
         logger.warning("[billing_checkout] user=%s product=%s blocked=%s", uid, payload.product_id, exc)
@@ -6004,6 +7209,7 @@ async def confirm_billing_checkout(
         raise HTTPException(status_code=403, detail="This payment belongs to a different SignalRank account")
 
     from payments.paystack import process_event
+
     result = await process_event({"event": "charge.success", "data": transaction})
     if not bool((result or {}).get("processed")):
         reason = str((result or {}).get("reason") or "Payment reconciliation is still pending")
@@ -6025,26 +7231,51 @@ async def confirm_billing_checkout(
 async def billing(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     uid = int(user["id"])
     async with get_session() as session:
-        subscriptions = (await session.execute(text(
-            "SELECT id,tier,status,started_at,expires_at,paystack_reference,bonus_days FROM subscriptions "
-            "WHERE user_id=:uid ORDER BY started_at DESC LIMIT 100"
-        ), {"uid": uid})).mappings().all()
-        receipts = (await session.execute(text(
-            "SELECT receipt_number,provider,payment_reference,plan,amount,currency,status,payment_date,subscription_start,subscription_end "
-            "FROM payment_receipts WHERE user_id=:uid ORDER BY payment_date DESC LIMIT 100"
-        ), {"uid": uid})).mappings().all()
-        renewal = (await session.execute(text(
-            "SELECT auto_renew,(paystack_subscription_code IS NOT NULL) AS provider_subscription_linked "
-            "FROM users WHERE id=:uid"
-        ), {"uid": uid})).mappings().first()
+        subscriptions = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT id,tier,status,started_at,expires_at,paystack_reference,bonus_days FROM subscriptions "
+                        "WHERE user_id=:uid ORDER BY started_at DESC LIMIT 100"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        receipts = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT receipt_number,provider,payment_reference,plan,amount,currency,status,payment_date,subscription_start,subscription_end "
+                        "FROM payment_receipts WHERE user_id=:uid ORDER BY payment_date DESC LIMIT 100"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .all()
+        )
+        renewal = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT auto_renew,(paystack_subscription_code IS NOT NULL) AS provider_subscription_linked "
+                        "FROM users WHERE id=:uid"
+                    ),
+                    {"uid": uid},
+                )
+            )
+            .mappings()
+            .first()
+        )
         await session.rollback()
     return {
         "subscriptions": [dict(row) for row in subscriptions],
         "receipts": [dict(row) for row in receipts],
         "auto_renew": bool((renewal or {}).get("auto_renew")),
-        "provider_subscription_linked": bool(
-            (renewal or {}).get("provider_subscription_linked")
-        ),
+        "provider_subscription_linked": bool((renewal or {}).get("provider_subscription_linked")),
     }
 
 
@@ -6070,7 +7301,7 @@ async def cancel_billing_auto_renew(
                     subject="Subscription cancellation provider follow-up",
                     category="billing",
                     message=(
-                        "SignalRankAI recorded auto-renew as disabled, but the "
+                        "SignalRankAI received a cancellation request, but the "
                         "Paystack subscription-disable request could not be confirmed "
                         "after retries. Please verify the provider subscription is "
                         "stopped before the next billing date."
@@ -6088,8 +7319,9 @@ async def cancel_billing_auto_renew(
         **result,
         "support_ticket_id": support_ticket_id,
         "policy": (
-            "Auto-renew is off. Current paid access remains until its expiry. "
-            "This action does not issue a refund."
+            "Cancellation is not yet confirmed by the provider. Renewal may still occur; contact billing support before the next charge."
+            if result.get("provider_follow_up_required") else
+            "Auto-renew is off. Current paid access remains until its expiry. This action does not issue a refund."
         ),
     }
 
@@ -6129,8 +7361,7 @@ async def billing_refund_request(
         raise HTTPException(
             status_code=404,
             detail=(
-                "Payment reference was not found on this account. "
-                "Use Billing support if the payment is still pending."
+                "Payment reference was not found on this account. Use Billing support if the payment is still pending."
             ),
         )
     ticket = await create_support_ticket(
@@ -6162,10 +7393,21 @@ async def notification_center(
 ) -> dict[str, Any]:
     condition = " AND read_at IS NULL" if unread_only else ""
     async with get_session() as session:
-        rows = (await session.execute(text(
-            "SELECT notification_id,event_type,title,body,severity,channel_data,read_at,created_at "
-            "FROM notification_events WHERE user_id=:uid" + condition + " ORDER BY created_at DESC LIMIT :limit"
-        ), {"uid": int(user["id"]), "limit": int(limit)})).mappings().all()
+        rows = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT notification_id,event_type,title,body,severity,channel_data,read_at,created_at "
+                        "FROM notification_events WHERE user_id=:uid"
+                        + condition
+                        + " ORDER BY created_at DESC LIMIT :limit"
+                    ),
+                    {"uid": int(user["id"]), "limit": int(limit)},
+                )
+            )
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"notifications": [dict(row) for row in rows]}
 
@@ -6173,9 +7415,12 @@ async def notification_center(
 @router.post("/notifications/{notification_id}/read")
 async def mark_notification_read(notification_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
-        result = await session.execute(text(
-            "UPDATE notification_events SET read_at=COALESCE(read_at,NOW()) WHERE notification_id=:id AND user_id=:uid"
-        ), {"id": notification_id, "uid": int(user["id"])})
+        result = await session.execute(
+            text(
+                "UPDATE notification_events SET read_at=COALESCE(read_at,NOW()) WHERE notification_id=:id AND user_id=:uid"
+            ),
+            {"id": notification_id, "uid": int(user["id"])},
+        )
         await session.commit()
     if not result.rowcount:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -6183,9 +7428,14 @@ async def mark_notification_read(notification_id: str, user: dict[str, Any] = De
 
 
 async def _organization_role(session: Any, organization_id: str, user_id: int) -> str | None:
-    row = (await session.execute(text(
-        "SELECT role FROM organization_members WHERE organization_id=:org AND user_id=:uid AND status='active'"
-    ), {"org": organization_id, "uid": int(user_id)})).first()
+    row = (
+        await session.execute(
+            text(
+                "SELECT role FROM organization_members WHERE organization_id=:org AND user_id=:uid AND status='active'"
+            ),
+            {"org": organization_id, "uid": int(user_id)},
+        )
+    ).first()
     return str(row[0]) if row else None
 
 
@@ -6195,10 +7445,19 @@ async def organization_members(organization_id: str, user: dict[str, Any] = Depe
         role = await _organization_role(session, organization_id, int(user["id"]))
         if not role:
             raise HTTPException(status_code=404, detail="Organization not found")
-        rows = (await session.execute(text(
-            "SELECT m.user_id,m.role,m.status,m.joined_at,u.public_user_id,u.display_name,u.primary_email "
-            "FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=:org ORDER BY m.joined_at"
-        ), {"org": organization_id})).mappings().all()
+        rows = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT m.user_id,m.role,m.status,m.joined_at,u.public_user_id,u.display_name,u.primary_email "
+                        "FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=:org ORDER BY m.joined_at"
+                    ),
+                    {"org": organization_id},
+                )
+            )
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"role": role, "members": [dict(row) for row in rows]}
 
@@ -6212,6 +7471,7 @@ async def create_organization_invitation(
 ) -> dict[str, Any]:
     from services.platform.identity import canonical_email
     from services.platform.email_delivery import queue_account_email
+
     email = canonical_email(payload.email)
     token = "sri_" + secrets.token_urlsafe(40)
     token_hash = __import__("hashlib").sha256(token.encode()).hexdigest()
@@ -6221,16 +7481,40 @@ async def create_organization_invitation(
         role = await _organization_role(session, organization_id, int(user["id"]))
         if role not in {"owner", "administrator"}:
             raise HTTPException(status_code=403, detail="Organization administrator required")
-        await session.execute(text(
-            "INSERT INTO organization_invitations(invitation_id,organization_id,email,role,token_hash,invited_by,expires_at) "
-            "VALUES(:id,:org,:email,:role,:token_hash,:uid,:expires)"
-        ), {"id": invitation_id, "org": organization_id, "email": email, "role": payload.role, "token_hash": token_hash, "uid": int(user["id"]), "expires": expires_at})
+        await session.execute(
+            text(
+                "INSERT INTO organization_invitations(invitation_id,organization_id,email,role,token_hash,invited_by,expires_at) "
+                "VALUES(:id,:org,:email,:role,:token_hash,:uid,:expires)"
+            ),
+            {
+                "id": invitation_id,
+                "org": organization_id,
+                "email": email,
+                "role": payload.role,
+                "token_hash": token_hash,
+                "uid": int(user["id"]),
+                "expires": expires_at,
+            },
+        )
         link = f"{_app_base_url(request)}/app?organization_invite={token}"
-        await queue_account_email(session, recipient=email, template="organization_invite", context={"link": link, "expires_minutes": 10080}, idempotency_key=f"org-invite:{invitation_id}")
-        await session.execute(text(
-            "INSERT INTO organization_audit_events(audit_id,organization_id,actor_user_id,event_type,metadata) "
-            "VALUES(gen_random_uuid()::text,:org,:uid,'member.invited',CAST(:metadata AS JSONB))"
-        ), {"org": organization_id, "uid": int(user["id"]), "metadata": json.dumps({"email": email, "role": payload.role})})
+        await queue_account_email(
+            session,
+            recipient=email,
+            template="organization_invite",
+            context={"link": link, "expires_minutes": 10080},
+            idempotency_key=f"org-invite:{invitation_id}",
+        )
+        await session.execute(
+            text(
+                "INSERT INTO organization_audit_events(audit_id,organization_id,actor_user_id,event_type,metadata) "
+                "VALUES(gen_random_uuid()::text,:org,:uid,'member.invited',CAST(:metadata AS JSONB))"
+            ),
+            {
+                "org": organization_id,
+                "uid": int(user["id"]),
+                "metadata": json.dumps({"email": email, "role": payload.role}),
+            },
+        )
         await session.commit()
     return {"invitation_id": invitation_id, "expires_at": expires_at.isoformat()}
 
@@ -6242,21 +7526,36 @@ async def accept_organization_invitation(
 ) -> dict[str, Any]:
     token_hash = __import__("hashlib").sha256(payload.token.encode()).hexdigest()
     async with get_session() as session:
-        row = (await session.execute(text(
-            "SELECT invitation_id,organization_id,email,role,status,expires_at FROM organization_invitations "
-            "WHERE token_hash=:token_hash FOR UPDATE"
-        ), {"token_hash": token_hash})).mappings().first()
+        row = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT invitation_id,organization_id,email,role,status,expires_at FROM organization_invitations "
+                        "WHERE token_hash=:token_hash FOR UPDATE"
+                    ),
+                    {"token_hash": token_hash},
+                )
+            )
+            .mappings()
+            .first()
+        )
         if not row or row["status"] != "pending" or row["expires_at"] <= datetime.utcnow():
             raise HTTPException(status_code=422, detail="Invalid or expired invitation")
         if str(user.get("primary_email") or "").lower() != str(row["email"]).lower():
             raise HTTPException(status_code=403, detail="Invitation email does not match this account")
-        await session.execute(text(
-            "INSERT INTO organization_members(organization_id,user_id,role,status) VALUES(:org,:uid,:role,'active') "
-            "ON CONFLICT(organization_id,user_id) DO UPDATE SET role=EXCLUDED.role,status='active'"
-        ), {"org": row["organization_id"], "uid": int(user["id"]), "role": row["role"]})
-        await session.execute(text(
-            "UPDATE organization_invitations SET status='accepted',accepted_by=:uid,accepted_at=NOW() WHERE invitation_id=:id"
-        ), {"uid": int(user["id"]), "id": row["invitation_id"]})
+        await session.execute(
+            text(
+                "INSERT INTO organization_members(organization_id,user_id,role,status) VALUES(:org,:uid,:role,'active') "
+                "ON CONFLICT(organization_id,user_id) DO UPDATE SET role=EXCLUDED.role,status='active'"
+            ),
+            {"org": row["organization_id"], "uid": int(user["id"]), "role": row["role"]},
+        )
+        await session.execute(
+            text(
+                "UPDATE organization_invitations SET status='accepted',accepted_by=:uid,accepted_at=NOW() WHERE invitation_id=:id"
+            ),
+            {"uid": int(user["id"]), "id": row["invitation_id"]},
+        )
         await session.commit()
     return {"accepted": True, "organization_id": row["organization_id"]}
 
@@ -6264,16 +7563,34 @@ async def accept_organization_invitation(
 @router.get("/support/tickets/{ticket_id}")
 async def support_ticket_detail(ticket_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     async with get_session() as session:
-        ticket = (await session.execute(text(
-            "SELECT ticket_id,subject,category,priority,status,created_at,updated_at,closed_at FROM support_tickets "
-            "WHERE ticket_id=:ticket_id AND user_id=:uid"
-        ), {"ticket_id": ticket_id, "uid": int(user["id"])})).mappings().first()
+        ticket = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT ticket_id,subject,category,priority,status,created_at,updated_at,closed_at FROM support_tickets "
+                        "WHERE ticket_id=:ticket_id AND user_id=:uid"
+                    ),
+                    {"ticket_id": ticket_id, "uid": int(user["id"])},
+                )
+            )
+            .mappings()
+            .first()
+        )
         if not ticket:
             raise HTTPException(status_code=404, detail="Ticket not found")
-        messages = (await session.execute(text(
-            "SELECT message_id,author_user_id,author_role,message,created_at FROM support_messages "
-            "WHERE ticket_id=:ticket_id ORDER BY created_at"
-        ), {"ticket_id": ticket_id})).mappings().all()
+        messages = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT message_id,author_user_id,author_role,message,created_at FROM support_messages "
+                        "WHERE ticket_id=:ticket_id ORDER BY created_at"
+                    ),
+                    {"ticket_id": ticket_id},
+                )
+            )
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"ticket": dict(ticket), "messages": [dict(row) for row in messages]}
 
@@ -6286,18 +7603,31 @@ async def add_support_message(
 ) -> dict[str, Any]:
     message_id = str(uuid4())
     async with get_session() as session:
-        ticket = (await session.execute(text(
-            "SELECT status FROM support_tickets WHERE ticket_id=:ticket_id AND user_id=:uid FOR UPDATE"
-        ), {"ticket_id": ticket_id, "uid": int(user["id"])})).first()
+        ticket = (
+            await session.execute(
+                text("SELECT status FROM support_tickets WHERE ticket_id=:ticket_id AND user_id=:uid FOR UPDATE"),
+                {"ticket_id": ticket_id, "uid": int(user["id"])},
+            )
+        ).first()
         if not ticket:
             raise HTTPException(status_code=404, detail="Ticket not found")
         if str(ticket[0]) == "closed":
             raise HTTPException(status_code=409, detail="Ticket is closed")
-        await session.execute(text(
-            "INSERT INTO support_messages(message_id,ticket_id,author_user_id,author_role,message) "
-            "VALUES(:message_id,:ticket_id,:uid,'user',:message)"
-        ), {"message_id": message_id, "ticket_id": ticket_id, "uid": int(user["id"]), "message": payload.message.strip()})
-        await session.execute(text("UPDATE support_tickets SET updated_at=NOW() WHERE ticket_id=:ticket_id"), {"ticket_id": ticket_id})
+        await session.execute(
+            text(
+                "INSERT INTO support_messages(message_id,ticket_id,author_user_id,author_role,message) "
+                "VALUES(:message_id,:ticket_id,:uid,'user',:message)"
+            ),
+            {
+                "message_id": message_id,
+                "ticket_id": ticket_id,
+                "uid": int(user["id"]),
+                "message": payload.message.strip(),
+            },
+        )
+        await session.execute(
+            text("UPDATE support_tickets SET updated_at=NOW() WHERE ticket_id=:ticket_id"), {"ticket_id": ticket_id}
+        )
         await session.commit()
     return {"message_id": message_id}
 
@@ -6306,10 +7636,19 @@ async def add_support_message(
 async def list_alerts(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     _assert_feature(user, "custom_alerts")
     async with get_session() as session:
-        rows = (await session.execute(text(
-            "SELECT alert_id,instrument_id,asset,alert_type,condition,channels,active,last_triggered_at,created_at "
-            "FROM user_alerts WHERE user_id=:uid ORDER BY created_at DESC"
-        ), {"uid": int(user["id"])})).mappings().all()
+        rows = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT alert_id,instrument_id,asset,alert_type,condition,channels,active,last_triggered_at,created_at "
+                        "FROM user_alerts WHERE user_id=:uid ORDER BY created_at DESC"
+                    ),
+                    {"uid": int(user["id"])},
+                )
+            )
+            .mappings()
+            .all()
+        )
         await session.rollback()
     return {"alerts": [dict(row) for row in rows]}
 
@@ -6317,15 +7656,32 @@ async def list_alerts(user: dict[str, Any] = Depends(current_user)) -> dict[str,
 @router.post("/alerts", status_code=201)
 async def create_alert(payload: AlertCreateRequest, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     _assert_feature(user, "custom_alerts")
-    channels = sorted({str(channel).lower() for channel in payload.channels if str(channel).lower() in {"telegram", "web", "email", "push", "webhook"}})
+    channels = sorted(
+        {
+            str(channel).lower()
+            for channel in payload.channels
+            if str(channel).lower() in {"telegram", "web", "email", "push", "webhook"}
+        }
+    )
     if not channels:
         raise HTTPException(status_code=422, detail="At least one supported channel is required")
     alert_id = str(uuid4())
     async with get_session() as session:
-        await session.execute(text(
-            "INSERT INTO user_alerts(alert_id,user_id,instrument_id,asset,alert_type,condition,channels) "
-            "VALUES(:id,:uid,:instrument,:asset,:type,CAST(:condition AS JSONB),CAST(:channels AS JSONB))"
-        ), {"id": alert_id, "uid": int(user["id"]), "instrument": payload.instrument_id, "asset": (payload.asset or "").upper() or None, "type": payload.alert_type, "condition": json.dumps(payload.condition), "channels": json.dumps(channels)})
+        await session.execute(
+            text(
+                "INSERT INTO user_alerts(alert_id,user_id,instrument_id,asset,alert_type,condition,channels) "
+                "VALUES(:id,:uid,:instrument,:asset,:type,CAST(:condition AS JSONB),CAST(:channels AS JSONB))"
+            ),
+            {
+                "id": alert_id,
+                "uid": int(user["id"]),
+                "instrument": payload.instrument_id,
+                "asset": (payload.asset or "").upper() or None,
+                "type": payload.alert_type,
+                "condition": json.dumps(payload.condition),
+                "channels": json.dumps(channels),
+            },
+        )
         await session.commit()
     return {"alert_id": alert_id, "active": True}
 
@@ -6334,7 +7690,10 @@ async def create_alert(payload: AlertCreateRequest, user: dict[str, Any] = Depen
 async def delete_alert(alert_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     _assert_feature(user, "custom_alerts")
     async with get_session() as session:
-        result = await session.execute(text("UPDATE user_alerts SET active=FALSE,updated_at=NOW() WHERE alert_id=:id AND user_id=:uid"), {"id": alert_id, "uid": int(user["id"])})
+        result = await session.execute(
+            text("UPDATE user_alerts SET active=FALSE,updated_at=NOW() WHERE alert_id=:id AND user_id=:uid"),
+            {"id": alert_id, "uid": int(user["id"])},
+        )
         await session.commit()
     if not result.rowcount:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -6355,10 +7714,18 @@ async def analytics_event(request: Request, user: dict[str, Any] = Depends(curre
     if len(encoded) > 12000:
         raise HTTPException(status_code=413, detail="Analytics payload too large")
     async with get_session() as session:
-        await session.execute(text(
-            "INSERT INTO analytics_events(event_id,user_id,event_name,source,session_id,properties) "
-            "VALUES(gen_random_uuid()::text,:uid,:event_name,'app',:session_id,CAST(:properties AS JSONB))"
-        ), {"uid": int(user["id"]), "event_name": event_name, "session_id": user.get("session_id"), "properties": encoded})
+        await session.execute(
+            text(
+                "INSERT INTO analytics_events(event_id,user_id,event_name,source,session_id,properties) "
+                "VALUES(gen_random_uuid()::text,:uid,:event_name,'app',:session_id,CAST(:properties AS JSONB))"
+            ),
+            {
+                "uid": int(user["id"]),
+                "event_name": event_name,
+                "session_id": user.get("session_id"),
+                "properties": encoded,
+            },
+        )
         await session.commit()
     return {"accepted": True}
 

@@ -30,6 +30,7 @@ async def _notify_admins(report) -> dict[str, Any]:
     try:
         from config import OWNER_IDS, ADMIN_IDS
         from services.waitlist_jobs import _send_telegram_dm
+
         recipients = sorted({int(x) for x in ((OWNER_IDS or set()) | (ADMIN_IDS or set()))})
     except Exception:
         recipients = []
@@ -53,18 +54,22 @@ async def _notify_admins(report) -> dict[str, Any]:
         provider = str(getattr(recommendation, "provider", "local"))[:32]
         risk = str(getattr(recommendation, "risk", "medium"))[:24]
         tests = list(getattr(recommendation, "acceptance_tests", ()) or ())
-        lines.extend([
-            f"{idx}. {title}",
-            f"Provider: {provider} | Risk: {risk}",
-            f"Why: {rationale}",
-        ])
+        lines.extend(
+            [
+                f"{idx}. {title}",
+                f"Provider: {provider} | Risk: {risk}",
+                f"Why: {rationale}",
+            ]
+        )
         if tests:
             lines.append(f"Test: {str(tests[0])[:240]}")
         lines.append("")
-    lines.extend([
-        "No change was auto-applied.",
-        "Use /ai_audit or /codex_audit for detailed evidence before approving an experiment.",
-    ])
+    lines.extend(
+        [
+            "No change was auto-applied.",
+            "Use /ai_audit or /codex_audit for detailed evidence before approving an experiment.",
+        ]
+    )
     message = "\n".join(lines)[:3900]
 
     sent = 0
@@ -133,12 +138,20 @@ async def continuous_improvement_loop(stop_event: asyncio.Event) -> None:
         except asyncio.TimeoutError:
             pass
     while not stop_event.is_set():
+        wait_seconds = poll_seconds
         try:
             result = await run_scheduled_review_once()
             logger.info("[continuous_improvement] scheduled review result=%s", result)
-        except Exception:
-            logger.exception("[continuous_improvement] scheduled review failed")
+        except Exception as exc:
+            if type(exc).__name__ == "AnalyticsWorkDeferred":
+                # Expected: analytics DB work yields to foreground work. Retry soon
+                # instead of logging an ERROR and waiting a full hour (9 Nov 2026).
+                wait_seconds = max(60, int(os.getenv("CONTINUOUS_IMPROVEMENT_DEFER_RETRY_SECONDS", "600") or 600))
+                logger.info("[continuous_improvement] review deferred (foreground DB work active); retry in %ss",
+                            wait_seconds)
+            else:
+                logger.exception("[continuous_improvement] scheduled review failed")
         try:
-            await asyncio.wait_for(stop_event.wait(), timeout=poll_seconds)
+            await asyncio.wait_for(stop_event.wait(), timeout=wait_seconds)
         except asyncio.TimeoutError:
             continue

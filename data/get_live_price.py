@@ -13,7 +13,7 @@ import logging
 import asyncio
 import time
 from typing import Optional, Dict, Any, List
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from collections import deque
 from datetime import datetime, timezone
 
@@ -33,9 +33,11 @@ logger = logging.getLogger(__name__)
 # Circuit Breaker Configuration
 # ============================================================================
 
+
 @dataclass
 class PriceCircuitConfig:
     """Configuration for price circuit breaker."""
+
     failure_threshold: int = 3  # Open after 3 failures
     window_seconds: float = 60.0  # Track failures in 60s window
     open_seconds: float = 30.0  # Stay open for 30s
@@ -43,36 +45,36 @@ class PriceCircuitConfig:
 
 class PriceCircuitBreaker:
     """Circuit breaker for price providers."""
-    
+
     def __init__(self, config: Optional[PriceCircuitConfig] = None):
         self.config = config or PriceCircuitConfig()
         self._failures: deque[float] = deque()
         self._open_until: float = 0.0
-    
+
     def _now(self) -> float:
         return time.time()
-    
+
     def _prune(self, now_ts: float) -> None:
         window_start = now_ts - self.config.window_seconds
         while self._failures and self._failures[0] < window_start:
             self._failures.popleft()
-    
+
     def allow(self) -> bool:
         now_ts = self._now()
         if now_ts < self._open_until:
             return False
         self._prune(now_ts)
         return True
-    
+
     def record_success(self) -> None:
         self._failures.clear()
         self._open_until = 0.0
-    
+
     def record_failure(self) -> bool:
         now_ts = self._now()
         self._failures.append(now_ts)
         self._prune(now_ts)
-        
+
         if len(self._failures) >= self.config.failure_threshold:
             self._open_until = now_ts + self.config.open_seconds
             return True
@@ -94,16 +96,11 @@ def _get_breaker(provider: str) -> PriceCircuitBreaker:
 # Asset Routing Logic
 # ============================================================================
 
+
 def _is_crypto(asset: str) -> bool:
     """Check if asset is crypto (USDT, USDC, BUSD, etc.)."""
     a = (asset or "").upper().strip()
-    return (
-        a.endswith("USDT") or 
-        a.endswith("USDC") or 
-        a.endswith("BUSD") or
-        a.endswith("BTC") or
-        a.endswith("ETH")
-    )
+    return a.endswith("USDT") or a.endswith("USDC") or a.endswith("BUSD") or a.endswith("BTC") or a.endswith("ETH")
 
 
 def _provider_is_configured(provider: str) -> bool:
@@ -148,6 +145,7 @@ def _get_providers_for_asset(asset: str) -> List[str]:
     """
     try:
         from services.asset_mapper import classify_asset
+
         cls = str(classify_asset(asset)).lower()
     except Exception:
         cls = "crypto" if _is_crypto(asset) else "stock"
@@ -155,6 +153,9 @@ def _get_providers_for_asset(asset: str) -> List[str]:
         providers = ["coinbase", "okx", "binance", "bybit", "cryptocompare", "yahoo"]
     elif cls in {"forex", "commodity"}:
         providers = ["metaapi", "oanda", "fmp", "twelvedata", "fcs", "yahoo"]
+    elif cls == "index":
+        # 26 Nov 2026: OANDA (free practice API) quotes index CFDs in real time.
+        providers = ["metaapi", "oanda", "fmp", "twelvedata", "polygon", "yahoo"]
     else:
         providers = ["fmp", "twelvedata", "polygon", "yahoo"]
     return [provider for provider in providers if _provider_is_configured(provider)]
@@ -164,32 +165,33 @@ def _get_providers_for_asset(asset: str) -> List[str]:
 # Price Fetching Functions
 # ============================================================================
 
+
 async def _fetch_binance_price(symbol: str) -> Optional[float]:
     """Fetch price from Binance public API."""
     import requests
-    
+
     breaker = _get_breaker("binance")
     if not breaker.allow():
         return None
-    
+
     try:
         sym = symbol.upper().replace("/", "").replace("-", "")
         if not sym.endswith("USDT") and not sym.endswith("USDC"):
             sym += "USDT"
-        
+
         url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
         resp = await asyncio.to_thread(requests.get, url, timeout=5)
-        
+
         if resp.ok:
             data = resp.json()
             price = data.get("price")
             if price:
                 breaker.record_success()
                 return float(price)
-        
+
         breaker.record_failure()
         return None
-        
+
     except Exception as e:
         breaker.record_failure()
         logger.debug(f"[price] Binance error for {symbol}: {e}")
@@ -199,22 +201,22 @@ async def _fetch_binance_price(symbol: str) -> Optional[float]:
 async def _fetch_bybit_price(symbol: str) -> Optional[float]:
     """Fetch price from Bybit public API."""
     import requests
-    
+
     breaker = _get_breaker("bybit")
     if not breaker.allow():
         return None
-    
+
     try:
         sym = symbol.upper().replace("/", "").replace("-", "")
-        
+
         url = "https://api.bybit.com/v5/market/ticker"
         params = {
             "category": "spot",
             "symbol": sym,
         }
-        
+
         resp = await asyncio.to_thread(requests.get, url, params=params, timeout=5)
-        
+
         if resp.ok:
             data = resp.json()
             if str(data.get("retCode", "1")) == "0":
@@ -223,10 +225,10 @@ async def _fetch_bybit_price(symbol: str) -> Optional[float]:
                 if price:
                     breaker.record_success()
                     return float(price)
-        
+
         breaker.record_failure()
         return None
-        
+
     except Exception as e:
         breaker.record_failure()
         logger.debug(f"[price] Bybit error for {symbol}: {e}")
@@ -236,25 +238,25 @@ async def _fetch_bybit_price(symbol: str) -> Optional[float]:
 async def _fetch_cryptocompare_price(symbol: str) -> Optional[float]:
     """Fetch price from CryptoCompare."""
     import requests
-    
+
     breaker = _get_breaker("cryptocompare")
     if not breaker.allow():
         return None
-    
+
     try:
         # Parse symbol (BTCUSDT -> BTC,USDT)
         sym = symbol.upper().replace("/", "").replace("-", "")
         base = sym
         quote = "USDT"
-        
+
         for q in ("USDT", "USDC", "BUSD", "USD"):
             if sym.endswith(q):
-                base = sym[:-len(q)]
+                base = sym[: -len(q)]
                 quote = q
                 break
-        
+
         api_key = os.getenv("CRYPTOCOMPARE_API_KEY", "").strip()
-        
+
         url = "https://min-api.cryptocompare.com/data/price"
         params = {
             "fsym": base,
@@ -262,19 +264,19 @@ async def _fetch_cryptocompare_price(symbol: str) -> Optional[float]:
         }
         if api_key:
             params["api_key"] = api_key
-        
+
         resp = await asyncio.to_thread(requests.get, url, params=params, timeout=5)
-        
+
         if resp.ok:
             data = resp.json()
             price = data.get(quote)
             if price:
                 breaker.record_success()
                 return float(price)
-        
+
         breaker.record_failure()
         return None
-        
+
     except Exception as e:
         breaker.record_failure()
         logger.debug(f"[price] CryptoCompare error for {symbol}: {e}")
@@ -298,6 +300,7 @@ async def _fetch_yahoo_price(symbol: str) -> Optional[float]:
     try:
         try:
             from services.asset_mapper import map_symbol
+
             sym = map_symbol(symbol, "yfinance") or symbol.upper().strip()
         except Exception:
             sym = symbol.upper().strip()
@@ -314,11 +317,7 @@ async def _fetch_yahoo_price(symbol: str) -> Optional[float]:
             result = chart.get("result", [])
             if result:
                 meta = result[0].get("meta", {}) or {}
-                price = (
-                    meta.get("regularMarketPrice")
-                    or meta.get("previousClose")
-                    or meta.get("chartPreviousClose")
-                )
+                price = meta.get("regularMarketPrice") or meta.get("previousClose") or meta.get("chartPreviousClose")
                 if price:
                     breaker.record_success()
                     return float(price)
@@ -335,24 +334,24 @@ async def _fetch_yahoo_price(symbol: str) -> Optional[float]:
 async def _fetch_polygon_price(symbol: str) -> Optional[float]:
     """Fetch price from Polygon.io."""
     import requests
-    
+
     breaker = _get_breaker("polygon")
     if not breaker.allow():
         return None
-    
+
     try:
         api_key = os.getenv("POLYGON_API_KEY", "").strip()
         if not api_key:
             return None
-        
+
         # Clean symbol
         sym = symbol.upper().replace("/", "").replace("-", "")
-        
+
         url = f"https://api.polygon.io/v2/aggs/ticker/{sym}/prev"
         params = {"apiKey": api_key}
-        
+
         resp = await asyncio.to_thread(requests.get, url, params=params, timeout=5)
-        
+
         if resp.ok:
             data = resp.json()
             results = data.get("results", [])
@@ -361,10 +360,10 @@ async def _fetch_polygon_price(symbol: str) -> Optional[float]:
                 if price:
                     breaker.record_success()
                     return float(price)
-        
+
         breaker.record_failure()
         return None
-        
+
     except Exception as e:
         breaker.record_failure()
         logger.debug(f"[price] Polygon error for {symbol}: {e}")
@@ -374,6 +373,7 @@ async def _fetch_polygon_price(symbol: str) -> Optional[float]:
 # ============================================================================
 # Typed Provider Adapters
 # ============================================================================
+
 
 def _epoch_seconds(value: Any) -> float | None:
     try:
@@ -387,12 +387,7 @@ def _epoch_seconds(value: Any) -> float | None:
         return timestamp
     except (TypeError, ValueError):
         try:
-            normalized = (
-                str(value or "")
-                .strip()
-                .replace(" UTC", "+00:00")
-                .replace("Z", "+00:00")
-            )
+            normalized = str(value or "").strip().replace(" UTC", "+00:00").replace("Z", "+00:00")
             parsed = datetime.fromisoformat(normalized)
             if parsed.tzinfo is None:
                 parsed = parsed.replace(tzinfo=timezone.utc)
@@ -590,7 +585,7 @@ async def _fetch_cryptocompare_quote(symbol: str) -> LivePriceQuote | LivePriceF
         base, quote_currency = compact, "USD"
         for suffix in ("USDT", "USDC", "BUSD", "USD"):
             if compact.endswith(suffix):
-                base, quote_currency = compact[:-len(suffix)], "USD"
+                base, quote_currency = compact[: -len(suffix)], "USD"
                 break
         params = {"fsyms": base, "tsyms": quote_currency}
         api_key = os.getenv("CRYPTOCOMPARE_API_KEY", "").strip()
@@ -604,7 +599,7 @@ async def _fetch_cryptocompare_quote(symbol: str) -> LivePriceQuote | LivePriceF
         )
         received_at = time.time()
         payload = response.json() if response.ok else {}
-        row = (((payload.get("RAW") or {}).get(base) or {}).get(quote_currency) or {})
+        row = ((payload.get("RAW") or {}).get(base) or {}).get(quote_currency) or {}
         if not response.ok or not row:
             breaker.record_failure()
             return _typed_failure(symbol, provider, f"invalid_response:{getattr(response, 'status_code', 'unknown')}")
@@ -649,13 +644,14 @@ async def _fetch_metaapi_quote(symbol: str) -> LivePriceQuote | LivePriceFailure
             get_live_quote as get_metaapi_live_quote,
             get_user_mt5_account_id,
         )
+
         if not account_id:
-            owner_raw = str(
-                os.getenv("TELEGRAM_OWNER_ID")
-                or os.getenv("OWNER_TELEGRAM_ID")
-                or os.getenv("OWNER_IDS")
-                or ""
-            ).replace(";", ",").split(",")[0].strip()
+            owner_raw = (
+                str(os.getenv("TELEGRAM_OWNER_ID") or os.getenv("OWNER_TELEGRAM_ID") or os.getenv("OWNER_IDS") or "")
+                .replace(";", ",")
+                .split(",")[0]
+                .strip()
+            )
             if owner_raw:
                 try:
                     account_id = str(await get_user_mt5_account_id(int(owner_raw)) or "").strip()
@@ -737,8 +733,10 @@ async def _fetch_fcs_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
                 row = response_data
 
         active = row.get("active") if isinstance(row, dict) else None
-        if not isinstance(active, dict) and isinstance(row, dict) and any(
-            key in row for key in ("c", "close", "b", "bid", "a", "ask")
+        if (
+            not isinstance(active, dict)
+            and isinstance(row, dict)
+            and any(key in row for key in ("c", "close", "b", "bid", "a", "ask"))
         ):
             active = row
 
@@ -800,14 +798,56 @@ async def _fetch_fcs_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         return _typed_failure(symbol, provider, f"provider_error:{type(exc).__name__}")
 
 
+def _yfinance_last_bar(provider_symbol: str) -> tuple[float, float] | None:
+    """Latest Yahoo market price and its exact tick time via the yfinance client (cached ~4 s).
+
+    25 Nov 2026: the plain ``requests`` call below is answered HTTP 429 by Yahoo from the server,
+    while the yfinance client (same host, browser-like session) keeps working for candles; every
+    index, FX-cross and metal delivery was blocked with quote_unavailable. The bar's own start time
+    is the quote timestamp, so freshness is still proven, never assumed. The timestamp is Yahoo's
+    ``regularMarketTime`` (the last tick), not the bar start, so the final-send age limits
+    (15 s FX/metals, 30 s indices/stocks) apply to the real tick age.
+    """
+    try:
+        from data.connectors.yfinance_adapter import _history_with_meta
+
+        _df, meta = _history_with_meta(provider_symbol, "1m", "1d")
+    except Exception:
+        return None
+    try:
+        price = float(meta.get("regularMarketPrice") or 0)
+        raw_time = meta.get("regularMarketTime")
+        # yfinance converts it to a pandas Timestamp; the raw chart API sends epoch seconds.
+        ts = float(raw_time.timestamp()) if hasattr(raw_time, "timestamp") else float(raw_time or 0)
+    except (TypeError, ValueError):
+        return None
+    return (price, ts) if price > 0 and ts > 0 else None
+
+
 async def _fetch_yahoo_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
     import requests
 
     provider = "yahoo"
     breaker = _get_breaker(provider)
+    started = time.perf_counter()
+    try:
+        _, provider_symbol, _ = _provider_identity(symbol, provider)
+        if not provider_symbol:
+            return _typed_failure(symbol, provider, "unsupported_symbol", retryable=False)
+        if str(os.getenv("YAHOO_QUOTE_VIA_YFINANCE", "1")).strip().lower() in {"1", "true", "yes", "on"}:
+            bar = await asyncio.to_thread(_yfinance_last_bar, provider_symbol)
+            if bar is not None:
+                quote = _typed_quote(symbol=symbol, provider=provider, price=bar[0], source_timestamp=bar[1],
+                                     started=started, received_at=time.time(),
+                                     quote_kind=QuoteKind.TICKER.value, market_status="unknown",
+                                     confidence_reasons=("yfinance_last_1m_bar",))
+                if isinstance(quote, LivePriceQuote):
+                    breaker.record_success()
+                    return quote
+    except Exception as exc:
+        logger.debug("[price] Yahoo (yfinance) quote error for %s: %s", symbol, exc)
     if not breaker.allow():
         return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
-    started = time.perf_counter()
     try:
         _, provider_symbol, _ = _provider_identity(symbol, provider)
         if not provider_symbol:
@@ -894,9 +934,7 @@ async def _fetch_fmp_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         )
         received_at = time.time()
         payload = response.json() if response.ok else []
-        rows = payload if isinstance(payload, list) else (
-            payload.get("data") if isinstance(payload, dict) else []
-        )
+        rows = payload if isinstance(payload, list) else (payload.get("data") if isinstance(payload, dict) else [])
         row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
         if not response.ok or row is None:
             breaker.record_failure()
@@ -939,11 +977,7 @@ async def _fetch_twelvedata_quote(symbol: str) -> LivePriceQuote | LivePriceFail
     breaker = _get_breaker(provider)
     if not breaker.allow():
         return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
-    api_key = (
-        os.getenv("TWELVEDATA_API_KEY")
-        or os.getenv("TWELVE_DATA_API_KEY")
-        or ""
-    ).strip()
+    api_key = (os.getenv("TWELVEDATA_API_KEY") or os.getenv("TWELVE_DATA_API_KEY") or "").strip()
     if not api_key:
         return _typed_failure(symbol, provider, "provider_not_configured", retryable=False)
     canonical, provider_symbol, _ = _provider_identity(symbol, provider)
@@ -960,11 +994,7 @@ async def _fetch_twelvedata_quote(symbol: str) -> LivePriceQuote | LivePriceFail
         )
         received_at = time.time()
         payload = response.json() if response.ok else {}
-        if (
-            not response.ok
-            or str(payload.get("status") or "").lower() == "error"
-            or payload.get("code")
-        ):
+        if not response.ok or str(payload.get("status") or "").lower() == "error" or payload.get("code"):
             reason = f"invalid_response:{getattr(response, 'status_code', 'unknown')}"
             if getattr(response, "status_code", None) == 429:
                 reason = "rate_limit:twelvedata"
@@ -1033,13 +1063,7 @@ async def _fetch_twelvedata_quote(symbol: str) -> LivePriceQuote | LivePriceFail
             started=started,
             received_at=received_at,
             quote_kind=QuoteKind.TICKER.value,
-            market_status=(
-                "open"
-                if market_open is True
-                else "closed"
-                if market_open is False
-                else "unknown"
-            ),
+            market_status=("open" if market_open is True else "closed" if market_open is False else "unknown"),
         )
         if isinstance(quote, LivePriceQuote):
             breaker.record_success()
@@ -1050,7 +1074,6 @@ async def _fetch_twelvedata_quote(symbol: str) -> LivePriceQuote | LivePriceFail
         breaker.record_failure()
         logger.debug("[price] Twelve Data typed quote error for %s: %s", symbol, exc)
         return _typed_failure(symbol, provider, f"provider_error:{type(exc).__name__}")
-
 
 
 async def _fetch_oanda_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
@@ -1070,7 +1093,10 @@ async def _fetch_oanda_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         return _typed_failure(canonical, provider, "unsupported_symbol", retryable=False)
 
     practice = str(os.getenv("OANDA_PRACTICE", "true") or "true").strip().lower() in {
-        "1", "true", "yes", "on",
+        "1",
+        "true",
+        "yes",
+        "on",
     }
     base_url = "https://api-fxpractice.oanda.com" if practice else "https://api-fxtrade.oanda.com"
     started = time.perf_counter()
@@ -1128,6 +1154,8 @@ async def _fetch_oanda_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         breaker.record_failure()
         logger.debug("[price] OANDA typed quote error for %s: %s", symbol, exc)
         return _typed_failure(symbol, provider, f"provider_error:{type(exc).__name__}")
+
+
 async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
     """Fetch live quote from Coinbase public ticker endpoint.
 
@@ -1143,15 +1171,29 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
         return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
     started = time.perf_counter()
     try:
-        # Normalize symbol: BTCUSDT -> BTC-USD, ETHUSDT -> ETH-USD
+        from data.connectors.sdk_adapters import crypto_pair, coinbase_stream_quote
+
         canonical, provider_symbol, _ = _provider_identity(symbol, provider)
-        compact = canonical.replace("/", "").replace("-", "")
-        base, quote = compact, "USD"
-        for suffix in ("USDT", "USDC", "BUSD", "USD"):
-            if compact.endswith(suffix):
-                base, quote = compact[:-len(suffix)], "USD"
-                break
-        product_id = f"{base}-{quote}"
+        pair = crypto_pair(canonical)
+        if not pair:
+            return _typed_failure(symbol, provider, "invalid_spot_pair", retryable=False)
+        product_id = pair.replace("/", "-")
+        if os.getenv("COINBASE_QUOTE_TRANSPORT", "rest").strip().lower() == "websocket":
+            payload = await asyncio.to_thread(coinbase_stream_quote, canonical, timeout=5.0)
+            if not payload:
+                breaker.record_failure()
+                return _typed_failure(symbol, provider, "stream_quote_unavailable")
+            quote = _typed_quote(symbol=symbol, provider=provider, price=payload["last"],
+                                 bid=payload["bid"], ask=payload["ask"], source_timestamp=payload["timestamp"],
+                                 started=started, received_at=time.time(), quote_kind=QuoteKind.BID_ASK.value,
+                                 market_status="open", confidence_reasons=("websocket_source",))
+            if isinstance(quote, LivePriceQuote):
+                breaker.record_success()
+                return replace(quote, provider_symbol=product_id)
+            breaker.record_failure()
+            return quote
+        if os.getenv("COINBASE_QUOTE_TRANSPORT", "rest").strip().lower() != "rest":
+            return _typed_failure(symbol, provider, "invalid_quote_transport", retryable=False)
         response = await asyncio.to_thread(
             requests.get,
             f"https://api.exchange.coinbase.com/products/{product_id}/ticker",
@@ -1184,10 +1226,16 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
             market_status="open",
         )
         if isinstance(quote, LivePriceQuote):
+            quote = replace(quote, provider_symbol=product_id)
             breaker.record_success()
             logger.info(
                 "[price] coinbase_live_quote symbol=%s price=%s bid=%s ask=%s product=%s latency_ms=%s",
-                symbol, price, bid, ask, product_id, quote.latency_ms,
+                symbol,
+                price,
+                bid,
+                ask,
+                product_id,
+                quote.latency_ms,
             )
         else:
             breaker.record_failure()
@@ -1218,7 +1266,7 @@ async def _fetch_okx_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         base, quote = compact, "USDT"
         for suffix in ("USDT", "USDC", "USD"):
             if compact.endswith(suffix):
-                base, quote = compact[:-len(suffix)], suffix
+                base, quote = compact[: -len(suffix)], suffix
                 break
         inst_id = f"{base}-{quote}"
         response = await asyncio.to_thread(
@@ -1260,7 +1308,12 @@ async def _fetch_okx_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
             breaker.record_success()
             logger.info(
                 "[price] okx_live_quote symbol=%s price=%s bid=%s ask=%s instId=%s latency_ms=%s",
-                symbol, price, bid, ask, inst_id, quote.latency_ms,
+                symbol,
+                price,
+                bid,
+                ask,
+                inst_id,
+                quote.latency_ms,
             )
         else:
             breaker.record_failure()
@@ -1297,7 +1350,9 @@ async def _fetch_polygon_quote(symbol: str) -> LivePriceQuote | LivePriceFailure
         row = payload.get("results") or {}
         if not response.ok or not row:
             breaker.record_failure()
-            return _typed_failure(canonical, provider, f"invalid_response:{getattr(response, 'status_code', 'unknown')}")
+            return _typed_failure(
+                canonical, provider, f"invalid_response:{getattr(response, 'status_code', 'unknown')}"
+            )
         quote = _typed_quote(
             symbol=canonical,
             provider=provider,
@@ -1349,6 +1404,22 @@ async def _fetch_structured_quote(
 # Primary API with Circuit Breaker & Failover
 # ============================================================================
 
+
+_FORBIDDEN_PROVIDERS: dict[str, float] = {}
+_LAST_GOOD: dict[str, tuple[float, "LivePriceQuote"]] = {}
+
+
+def _forbidden_until(provider: str) -> float:
+    return _FORBIDDEN_PROVIDERS.get(provider, 0.0)
+
+
+def _env_seconds(name: str, default: float) -> float:
+    try:
+        return max(0.0, float(os.getenv(name, str(default)) or default))
+    except ValueError:
+        return default
+
+
 async def get_live_price_result(
     symbol: str,
     timeout: float = 5.0,
@@ -1377,10 +1448,18 @@ async def get_live_price_result(
         if remaining <= 0:
             failures.append(_typed_failure(symbol, provider, "overall_timeout_budget_exhausted"))
             break
+        if _forbidden_until(provider) > time.monotonic():
+            failures.append(_typed_failure(symbol, provider, "skipped_not_entitled", retryable=False))
+            continue
         try:
             per_attempt_timeout = max(0.1, min(2.0, remaining))
             result = await _fetch_structured_quote(provider, symbol, timeout=per_attempt_timeout)
             if isinstance(result, LivePriceFailure):
+                if str(result.reason).endswith((":401", ":403")):
+                    # Not entitled on this plan (production 9 Nov: polygon 403 on every
+                    # stock quote): stop spending the quote budget on it for a while.
+                    _FORBIDDEN_PROVIDERS[provider] = time.monotonic() + _env_seconds(
+                        "PRICE_PROVIDER_FORBIDDEN_COOLDOWN_SECONDS", 1800.0)
                 failures.append(result)
                 logger.debug(
                     "[price] %s provider=%s failed reason=%s",
@@ -1410,13 +1489,10 @@ async def get_live_price_result(
                     or source_age < -float(final_policy.max_future_clock_skew_seconds)
                     or source_age > float(max_age)
                 ):
-                    reason = (
-                        result.stale_reason
-                        or (
-                            f"source_age_exceeded:{float(source_age):.3f}s>{float(max_age):.3f}s"
-                            if source_age is not None and max_age is not None and source_age >= 0
-                            else "delivery_freshness_not_satisfied"
-                        )
+                    reason = result.stale_reason or (
+                        f"source_age_exceeded:{float(source_age):.3f}s>{float(max_age):.3f}s"
+                        if source_age is not None and max_age is not None and source_age >= 0
+                        else "delivery_freshness_not_satisfied"
                     )
                     failures.append(_typed_failure(symbol, provider, reason))
                     logger.info(
@@ -1436,6 +1512,7 @@ async def get_live_price_result(
                 int(max(0.0, result.source_age_seconds() or 0.0) * 1000),
                 result.request_id,
             )
+            _LAST_GOOD[symbol] = (time.monotonic(), result)
             return result
         except Exception as e:
             logger.debug("[price] %s: %s error: %s", symbol, provider, e)
@@ -1443,6 +1520,16 @@ async def get_live_price_result(
 
     if analysis_fallback is not None:
         return analysis_fallback
+    if not require_delivery_freshness:
+        # One slow primary plus rate-limited fallbacks failed every provider for
+        # JPM 14 times on 9 Nov while the primary answered seconds earlier. For
+        # analysis paths (paper entry checks, tracking) a very recent quote is
+        # better than none; delivery-fresh callers never get it.
+        cached = _LAST_GOOD.get(symbol)
+        if cached is not None and time.monotonic() - cached[0] <= _env_seconds("PRICE_LAST_GOOD_MAX_AGE_SECONDS", 45.0):
+            logger.info("[price] %s using last good quote from %s (%.0fs old) after provider failures",
+                        symbol, cached[1].provider, time.monotonic() - cached[0])
+            return cached[1]
     reasons = ",".join(f"{item.provider}:{item.reason}" for item in failures[-5:]) or "no_provider_attempted"
     logger.warning("[price] All providers failed for %s reasons=%s", symbol, reasons)
     return LivePriceFailure(symbol, "all", f"all_providers_failed:{reasons}")
@@ -1476,44 +1563,46 @@ async def get_cached_price(
 ) -> Optional[float]:
     """
     Get price with optional cache.
-    
+
     Uses Redis cache if available to reduce API calls.
     """
     try:
         from core.redis_state import state
-        
+
         cache_key = f"live_price:{symbol.upper()}"
-        
+
         # Try cache first
         cached = await state.cache_get(cache_key)
         if cached:
             import json
+
             try:
                 data = json.loads(cached)
                 price = data.get("price")
                 ts = data.get("timestamp", 0)
-                
+
                 if price and ts:
                     age = time.time() - ts
                     if age <= max_age_seconds:
                         return float(price)
             except Exception:
                 pass
-        
+
         # Fetch fresh price
         price = await get_live_price(symbol)
-        
+
         if price:
             # Cache it
             import json
+
             await state.cache_set(
                 cache_key,
                 json.dumps({"price": price, "timestamp": time.time()}),
                 ex=int(max_age_seconds),
             )
-        
+
         return price
-        
+
     except Exception as e:
         logger.debug(f"[price] Cache error: {e}")
         return await get_live_price(symbol)
@@ -1528,20 +1617,21 @@ fetch_price = get_live_price
 # Diagnostic Functions
 # ============================================================================
 
+
 def get_circuit_breaker_status() -> Dict[str, Dict[str, Any]]:
     """Get circuit breaker status for all providers."""
     status = {}
-    
+
     for name, breaker in _price_breakers.items():
         now = time.time()
         open_remaining = max(0.0, breaker._open_until - now) if breaker._open_until else 0.0
-        
+
         status[name] = {
             "open": bool(open_remaining > 0),
             "open_remaining_s": open_remaining,
             "failures": len(breaker._failures),
         }
-    
+
     return status
 
 

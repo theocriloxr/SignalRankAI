@@ -71,12 +71,8 @@ class RecoverableStream:
         self.group = str(group)
         self.dead_letter_name = str(dead_letter_name or f"{name}:dead_letter")
         self.redis_url = str(redis_url or _delivery_redis_url()).strip()
-        self.max_length = max_length or _env_int(
-            "DELIVERY_STREAM_MAX_LENGTH", 10_000, minimum=100, maximum=1_000_000
-        )
-        self.max_attempts = max_attempts or _env_int(
-            "DELIVERY_STREAM_MAX_ATTEMPTS", 5, minimum=1, maximum=100
-        )
+        self.max_length = max_length or _env_int("DELIVERY_STREAM_MAX_LENGTH", 10_000, minimum=100, maximum=1_000_000)
+        self.max_attempts = max_attempts or _env_int("DELIVERY_STREAM_MAX_ATTEMPTS", 5, minimum=1, maximum=100)
         self.claim_idle_ms = claim_idle_ms or _env_int(
             "DELIVERY_STREAM_CLAIM_IDLE_MS", 60_000, minimum=1_000, maximum=86_400_000
         )
@@ -110,9 +106,7 @@ class RecoverableStream:
             socket_connect_timeout=0.75,
             socket_timeout=1.5,
             health_check_interval=30,
-            max_connections=_env_int(
-                "REDIS_MAX_CONNECTIONS", 24, minimum=2, maximum=64
-            ),
+            max_connections=_env_int("REDIS_MAX_CONNECTIONS", 24, minimum=2, maximum=64),
             retry_on_timeout=True,
         )
         return self._client
@@ -372,10 +366,14 @@ class RecoverableStream:
             max=message.message_id,
             count=1,
         )
-        fields = rows[0][1] if rows else {
-            "payload": json.dumps(message.payload, separators=(",", ":")),
-            "enqueued_at_ms": str(message.enqueued_at_ms),
-        }
+        fields = (
+            rows[0][1]
+            if rows
+            else {
+                "payload": json.dumps(message.payload, separators=(",", ":")),
+                "enqueued_at_ms": str(message.enqueued_at_ms),
+            }
+        )
         await self._dead_letter_raw(
             client,
             message.message_id,
@@ -393,16 +391,60 @@ class RecoverableStream:
             return {"depth": 0, "pending": 0, "dead_letter_depth": 0}
         await self.ensure_group()
         pending = await client.xpending(self.name, self.group)
-        pending_count = int(
-            pending.get("pending", 0)
-            if isinstance(pending, dict)
-            else (pending[0] if pending else 0)
-        )
+        pending_count = int(pending.get("pending", 0) if isinstance(pending, dict) else (pending[0] if pending else 0))
         return {
             "depth": int(await client.xlen(self.name)),
             "pending": pending_count,
             "dead_letter_depth": int(await client.xlen(self.dead_letter_name)),
         }
+
+    async def oldest_unprocessed_age_seconds(self, now_ms: int | None = None) -> float | None:
+        """Age of the oldest message the group has not acknowledged; ``None`` when caught up.
+
+        Read-only: unlike ``metrics`` it never creates the stream or the group.
+        Covers both messages read but not acknowledged and messages not read yet.
+        """
+        client = await self._get_client()
+        if client is None:
+            return None
+        oldest_ids: list[str] = []
+        pending = await client.xpending(self.name, self.group)
+        if isinstance(pending, dict) and int(pending.get("pending") or 0) > 0 and pending.get("min"):
+            oldest_ids.append(str(pending["min"]))
+        last_delivered = None
+        for group in await client.xinfo_groups(self.name):
+            if str(group.get("name")) == self.group:
+                last_delivered = str(group.get("last-delivered-id") or "0-0")
+        if last_delivered is not None:
+            unread = await client.xrange(self.name, min=f"({last_delivered}", max="+", count=1)
+            if unread:
+                oldest_ids.append(str(unread[0][0]))
+        if not oldest_ids:
+            return None
+        oldest_ms = min(int(message_id.split("-", 1)[0]) for message_id in oldest_ids)
+        now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+        return max(0.0, (now - oldest_ms) / 1000.0)
+
+    async def snapshot(self) -> dict[str, Any]:
+        """Read-only queue numbers for health pages (10 Dec 2026); never creates the stream or group.
+
+        ``oldest_age_seconds`` is None when every message is acknowledged. ``pending`` are read but
+        not acknowledged (in progress or awaiting retry), ``depth`` is the retained stream length
+        (acknowledged history included), ``dead_letter_depth`` gave up after the retry limit.
+        """
+        client = await self._get_client()
+        if client is None:
+            return {"configured": False}
+        out: dict[str, Any] = {"configured": True}
+        try:
+            out["depth"] = int(await client.xlen(self.name))
+            out["dead_letter_depth"] = int(await client.xlen(self.dead_letter_name))
+            pending = await client.xpending(self.name, self.group)
+            out["pending"] = int(pending.get("pending") or 0) if isinstance(pending, dict) else 0
+            out["oldest_age_seconds"] = await self.oldest_unprocessed_age_seconds()
+        except Exception as exc:  # a missing group/stream is "nothing queued yet", not an outage
+            out["error"] = type(exc).__name__
+        return out
 
     async def close(self) -> None:
         client, self._client = self._client, None
@@ -424,17 +466,10 @@ def telegram_update_stream() -> RecoverableStream:
     url = _delivery_redis_url()
     if _TELEGRAM_STREAM is None or _TELEGRAM_STREAM.redis_url != url:
         _TELEGRAM_STREAM = RecoverableStream(
-            name=str(
-                os.getenv("TELEGRAM_UPDATES_STREAM")
-                or "signalrank:telegram_updates:v1"
-            ),
-            group=str(
-                os.getenv("TELEGRAM_UPDATES_CONSUMER_GROUP")
-                or "signalrank:telegram"
-            ),
+            name=str(os.getenv("TELEGRAM_UPDATES_STREAM") or "signalrank:telegram_updates:v1"),
+            group=str(os.getenv("TELEGRAM_UPDATES_CONSUMER_GROUP") or "signalrank:telegram"),
             dead_letter_name=str(
-                os.getenv("TELEGRAM_UPDATES_DLQ_STREAM")
-                or "signalrank:telegram_updates:dead_letter:v1"
+                os.getenv("TELEGRAM_UPDATES_DLQ_STREAM") or "signalrank:telegram_updates:dead_letter:v1"
             ),
             redis_url=url,
         )

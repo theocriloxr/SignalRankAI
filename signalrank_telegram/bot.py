@@ -1,3 +1,4 @@
+from typing import Any
 from utils.async_runner import run_sync
 import threading
 from core.redis_state import state, mark_signal_delivered_sync
@@ -362,38 +363,22 @@ async def _resend_unsent_signals_async():
         resend_min_score = float(os.getenv("RESEND_MIN_SCORE", "75") or 75)
         resend_max_signals = int(os.getenv("RESEND_MAX_SIGNALS", "3") or 3)
 
-        # Keep highest-quality signals only to avoid flooding users.
-        ranked = sorted(
-            raw_signals,
-            key=lambda s: float(getattr(s, 'score', 0) or 0),
-            reverse=True,
+        from signalrank_telegram.resend_selection import (
+            has_fresh_resend, rank_resend_candidates, resend_payload, take_distinct_fresh_resends,
         )
 
-        # De-duplicate by asset+timeframe and enforce quality floor.
-        best_by_bucket = {}
-        for s in ranked:
-            try:
-                if float(getattr(s, 'score', 0) or 0) < resend_min_score:
-                    continue
-                bucket = f"{str(getattr(s, 'asset', '')).upper()}_{str(getattr(s, 'timeframe', '')).lower()}"
-                if not bucket.strip("_"):
-                    continue
-                if bucket not in best_by_bucket:
-                    best_by_bucket[bucket] = s
-            except Exception:
-                continue
-
-        signals = list(best_by_bucket.values())[:max(1, resend_max_signals)]
+        # A stale high score must not consume a bucket or a delivery slot ahead
+        # of a lower-scored fresh version of the same asset/timeframe.
+        signals = rank_resend_candidates(raw_signals, resend_min_score)
         try:
             from engine.delivery_freshness import evaluate_signal_age, evaluate_time_to_telegraph
 
+            # Optional housekeeping cannot consume the send deadline while a
+            # fresh opportunity waits. Without fresh work, keep writes bounded.
+            housekeeping_slots = 0 if has_fresh_resend(signals) else max(1, resend_max_signals)
             fresh_ranked = []
             for signal_row in signals:
-                payload = (
-                    {column.key: getattr(signal_row, column.key, None) for column in signal_row.__table__.columns}
-                    if hasattr(signal_row, "__table__")
-                    else dict(getattr(signal_row, "__dict__", {}) or {})
-                )
+                payload = resend_payload(signal_row)
                 sid = str(getattr(signal_row, "signal_id", "") or "")
                 age_result = evaluate_signal_age(payload)
                 if not age_result.ok:
@@ -407,6 +392,9 @@ async def _resend_unsent_signals_async():
                         float(age_result.max_age_minutes or 0.0),
                         float(age_result.opportunity_remaining_pct or 0.0),
                     )
+                    if housekeeping_slots <= 0:
+                        continue
+                    housekeeping_slots -= 1
                     try:
                         async with get_session(
                             priority="background",
@@ -435,6 +423,9 @@ async def _resend_unsent_signals_async():
                     # analytical signal/lifecycle. This prevents the same signal
                     # version from being reconsidered every scheduler tick while
                     # monitoring/outcome tracking remains intact.
+                    if housekeeping_slots <= 0:
+                        continue
+                    housekeeping_slots -= 1
                     try:
                         from datetime import timedelta as _resend_timedelta
                         from sqlalchemy.dialects.postgresql import insert as _pg_insert
@@ -507,7 +498,7 @@ async def _resend_unsent_signals_async():
                         )
                     continue
                 fresh_ranked.append(signal_row)
-            signals = fresh_ranked
+            signals = take_distinct_fresh_resends(fresh_ranked, resend_max_signals)
         except Exception as _fresh_err:
             logger.warning("[resend] freshness prefilter failed closed: %s", _fresh_err)
             signals = []
@@ -930,8 +921,8 @@ import asyncio
 import socket
 import logging
 import time
+import html
 from telegram import Bot
-from telegram.ext import Application, CommandHandler
 from datetime import datetime, timedelta
 
 from core.performance import performance_tracker
@@ -945,6 +936,7 @@ from .commands import (
     help_command,
     about_command,
     faq_command,
+    track_record_command,
     disclaimer_command,
     status_command,
     support_command,
@@ -1050,6 +1042,10 @@ from .owner_commands import (
     qa_report_command,
     broadcast_command,
     performance_rebuild_command,
+    stale_tick_relabel_command,
+    delivery_latency_command,
+    verify_email_campaign_command,
+    ml_status_command,
     performance_audit_command,
     outcome_rebuild_command,
     outcome_audit_command,
@@ -1205,6 +1201,7 @@ async def _send_message_async(
     telemetry_started_at: float | None = None,
     telemetry_tier: str | None = None,
     telemetry_regime: str | None = None,
+    reply_markup: Any = None,
 ) -> object:
     # Global fix: escape text for Markdown/MarkdownV2 parse modes
     try:
@@ -1212,7 +1209,13 @@ async def _send_message_async(
             from telegram.helpers import escape_markdown
             version = 2 if "v2" in parse_mode.lower() else 1
             text = escape_markdown(str(text), version=version)
-        msg = await _telegram_send_message_guarded(bot, chat_id=chat_id, text=text, parse_mode=parse_mode)
+        msg = await _telegram_send_message_guarded(
+            bot,
+            chat_id=chat_id,
+            text=text,
+            parse_mode=parse_mode,
+            reply_markup=reply_markup,
+        )
         if telemetry_started_at is not None:
             observe_signal_dispatch(
                 max(0.0, time.perf_counter() - float(telemetry_started_at)),
@@ -1987,6 +1990,9 @@ async def _render_signal_card_for_user(
     text = format_signal(payload, user_tier=tier, display_tier=display_tier)
     if not text or not str(text).strip():
         text = format_signal_free_limited(payload)
+    banner = await _load_signal_status_banner(str(payload.get("signal_id") or signal_ref))
+    if banner:
+        text = f"{banner}\n\n{text}"
     counts = await _load_signal_engagement_counts(str(payload.get("signal_id") or signal_ref))
     keyboard = _build_signal_keyboard(
         str(payload.get("signal_id") or signal_ref),
@@ -1994,6 +2000,32 @@ async def _render_signal_card_for_user(
         counts=counts,
     )
     return payload, str(text), keyboard
+
+
+async def _load_signal_status_banner(signal_id: str) -> str | None:
+    """What has already happened to a delivered signal (see signal_status_banner)."""
+    try:
+        from core.signal_lifecycle import highest_tp_for_state
+        from db.models import Outcome, SignalLifecycle
+        from db.session import get_session
+        from signalrank_telegram.signal_status_banner import signal_status_banner
+        from sqlalchemy import select
+
+        async with get_session(priority="interactive", label="signal_status_banner", timeout_seconds=5) as session:
+            lifecycle = (await session.execute(
+                select(SignalLifecycle).where(SignalLifecycle.signal_id == str(signal_id))
+            )).scalars().first()
+            outcome = (await session.execute(
+                select(Outcome).where(Outcome.signal_id == str(signal_id))
+            )).scalars().first()
+        if lifecycle is None:
+            return None
+        state = str(getattr(lifecycle, "state", "") or "")
+        realized = getattr(outcome, "r_multiple", None) if getattr(lifecycle, "closed_at", None) else None
+        return signal_status_banner(state, highest_tp=highest_tp_for_state(state), realized_r=realized)
+    except Exception as exc:
+        logger.debug("[open_signal] status banner unavailable signal=%s err=%s", str(signal_id)[:12], exc)
+        return None
 
 
 async def _send_signal_card_for_user(
@@ -2297,6 +2329,50 @@ async def _persist_delivery_phase(
         return False
 
 
+def _delivery_signal_snapshot(signal: dict) -> dict[str, Any]:
+    """Return the immutable, JSON-safe signal view actually sent to the user."""
+
+    def _safe(value: Any) -> Any:
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        if hasattr(value, "isoformat"):
+            try:
+                return value.isoformat()
+            except Exception:
+                pass
+        if isinstance(value, (list, tuple)):
+            return [_safe(item) for item in value]
+        if isinstance(value, dict):
+            return {str(key): _safe(item) for key, item in value.items()}
+        return str(value)
+
+    generated_at = signal.get("generated_at") or signal.get("created_at")
+    snapshot = {
+        "signal_id": signal.get("signal_id") or signal.get("id"),
+        "display_id": signal.get("display_id"),
+        "asset": signal.get("asset") or signal.get("symbol"),
+        "asset_class": signal.get("asset_class"),
+        "timeframe": signal.get("timeframe"),
+        "direction": signal.get("direction"),
+        "entry": signal.get("entry"),
+        "stop_loss": signal.get("stop_loss"),
+        "take_profit": signal.get("take_profit"),
+        "take_profits": signal.get("take_profits"),
+        "tp1": signal.get("tp1"),
+        "tp2": signal.get("tp2"),
+        "tp3": signal.get("tp3"),
+        "score": signal.get("score"),
+        "strategy_name": signal.get("strategy_name") or signal.get("strategy"),
+        "regime": signal.get("regime") or signal.get("market_regime"),
+        "generated_at": generated_at,
+        "expires_at": signal.get("expires_at"),
+        "ml_recovery_mode": signal.get("ml_recovery_mode"),
+        "ml_recovery_reason": signal.get("ml_recovery_reason"),
+        "score_floor_advisory": signal.get("score_floor_advisory"),
+    }
+    return {key: _safe(value) for key, value in snapshot.items() if value is not None}
+
+
 async def _stash_telegram_delivery_receipt(
     *,
     telegram_user_id: int,
@@ -2323,6 +2399,7 @@ async def _stash_telegram_delivery_receipt(
         message_id=int(message_id),
         mode=str(mode or "sent"),
         replaces_signal_id=replaces_signal_id,
+        signal_snapshot=_delivery_signal_snapshot(signal),
     )
     stashed = await receipt_store.stash(receipt)
     proof = {
@@ -2331,6 +2408,7 @@ async def _stash_telegram_delivery_receipt(
         "message_id": int(message_id),
         "delivery_receipt": receipt.as_dict(),
         "receipt_stashed": bool(stashed),
+        "signal_snapshot": dict(receipt.signal_snapshot or {}),
     }
     if _env_true_local("VIP_WEBHOOK_DISPATCH_ENABLED", False):
         task = asyncio.create_task(
@@ -2377,7 +2455,7 @@ async def _deliver_or_update_signal_async(
         from db.models import User
         from db.session import get_session
         from sqlalchemy import select
-        from datetime import datetime, timezone
+        from datetime import timezone
 
         async with get_session(priority="background", label="signalrank_telegram_bot") as _tz_session:
             _tz_user = (await _tz_session.execute(
@@ -2729,7 +2807,7 @@ def _deliver_or_update_signal_sync(
                     telegram_user_id=int(telegram_user_id),
                     signal=dict(signal or {}),
                     display_tier=str(display_tier),
-                )
+                ), timeout=240
             )
         )
         if ok:
@@ -2834,6 +2912,17 @@ async def _mark_delivery_with_telegram_proof(
                 target_state.value,
                 None if success else str(error or "delivery_not_confirmed"),
             )
+            if success:
+                try:
+                    from signalrank_telegram.command_resilience import command_response_cache
+
+                    command_response_cache.delete_prefix(f"signals:{int(telegram_user_id)}:")
+                except Exception:
+                    logger.debug(
+                        "[signals_cache] invalidation skipped user=%s",
+                        telegram_user_id,
+                        exc_info=True,
+                    )
             return success
 
     try:
@@ -3357,24 +3446,38 @@ def evaluate_signal_outcome_from_candles(
                     entry_filled_at = c.get("timestamp")
                 continue
 
+            # The published plan moves the stop to entry once TP1 is reached
+            # (as engine.realtime_outcome_tracker does). Until 8 Nov 2026 this
+            # scan kept the original stop, so a pullback after TP1 was booked
+            # as a full -1R loss instead of a protected exit.
+            protected = max_tp_hit >= 1 and (
+                (d == "long" and float(entry) > float(stop_loss))
+                or (d == "short" and float(entry) < float(stop_loss))
+            )
+            active_stop = float(entry) if protected else float(stop_loss)
             if d == "long":
-                hit_sl = lo <= float(stop_loss)
+                hit_sl = lo <= active_stop
                 tp_hit_now = 0
                 for idx, tp_price in enumerate(levels, start=1):
                     if hi >= float(tp_price):
                         tp_hit_now = idx
             else:
-                hit_sl = hi >= float(stop_loss)
+                hit_sl = hi >= active_stop
                 tp_hit_now = 0
                 for idx, tp_price in enumerate(levels, start=1):
                     if lo <= float(tp_price):
                         tp_hit_now = idx
 
             if hit_sl:
-                status = "sl"
+                # Stop and a new target in one bar: the order inside the bar is
+                # unknown, so the stop wins and the new target is not credited.
+                status = "partial_win_be" if protected else "sl"
                 break
             if tp_hit_now > max_tp_hit:
                 max_tp_hit = tp_hit_now
+            if max_tp_hit >= 3:
+                # The final target closes the trade; later bars do not change it.
+                break
 
         if status is None and max_tp_hit > 0:
             status = "tp3" if max_tp_hit >= 3 else ("tp2" if max_tp_hit == 2 else "tp1")
@@ -3406,28 +3509,29 @@ async def _refresh_signal_keyboards_for_all_recipients(signal_id: str, bot_obj) 
         counts = await _load_signal_engagement_counts(signal_id)
         keyboard = _build_signal_keyboard(signal_id, signal=payload, counts=counts)
 
+        # Read the targets, then release the session before calling Telegram: one
+        # edit per recipient held the only critical DB lane for the whole loop.
         async with get_session() as session:
-            rows = (
+            targets = (
                 await session.execute(
-                    select(ActiveSignalMessage).where(
+                    select(ActiveSignalMessage.chat_id, ActiveSignalMessage.message_id).where(
                         ActiveSignalMessage.signal_id == str(signal_id),
                         ActiveSignalMessage.is_active.is_(True),
                     )
                 )
-            ).scalars().all()
+            ).all()
+            await session.rollback()
 
-            for row in rows:
-                try:
-                    await bot_obj.edit_message_reply_markup(
-                        chat_id=int(row.chat_id),
-                        message_id=int(row.message_id),
-                        reply_markup=keyboard,
-                    )
-                except Exception as exc:
-                    if "message is not modified" not in str(exc).lower():
-                        logger.debug(f"[engagement] global keyboard refresh failed: {exc}")
-
-            await session.commit()
+        for chat_id, message_id in targets:
+            try:
+                await bot_obj.edit_message_reply_markup(
+                    chat_id=int(chat_id),
+                    message_id=int(message_id),
+                    reply_markup=keyboard,
+                )
+            except Exception as exc:
+                if "message is not modified" not in str(exc).lower():
+                    logger.debug(f"[engagement] global keyboard refresh failed: {exc}")
     except Exception as exc:
         logger.debug(f"[engagement] failed to refresh keyboards: {exc}")
 
@@ -3559,8 +3663,8 @@ async def _send_signal_with_engagement_async(
     and save message_id to ActiveSignalMessage for live-edit support."""
     counts = await _load_signal_engagement_counts(str(signal_id))
     keyboard = _build_signal_keyboard(str(signal_id), signal=signal, counts=counts)
+    _dispatch_started = time.perf_counter()
     try:
-        _dispatch_started = time.perf_counter()
         rich_html = None
         try:
             if signal:
@@ -3580,9 +3684,12 @@ async def _send_signal_with_engagement_async(
             disable_notification=False,
         )
         try:
-            from web.app import telegram_dispatch_latency_seconds
-            telegram_dispatch_latency_seconds.labels(status="ok").observe(
-                max(0.0, time.perf_counter() - _dispatch_started)
+            from core.telemetry import observe_signal_dispatch
+            observe_signal_dispatch(
+                max(0.0, time.perf_counter() - _dispatch_started),
+                tier="unknown",
+                regime=str((signal or {}).get("regime") or "unknown"),
+                status="ok",
             )
         except Exception:
             pass
@@ -3610,9 +3717,12 @@ async def _send_signal_with_engagement_async(
             send_exc,
         )
         try:
-            from web.app import telegram_dispatch_latency_seconds
-            telegram_dispatch_latency_seconds.labels(status="fallback").observe(
-                max(0.0, time.perf_counter() - _dispatch_started)
+            from core.telemetry import observe_signal_dispatch
+            observe_signal_dispatch(
+                max(0.0, time.perf_counter() - _dispatch_started),
+                tier="unknown",
+                regime=str((signal or {}).get("regime") or "unknown"),
+                status="fallback",
             )
         except Exception:
             pass
@@ -3704,7 +3814,7 @@ def _send_signal_with_engagement_sync(
     except RuntimeError:
         return run_sync(_send_signal_with_engagement_async(
             bot, int(chat_id), str(text), str(signal_id), int(telegram_user_id), signal
-        ))
+        ), timeout=240)
     try:
         task = loop.create_task(_send_signal_with_engagement_async(
             bot, int(chat_id), str(text), str(signal_id), int(telegram_user_id), signal
@@ -3715,7 +3825,13 @@ def _send_signal_with_engagement_sync(
     return None
 
 
-def _send_message_sync(bot: Bot, chat_id: int, text: str, parse_mode: str | None = None) -> None:
+def _send_message_sync(
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    parse_mode: str | None = None,
+    reply_markup: Any = None,
+) -> None:
     """Send a Telegram message from sync code.
 
     python-telegram-bot v20+ uses async methods. The engine and APScheduler jobs
@@ -3725,12 +3841,26 @@ def _send_message_sync(bot: Bot, chat_id: int, text: str, parse_mode: str | None
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
-        run_sync(_send_message_async(bot, int(chat_id), str(text), parse_mode=parse_mode))
+        run_sync(
+            _send_message_async(
+                bot,
+                int(chat_id),
+                str(text),
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            ), timeout=240
+        )
         return
     # If we're already in an event loop, schedule it.
     try:
         task = loop.create_task(
-            _send_message_async(bot, int(chat_id), str(text), parse_mode=parse_mode)
+            _send_message_async(
+                bot,
+                int(chat_id),
+                str(text),
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            )
         )
         task.add_done_callback(_consume_telegram_task_result)
     except Exception as e:
@@ -3785,7 +3915,7 @@ def _send_message_with_retry_sync(
         str(text),
         parse_mode=parse_mode,
         reply_markup=reply_markup,
-    ))
+    ), timeout=240)
 
 
 def _audit_handler(command_name: str, handler):
@@ -3799,6 +3929,16 @@ def _audit_handler(command_name: str, handler):
             await acknowledge_command(update, context)
         except Exception:
             pass
+        # Account and operator replies never go to a group (signalrank_telegram/chat_scope.py).
+        from signalrank_telegram.chat_scope import PRIVATE_ONLY_REPLY, allowed_in_this_chat
+
+        if not allowed_in_this_chat(str(command_name), update):
+            try:
+                if getattr(update, "message", None) is not None:
+                    await update.message.reply_text(PRIVATE_ONLY_REPLY)
+            except Exception:
+                pass
+            return
         # IMPORTANT: Skip pre-audit for /start.
         # The audit writer creates the user row (via record_bot_event -> get_or_create_user).
         # That would make start_command see the user as "not new" and prevent referral attribution.
@@ -4051,7 +4191,7 @@ def notify_trade_outcome(user_id, strategy, result, ret):
                         logger.warning(f"[notify] Failed to send feedback message to user {user_id}: {e}")
                         pass
             try:
-                run_sync(_notify_and_feedback())
+                run_sync(_notify_and_feedback(), timeout=240)
             except Exception as e:
                 logger.warning(f"[notify] Failed to run notify and feedback: {e}")
                 pass
@@ -4381,7 +4521,7 @@ def _count_signals_sent_today_sync(telegram_user_id: int) -> int:
                 await session.commit()
                 return int(v or 0)
 
-        return int(run_sync(_count()) or 0)
+        return int(run_sync(_count(), timeout=15) or 0)
     except Exception:
         return 0
 
@@ -4443,7 +4583,7 @@ def _dispatch_free_fomo_unlock_for_signal(signal: dict) -> int:
                 await session.commit()
             return reserved
 
-        recipients = run_sync(_reserve_recipients())
+        recipients = run_sync(_reserve_recipients(), timeout=30)
         if not recipients:
             return 0
 
@@ -4483,7 +4623,7 @@ def _dispatch_free_fomo_unlock_for_signal(signal: dict) -> int:
                     logger.debug("[fomo_free] send failed user=%s err=%s", uid, exc)
             return confirmed_count
 
-        sent = int(run_sync(_dispatch_recipients()) or 0)
+        sent = int(run_sync(_dispatch_recipients(), timeout=600) or 0)
         if sent:
             logger.info(f"[fomo_free] dispatched signal={signal_id[:8]} to free_users={sent}")
         return int(sent)
@@ -4554,6 +4694,12 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
     else:
         signals_list = list(strategy_signals or [])
     user_trade_profile = "all"
+    try:
+        from services.segment_evidence import attach_records
+
+        await attach_records(signals_list)
+    except Exception as exc:
+        logger.debug("[dispatch] setup record unavailable: %s", type(exc).__name__)
 
     # Canonical tier quality gate: enforce per-tier score thresholds centrally,
     # independent of caller/source (engine, resend, callbacks, etc.).
@@ -4920,7 +5066,21 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                                     f"asset={signal.get('asset') or signal.get('symbol')}"
                                 )
                                 continue
-                            s = await get_or_create_signal(session, signal)
+                            try:
+                                s = await get_or_create_signal(session, signal)
+                            except Exception as _dedup_exc:
+                                try:
+                                    from db.pg_features import SignalDedupBlocked as _SDB
+                                    if isinstance(_dedup_exc, _SDB):
+                                        logger.info(
+                                            "[delivery_reserve] dedup blocked reason=%s asset=%s -- skip delivery",
+                                            getattr(_dedup_exc, "reason", str(_dedup_exc)),
+                                            signal.get("asset"),
+                                        )
+                                        continue
+                                except Exception:
+                                    pass
+                                raise
                             logger.debug(f"[db] Attempting to record delivery: user={user_id} signal_id={s.signal_id} tier={effective_tier}")
                             ok = await record_signal_delivery(
                                 session,
@@ -4982,7 +5142,22 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                             label="delivery_reserve_one",
                             timeout_seconds=max(3.0, _env_float_local("DELIVERY_RESERVE_ONE_TIMEOUT_SECONDS", 15.0)),
                         ) as session:
-                            s = await get_or_create_signal(session, _signal)
+                            try:
+                                s = await get_or_create_signal(session, _signal)
+                            except Exception as _dedup_exc:
+                                try:
+                                    from db.pg_features import SignalDedupBlocked as _SDB
+                                    if isinstance(_dedup_exc, _SDB):
+                                        logger.info(
+                                            "[delivery_reserve_one] dedup blocked reason=%s asset=%s -- skip",
+                                            getattr(_dedup_exc, "reason", str(_dedup_exc)),
+                                            _signal.get("asset"),
+                                        )
+                                        await session.rollback()
+                                        return None
+                                except Exception:
+                                    pass
+                                raise
                             ok = await record_signal_delivery(
                                 session,
                                 telegram_user_id=int(user_id),
@@ -5167,8 +5342,9 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                 
                 async def _get_best_signal():
                     from db.pg_features import get_highest_scoring_available_signal_for_user, record_signal_delivery
+                    sent_count = 0
+                    pending: list[tuple[str, dict]] = []
                     async with get_session() as session:
-                        sent_count = 0
                         for _ in range(min(extra_left, len(signals_list))):
                             best_sig = await get_highest_scoring_available_signal_for_user(
                                 session, int(user_id)
@@ -5225,37 +5401,45 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                                     "invalidation": getattr(best_sig, 'invalidation', None),
                                     "trade_logic": getattr(best_sig, 'trade_logic', None),
                                     "strategy": best_sig.strategy_name,
+                                    # Final-send freshness needs the stored age and profile; without them
+                                    # every pool delivery was blocked as missing_created_at.
+                                    "created_at": best_sig.created_at,
+                                    "expires_at": getattr(best_sig, "expires_at", None),
+                                    "trade_profile": getattr(best_sig, "trade_profile", None),
                                 }
-                                try:
-                                    # Determine display tier: VIP for owner/admin, PREMIUM otherwise
-                                    signal_display_tier = 'vip' if tier in ('owner', 'admin') else 'premium'
-                                    await session.commit()
-                                    delivery_proof = await _deliver_or_update_signal_async(
-                                        bot,
-                                        telegram_user_id=int(user_id),
-                                        signal=sig_dict,
-                                        display_tier=signal_display_tier,
-                                    )
-                                    if await _mark_delivery_with_telegram_proof(
-                                        telegram_user_id=int(user_id),
-                                        signal_id=str(best_sig.signal_id),
-                                        proof=delivery_proof,
-                                        delivery_state="sent" if delivery_proof else "skipped",
-                                    ):
-                                        sent_count += 1
-                                        state.consume_extra_signals_sync(int(user_id), 1)
-                                except Exception as e:
-                                    await _mark_delivery_with_telegram_proof(
-                                        telegram_user_id=int(user_id),
-                                        signal_id=str(best_sig.signal_id),
-                                        proof=None,
-                                        error=str(e),
-                                        delivery_state="failed",
-                                    )
-                                    logger.warning(f"[dispatch] Failed to send extra signal to user {user_id}: {e}")
-                                    pass
+                                pending.append((str(best_sig.signal_id), sig_dict))
                         await session.commit()
-                        return sent_count
+
+                    # Send only after releasing the reservation session: delivery opens
+                    # its own sessions, which waited on this one (one critical lane).
+                    # Determine display tier: VIP for owner/admin, PREMIUM otherwise
+                    signal_display_tier = 'vip' if tier in ('owner', 'admin') else 'premium'
+                    for pending_id, sig_dict in pending:
+                        try:
+                            delivery_proof = await _deliver_or_update_signal_async(
+                                bot,
+                                telegram_user_id=int(user_id),
+                                signal=sig_dict,
+                                display_tier=signal_display_tier,
+                            )
+                            if await _mark_delivery_with_telegram_proof(
+                                telegram_user_id=int(user_id),
+                                signal_id=pending_id,
+                                proof=delivery_proof,
+                                delivery_state="sent" if delivery_proof else "skipped",
+                            ):
+                                sent_count += 1
+                                state.consume_extra_signals_sync(int(user_id), 1)
+                        except Exception as e:
+                            await _mark_delivery_with_telegram_proof(
+                                telegram_user_id=int(user_id),
+                                signal_id=pending_id,
+                                proof=None,
+                                error=str(e),
+                                delivery_state="failed",
+                            )
+                            logger.warning(f"[dispatch] Failed to send extra signal to user {user_id}: {e}")
+                    return sent_count
                 
                 try:
                     await _get_best_signal()
@@ -5329,7 +5513,8 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                         return 0  # No signals available
                     
                     sent_count = 0
-                    # Send each signal
+                    pending: list[tuple[str, dict]] = []
+                    # Reserve each signal; sending happens after the session closes.
                     for sig in available_signals:
                         try:
                             _free_score = float(getattr(sig, 'score', 0) or 0)
@@ -5381,38 +5566,46 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                                 "invalidation": getattr(sig, 'invalidation', None),
                                 "trade_logic": getattr(sig, 'trade_logic', None),
                                 "strategy": sig.strategy_name,
+                                # Final-send freshness needs the stored age and profile; without them
+                                # every pool delivery was blocked as missing_created_at.
+                                "created_at": sig.created_at,
+                                "expires_at": getattr(sig, "expires_at", None),
+                                "trade_profile": getattr(sig, "trade_profile", None),
                             }
-                            try:
-                                # Determine display tier: VIP for owner/admin, FREE for others
-                                signal_display_tier = 'vip' if tier in ('owner', 'admin') else 'free'
-                                await session.commit()
-                                delivery_proof = await _deliver_or_update_signal_async(
-                                    bot,
-                                    telegram_user_id=int(user_id),
-                                    signal=sig_dict,
-                                    display_tier=signal_display_tier,
-                                )
-                                if not await _mark_delivery_with_telegram_proof(
-                                    telegram_user_id=int(user_id),
-                                    signal_id=str(sig.signal_id),
-                                    proof=delivery_proof,
-                                    delivery_state="sent" if delivery_proof else "skipped",
-                                ):
-                                    continue
-                                sent_count += 1
-                            except Exception as e:
-                                await _mark_delivery_with_telegram_proof(
-                                    telegram_user_id=int(user_id),
-                                    signal_id=str(sig.signal_id),
-                                    proof=None,
-                                    error=str(e),
-                                    delivery_state="failed",
-                                )
-                                logger.debug(f"[dispatch] Failed to deliver free signal: {e}")
-                                pass
+                            pending.append((str(sig.signal_id), sig_dict))
                     
                     await session.commit()
-                    return sent_count
+
+                # Send only after releasing the reservation session: delivery opens
+                # its own sessions, which waited on this one (one critical lane).
+                # Determine display tier: VIP for owner/admin, FREE for others
+                signal_display_tier = 'vip' if tier in ('owner', 'admin') else 'free'
+                for pending_id, sig_dict in pending:
+                    try:
+                        delivery_proof = await _deliver_or_update_signal_async(
+                            bot,
+                            telegram_user_id=int(user_id),
+                            signal=sig_dict,
+                            display_tier=signal_display_tier,
+                        )
+                        if not await _mark_delivery_with_telegram_proof(
+                            telegram_user_id=int(user_id),
+                            signal_id=pending_id,
+                            proof=delivery_proof,
+                            delivery_state="sent" if delivery_proof else "skipped",
+                        ):
+                            continue
+                        sent_count += 1
+                    except Exception as e:
+                        await _mark_delivery_with_telegram_proof(
+                            telegram_user_id=int(user_id),
+                            signal_id=pending_id,
+                            proof=None,
+                            error=str(e),
+                            delivery_state="failed",
+                        )
+                        logger.debug(f"[dispatch] Failed to deliver free signal: {e}")
+                return sent_count
 
             # In production, FREE delivery should be driven by queued scheduler jobs
             # (distribute_random_signals_to_free_users_job + resend job) to keep timing
@@ -5491,7 +5684,7 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
 
 
 def dispatch_signals(strategy_signals, user_id, regime=None):
-    return run_sync(dispatch_signals_async(strategy_signals, user_id, regime=regime))
+    return run_sync(dispatch_signals_async(strategy_signals, user_id, regime=regime), timeout=240)
 
 
 def downgrade_expired_subscriptions_job():
@@ -5510,7 +5703,7 @@ def downgrade_expired_subscriptions_job():
                 else:
                     logger.info("\u2705 No expired subscriptions to downgrade")
 
-        run_sync(_do_downgrade())
+        run_sync(_do_downgrade(), timeout=1800)
     except Exception as e:
         logger.error(f"\u274C Error downgrading subscriptions: {e}")
 
@@ -5531,7 +5724,7 @@ def auto_delete_old_signals_job():
                 else:
                     logger.info("\u2705 No old signals to delete")
 
-        run_sync(_do_delete())
+        run_sync(_do_delete(), timeout=3600)
     except Exception as e:
         logger.error(f"\u274C Error deleting old signals: {e}")
 
@@ -5574,7 +5767,7 @@ def distribute_random_signals_to_free_users_job():
                 else:
                     logger.info("\u2705 All FREE users have reached daily limit or no new signals")
 
-        run_sync(_do_distribute())
+        run_sync(_do_distribute(), timeout=840)
     except Exception as e:
         # Foreground DB traffic intentionally outranks this best-effort job.
         # Deferral is normal backpressure, not a production error.
@@ -5853,7 +6046,7 @@ def refresh_active_signal_keyboards_once() -> None:
                 concurrency,
             )
 
-        run_sync(_run())
+        run_sync(_run(), timeout=1800)
     except Exception as exc:
         logger.warning("[keyboard_refresh] one-shot refresh failed: %s", exc)
 
@@ -6364,6 +6557,13 @@ def run_bot() -> None:
     application.add_handler(CommandHandler("help", _audit_handler("help", help_command)))
     application.add_handler(CommandHandler("about", _audit_handler("about", about_command)))
     application.add_handler(CommandHandler("faq", _audit_handler("faq", faq_command)))
+    application.add_handler(CommandHandler("track_record", _audit_handler("track_record", track_record_command)))
+    from signalrank_telegram.platform_parity_commands import check_trade_command, my_ideas_command
+    application.add_handler(CommandHandler("check_trade", _audit_handler("check_trade", check_trade_command)))
+    application.add_handler(CommandHandler("my_ideas", _audit_handler("my_ideas", my_ideas_command)))
+    from signalrank_telegram.learning_commands import lessons_command, why_command
+    application.add_handler(CommandHandler("lessons", _audit_handler("lessons", lessons_command)))
+    application.add_handler(CommandHandler("why", _audit_handler("why", why_command)))
     application.add_handler(CommandHandler("disclaimer", _audit_handler("disclaimer", disclaimer_command)))
     application.add_handler(CommandHandler("support", _audit_handler("support", support_command)))
     application.add_handler(CommandHandler("public_test_status", _audit_handler("public_test_status", public_test_status_command)))
@@ -6497,6 +6697,13 @@ def run_bot() -> None:
     application.add_handler(CommandHandler("link", _audit_handler("link", link_command)))
     application.add_handler(CommandHandler("devices", _audit_handler("devices", devices_command)))
     application.add_handler(CommandHandler("security", _audit_handler("security", security_command)))
+    from .platform_parity_commands import account_merges_command, privacy_command
+    application.add_handler(CommandHandler("privacy", _audit_handler("privacy", privacy_command)))
+    application.add_handler(CommandHandler("account_merges", _audit_handler("account_merges", account_merges_command)))
+    # Same watchlists and journal as the web workspace (services/platform).
+    from .workspace_commands import journal_command, watchlist_command
+    application.add_handler(CommandHandler("watchlist", _audit_handler("watchlist", watchlist_command)))
+    application.add_handler(CommandHandler("journal", _audit_handler("journal", journal_command)))
     application.add_handler(CommandHandler("apikey", _audit_handler("apikey", apikey_command)))
     application.add_handler(CommandHandler("language", _audit_handler("language", language_command)))
     application.add_handler(CommandHandler("timezone", _audit_handler("timezone", timezone_command)))
@@ -6519,6 +6726,7 @@ def run_bot() -> None:
     # adaptive import must not remove callback handlers or every other command.
     try:
         from .adaptive_commands import (
+            research_command,
             adaptive_status_command,
             adaptive_pause_command,
             adaptive_resume_command,
@@ -6527,6 +6735,7 @@ def run_bot() -> None:
             adaptive_rollback_command,
         )
         application.add_handler(CommandHandler("adaptive_status", _audit_handler("adaptive_status", adaptive_status_command)))
+        application.add_handler(CommandHandler("research", _audit_handler("research", research_command)))
         application.add_handler(CommandHandler("adaptive_pause", _audit_handler("adaptive_pause", adaptive_pause_command)))
         application.add_handler(CommandHandler("adaptive_resume", _audit_handler("adaptive_resume", adaptive_resume_command)))
         application.add_handler(CommandHandler("adaptive_promote", _audit_handler("adaptive_promote", adaptive_promote_command)))
@@ -6552,6 +6761,12 @@ def run_bot() -> None:
     application.add_handler(CommandHandler("qa_report", _audit_handler("qa_report", qa_report_command)))
     application.add_handler(CommandHandler("broadcast", _audit_handler("broadcast", broadcast_command)))
     application.add_handler(CommandHandler("performance_rebuild", _audit_handler("performance_rebuild", performance_rebuild_command)))
+    application.add_handler(CommandHandler("stale_tick_relabel", _audit_handler("stale_tick_relabel", stale_tick_relabel_command)))
+    application.add_handler(CommandHandler("delivery_latency", _audit_handler("delivery_latency", delivery_latency_command)))
+    application.add_handler(CommandHandler("verify_email_campaign", _audit_handler("verify_email_campaign", verify_email_campaign_command)))
+    application.add_handler(CommandHandler("ml_status", _audit_handler("ml_status", ml_status_command)))
+    from signalrank_telegram.owner_commands import ml_retrain_command
+    application.add_handler(CommandHandler("ml_retrain", _audit_handler("ml_retrain", ml_retrain_command)))
     application.add_handler(CommandHandler("performance_audit", _audit_handler("performance_audit", performance_audit_command)))
     application.add_handler(CommandHandler("outcome_rebuild", _audit_handler("outcome_rebuild", outcome_rebuild_command)))
     application.add_handler(CommandHandler("outcome_audit", _audit_handler("outcome_audit", outcome_audit_command)))
@@ -6631,13 +6846,11 @@ def run_bot() -> None:
     application.add_handler(_CQH_cancel(cancel_nevermind_callback, pattern="^cancel_nevermind$"))
 
     # \u2500\u2500 Terms gate callbacks (/start disclaimer) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    from .commands import agree_terms_callback, decline_terms_callback
     from telegram.ext import CallbackQueryHandler as _CQH_terms
     application.add_handler(_CQH_terms(agree_terms_callback, pattern="^agree_terms$"))
     application.add_handler(_CQH_terms(decline_terms_callback, pattern="^decline_terms$"))
 
     # \u2500\u2500 VIP waitlist join callback (/upgrade when full) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-    from .commands import vip_waitlist_join_callback
     from telegram.ext import CallbackQueryHandler as _CQH_vip
     application.add_handler(_CQH_vip(vip_waitlist_join_callback, pattern="^vip_waitlist_join$"))
 
@@ -7577,7 +7790,7 @@ def run_bot() -> None:
 
             for user_id in user_ids:
                 try:
-                    stats = run_sync(_fetch(int(user_id)))
+                    stats = run_sync(_fetch(int(user_id)), timeout=30)
                 except Exception:
                     stats = {"total": 0, "top_assets": [], "top_strategies": []}
                 total = int(stats.get("total") or 0)
@@ -7655,7 +7868,10 @@ def run_bot() -> None:
             _outcome_deadline = float("inf")
 
             async def _fetch() -> list[tuple[object, object, list[tuple[int, str, dict]]]]:
-                async with get_session(priority="background", label="signalrank_telegram_bot") as session:
+                # "Trade closed" messages are user-facing: read them in the critical lane
+                # (background work is deferred whenever foreground work is busy; 10 Nov 2026).
+                async with get_session(priority="critical", label="outcome_notify.pending",
+                                       timeout_seconds=15.0) as session:
                     rows = await list_unnotified_outcomes(session, limit=_outcome_limit)
                     out = []
                     for oc, sig in rows:
@@ -7672,9 +7888,13 @@ def run_bot() -> None:
                     return out
 
             try:
-                pending = run_sync(_fetch())
-            except Exception:
-                logger.exception("[outcome_notify] pending snapshot failed")
+                pending = run_sync(_fetch(), timeout=60)
+            except Exception as _pending_exc:
+                if type(_pending_exc).__name__ in {"NoncriticalWriteDropped", "DatabaseWorkDeferred",
+                                                   "AnalyticsWorkDeferred"}:
+                    logger.info("[outcome_notify] pending snapshot deferred (DB busy); retrying next run")
+                else:
+                    logger.exception("[outcome_notify] pending snapshot failed")
                 pending = []
             if not pending:
                 logger.debug(
@@ -7736,11 +7956,11 @@ def run_bot() -> None:
                                         _risk = abs(float(getattr(oc, "percent", 0) or 0))
                                     _ex.status = "sl"
                                     _ex.realized_pnl_pct = -abs(float(_risk or 0.0))
-                                    _ex.closed_at = datetime.now(timezone.utc)
+                                    _ex.closed_at = now_utc_naive()
                                 elif status in {"tp3", "tp"}:
                                     _ex.status = "tp3"
                                     _ex.realized_pnl_pct = abs(float(getattr(oc, "percent", 0) or 0.0))
-                                    _ex.closed_at = datetime.now(timezone.utc)
+                                    _ex.closed_at = now_utc_naive()
                                 elif status == "tp2":
                                     _ex.status = "tp2"
                                 elif status in {"tp1", "partial_tp"}:
@@ -7748,7 +7968,7 @@ def run_bot() -> None:
 
                             await _sx.commit()
 
-                    run_sync(_sync_exec_rows())
+                    run_sync(_sync_exec_rows(), timeout=30)
                 except Exception as _mx:
                     logger.debug(f"[outcome] mt5 execution reconcile failed ref={ref[:8]} err={_mx}")
 
@@ -7848,6 +8068,10 @@ def run_bot() -> None:
                     if not isinstance(_evidence, dict):
                         _evidence = {}
                     for _candidate in (
+                        # The terminal event's own observation first; terminal_price
+                        # can be a later mark recorded during reconciliation.
+                        _meta.get("observation_price"),
+                        _evidence.get("observation_price"),
                         _meta.get("terminal_price"),
                         _meta.get("observed_price"),
                         _meta.get("hit_price"),
@@ -7895,7 +8119,7 @@ def run_bot() -> None:
                             candles = payload.get("candles") or []
                             return candles[-1].get("close") if candles else None
 
-                        current_market_price = run_sync(_fetch_market_price_once())
+                        current_market_price = run_sync(_fetch_market_price_once(), timeout=20)
                     except Exception as exc:
                         logger.debug("[outcome] bounded market price fallback unavailable asset=%s err=%s", asset, exc)
 
@@ -7974,6 +8198,14 @@ def run_bot() -> None:
                             f"<b>{asset} {str(direction or '').upper()} • {timeframe}</b>\n"
                             f"Signal ID: <code>{ref}</code>\n"
                         )
+                        try:
+                            # The entry price is not an observation of the exit (owner
+                            # report, BTCUSDT c790abba 8 Nov 2026: "Observed: 75969.4"
+                            # on a stop-loss close).
+                            if observed_price is not None and entry_v and abs(float(observed_price) - entry_v) <= entry_v * 1e-9:
+                                observed_price = None
+                        except (TypeError, ValueError):
+                            observed_price = None
                         evidence = (
                             f"Entry: <b>{entry_v:g}</b> | Invalidation: <b>{sl_v:g}</b>\n"
                             f"Observed: <b>{float(observed_price):g}</b> | Provider: <b>{provider}</b>\n"
@@ -7989,12 +8221,27 @@ def run_bot() -> None:
                         if protected_stage > 0:
                             realized_r = getattr(oc, "r_multiple", None)
                             realized_text = "n/a" if realized_r is None else f"{float(realized_r):+.2f}R"
+                            # The remainder exits at the protected stop (entry); that
+                            # is the booked fill. The stored close price is that same
+                            # level, so it was shown as "Observed" (LINKUSDT 5 Nov
+                            # 2026: "Observed: 11.069" while the market was 10.859).
+                            # Show a market price only when one was really observed.
+                            market = current_market_price or outcome_meta.get("observation_price")
+                            market_line = ""
+                            try:
+                                if market is not None and entry_v and abs(float(market) - entry_v) / entry_v > 1e-6:
+                                    market_line = (
+                                        f"Market at detection: <b>{float(market):g}</b> | Provider: <b>{provider}</b>\n"
+                                    )
+                            except (TypeError, ValueError):
+                                market_line = ""
                             return (
                                 "✅ <b>Protected Exit</b>\n"
                                 + identity
                                 + f"Highest TP reached: <b>TP{protected_stage}</b>\n"
                                 + f"Final realized result: <b>{realized_text}</b>\n"
-                                + evidence
+                                + f"Exit: protected stop at entry <b>{entry_v:g}</b> | Original stop: <b>{sl_v:g}</b>\n"
+                                + market_line
                                 + timing
                             )
                         risk_pct = planned_pct if planned_pct > 0 else abs(actual_pct)
@@ -8011,7 +8258,12 @@ def run_bot() -> None:
                             + timing
                         )
 
-                    def _format_non_price_terminal_message(label: str, explanation: str) -> str:
+                    def _format_non_price_terminal_message(
+                        label: str,
+                        explanation: str,
+                        *,
+                        no_trade: bool = False,
+                    ) -> str:
                         outcome_meta = dict(getattr(oc, "meta", {}) or {})
                         closed_at = getattr(oc, "closed_at", None)
                         event_time = outcome_meta.get("outcome_event_time") or (
@@ -8031,10 +8283,16 @@ def run_bot() -> None:
                             else f"Provider: <b>{provider}</b>\n"
                         )
                         realized_r = getattr(oc, "r_multiple", None)
-                        result_line = (
-                            f"Recorded result: <b>{float(realized_r):+.2f}R</b>\n"
-                            if realized_r is not None else ""
-                        )
+                        if no_trade:
+                            result_line = (
+                                "Trade result: <b>No trade — entry never triggered</b>\n"
+                                "Realized R: <b>N/A</b>\n"
+                            )
+                        else:
+                            result_line = (
+                                f"Recorded result: <b>{float(realized_r):+.2f}R</b>\n"
+                                if realized_r is not None else ""
+                            )
                         highest_tp_text = f"TP{tp_level_num}" if tp_level_num else "None"
                         return (
                             f"{label}\n"
@@ -8069,6 +8327,7 @@ def run_bot() -> None:
                         msg = _format_non_price_terminal_message(
                             "⚪ <b>Entry Not Triggered</b>",
                             "The verified entry zone was not reached before the signal expired.",
+                            no_trade=True,
                         )
                     elif status in {"invalid", "invalidated", "cancel", "cancelled", "canceled"}:
                         notify = True
@@ -8090,6 +8349,33 @@ def run_bot() -> None:
                             current_market_price,
                         )
 
+                    if notify and msg and _env_bool("OUTCOME_WHY_LINE_ENABLED", True) and (
+                        status in {"sl", "partial_win", "partial_win_be"} or tp_level_num in (1, 2, 3)
+                    ):
+                        # Why it worked or failed, from the lessons of every resolved trade (ml/trade_review.py).
+                        try:
+                            import html as _html
+
+                            from ml.trade_review import load_snapshot_sync, review_trade
+
+                            _sd = dict(signal_data or {}) if isinstance(signal_data, dict) else {}
+                            _tp = _sd.get("take_profit")
+                            if isinstance(_tp, str):
+                                _tp = _tp.replace("[", "").replace("]", "").split(",")[0]
+                            elif isinstance(_tp, (list, tuple)):
+                                _tp = _tp[0] if _tp else None
+                            _review = review_trade({**_sd, "take_profit": _tp,
+                                                    "target": 1 if tp_level_num > 0 else 0}, load_snapshot_sync())
+                            _bits = []
+                            if _review.get("why"):
+                                _bits.append(("Why it worked: " if tp_level_num > 0 else "Why it failed: ")
+                                             + "; ".join(_review["why"][:2]))
+                            if _review.get("improve") and tp_level_num == 0:
+                                _bits.append("Next time: " + _review["improve"][0])
+                            if _bits:
+                                msg += "\n\n🧠 " + _html.escape(". ".join(_bits))[:400] + f"\n/why {ref}"
+                        except Exception:
+                            pass
                     if notify and msg:
                         eligible_count += 1
                         notification_id = None
@@ -8119,7 +8405,7 @@ def run_bot() -> None:
                                     await session.commit()
                                     return int(row.id) if claimed else None
 
-                            notification_id = run_sync(_claim_notification())
+                            notification_id = run_sync(_claim_notification(), timeout=15)
                             if not notification_id:
                                 logger.debug(
                                     "[outcome] notification already claimed/delivered ref=%s user=%s status=%s",
@@ -8140,7 +8426,7 @@ def run_bot() -> None:
                                     await mark_outcome_notification_delivered(session, int(notification_id))
                                     await session.commit()
 
-                            run_sync(_mark_notification_delivered(int(notification_id)))
+                            run_sync(_mark_notification_delivered(int(notification_id)), timeout=15)
                             sent_count += 1
                             _cycle_sent += 1
                         except Exception as e:
@@ -8156,7 +8442,7 @@ def run_bot() -> None:
                                             )
                                             await session.commit()
 
-                                    run_sync(_mark_notification_failed(int(notification_id), str(e)))
+                                    run_sync(_mark_notification_failed(int(notification_id), str(e)), timeout=15)
                                 except Exception:
                                     pass
                             failed_count += 1
@@ -8183,7 +8469,7 @@ def run_bot() -> None:
                                 await mark_outcome_notified(session, int(oid))
                                 await session.commit()
 
-                        run_sync(_mark(int(getattr(oc, 'id'))))
+                        run_sync(_mark(int(getattr(oc, 'id'))), timeout=15)
                     except Exception as e:
                         logger.debug(f"[outcome] Failed to mark outcome as handled: {e}")
                 else:
@@ -8381,7 +8667,8 @@ def run_bot() -> None:
             from db.models import User, MT5Execution
 
             async def _run() -> None:
-                now = datetime.now(timezone.utc)
+                # mt5_executions.executed_at is timestamp without time zone.
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
                 window_start = now - timedelta(hours=24)
                 async with get_session() as session:
                     users = (
@@ -8554,7 +8841,8 @@ def run_bot() -> None:
             stale_days = int(os.getenv("BROKER_RECONCILE_STALE_DAYS", "5") or 5)
 
             async def _run() -> None:
-                now = datetime.now(timezone.utc)
+                # executed_at/closed_at are timestamp without time zone: compare and store naive UTC.
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
                 cutoff = now - timedelta(days=stale_days)
                 grace_before = now - timedelta(minutes=grace_minutes)
 
@@ -8617,7 +8905,7 @@ def run_bot() -> None:
 
                     await session.commit()
 
-            run_sync(_run())
+            run_sync(_run(), timeout=300)
         except Exception as _br:
             logger.warning(f"[broker_reconcile] job failed: {_br}")
 
@@ -8664,7 +8952,7 @@ def run_bot() -> None:
                     )
                     await session.commit()
 
-            run_sync(_run())
+            run_sync(_run(), timeout=1800)
         except Exception as _oc:
             logger.warning(f"[orphan_cleanup] job failed: {_oc}")
 
@@ -8753,7 +9041,7 @@ def run_bot() -> None:
 
                     await session.commit()
 
-            run_sync(_run())
+            run_sync(_run(), timeout=1800)
         except Exception as _ib:
             logger.warning(f"[integrity_backfill] job failed: {_ib}")
 
@@ -8800,7 +9088,7 @@ def run_bot() -> None:
                     return list(dedup.values())
 
             try:
-                candidates = run_sync(_fetch_candidates())
+                candidates = run_sync(_fetch_candidates(), timeout=60)
             except Exception:
                 candidates = []
             if not candidates:
@@ -8837,21 +9125,12 @@ def run_bot() -> None:
 
                     print(f"[DEBUG][outcome] Evaluating signal {sig.signal_id} {asset} {tf} {direction}", flush=True)
 
+                    # Only the signal's own timeframe: another timeframe's bars
+                    # cannot show which level was touched first on this plan.
                     candles = get_candles(asset, tf)
                     if not candles:
-                        tf_order = ["1m", "5m", "15m", "1h", "4h", "1d"]
-                        alt_tfs = [t for t in tf_order if t != tf]
-                        for alt in alt_tfs:
-                            try:
-                                candles = get_candles(asset, alt)
-                                if candles:
-                                    break
-                            except Exception:
-                                candles = []
-                                continue
-                        if not candles:
-                            print(f"[DEBUG][outcome] No candles found for {asset} {tf}", flush=True)
-                            continue
+                        print(f"[DEBUG][outcome] No candles found for {asset} {tf}", flush=True)
+                        continue
 
                     created_ms = _ms(created_at)
                     filtered = []
@@ -8877,7 +9156,7 @@ def run_bot() -> None:
                         async def _get_prev():
                             async with get_session() as session:
                                 return await get_outcome_for_signal(session, str(sig.signal_id))
-                        prev = run_sync(_get_prev())
+                        prev = run_sync(_get_prev(), timeout=15)
                         if prev:
                             prev_status = str(getattr(prev, 'status', '') or '').lower()
                     except Exception:
@@ -8902,12 +9181,28 @@ def run_bot() -> None:
                     if status == "invalidated":
                         print(f"[DEBUG][outcome] Signal {sig.signal_id} invalidated: SL hit before entry", flush=True)
                     elif status == "missed":
+                        # "Entry not triggered" is final only once the signal has
+                        # expired. Until 8 Nov 2026 this scan wrote it whenever the
+                        # bars since creation had not touched entry, so a BCHUSDT 5m
+                        # signal delivered at 06:50 UTC on 4 Nov (expires in 24h) was
+                        # closed as "Entry Not Triggered" at 06:55.
+                        expires_at = getattr(sig, "expires_at", None)
+                        if not isinstance(expires_at, datetime):
+                            expires_at = created_at + timedelta(
+                                hours=float(os.getenv("OUTCOME_MISSED_ENTRY_FALLBACK_HOURS", "24") or 24)
+                            )
+                        if getattr(expires_at, "tzinfo", None) is not None:
+                            from datetime import timezone as _utc_tz
+
+                            expires_at = expires_at.astimezone(_utc_tz.utc).replace(tzinfo=None)
+                        if now < expires_at:
+                            continue
                         print(f"[DEBUG][outcome] Signal {sig.signal_id} missed: entry never touched", flush=True)
                     elif status is None:
                         continue
 
                     # Only progress outcome status, never duplicate or regress
-                    status_order = ["tp1", "tp2", "tp3", "tp", "sl"]
+                    status_order = ["tp1", "tp2", "partial_win_be", "tp3", "tp", "sl"]
                     if prev_status:
                         try:
                             prev_idx = status_order.index(prev_status) if prev_status in status_order else -1
@@ -8925,12 +9220,29 @@ def run_bot() -> None:
                     r_mult = None
                     pct = None
                     try:
-                        if risk > 0:
+                        if status == "partial_win_be":
+                            # Planned partial closes, remainder at entry: the same
+                            # accounting the realtime tracker books.
+                            from core.partial_exit_accounting import calculate_partial_exit_result
+
+                            partial = calculate_partial_exit_result(
+                                entry=entry, stop_loss=sl, take_profit=tp_levels, direction=direction,
+                                highest_tp=min(max_tp_hit, 2),
+                            )
+                            r_mult = float(partial.realized_r) if partial is not None else None
+                            pct = float(partial.realized_percent) if partial is not None else None
+                        elif status in {"missed", "invalidated"}:
+                            # No position was opened: no realized R or P/L.
+                            r_mult = None
+                            pct = None
+                        elif risk > 0:
                             if status.startswith("tp"):
                                 r_mult = reward / risk
                             else:
                                 r_mult = -1.0
-                        if status.startswith("tp"):
+                        if status in {"partial_win_be", "missed", "invalidated"}:
+                            pass
+                        elif status.startswith("tp"):
                             if direction == "long":
                                 pct = ((float(tp_exit) - entry) / entry) * 100.0
                             else:
@@ -8978,7 +9290,7 @@ def run_bot() -> None:
                             )
                             await session.commit()
                     try:
-                        run_sync(_write())
+                        run_sync(_write(), timeout=30)
                     except Exception as e:
                         print(f"[DEBUG][outcome] Exception writing outcome: {e}", flush=True)
 
@@ -9057,7 +9369,7 @@ def run_bot() -> None:
                         return out
 
                 try:
-                    due = run_sync(_fetch_due())
+                    due = run_sync(_fetch_due(), timeout=60)
                     logger.info(f"\U0001F4EC Free queue check: {len(due)} user(s) with due signals")
                 except Exception as e:
                     logger.error(f"Error fetching due signals: {e}", exc_info=True)
@@ -9195,7 +9507,7 @@ def run_bot() -> None:
                     return len(actions)
 
                 try:
-                    action_count = int(run_sync(_deliver_due(due)) or 0)
+                    action_count = int(run_sync(_deliver_due(due), timeout=540) or 0)
                     logger.info(f"\U0001F4BE Applied {action_count} queue action(s)")
                 except Exception as e:
                     logger.error(f"Error delivering/applying free summary actions: {e}", exc_info=True)
@@ -9231,7 +9543,7 @@ def run_bot() -> None:
                 except Exception as e:
                     logger.error(f"\u274C ML retrain failed: {e}", exc_info=True)
 
-            run_sync(_retrain())
+            run_sync(_retrain(), timeout=7200)
         except Exception as e:
             logger.error(f"Error in ML retrain job: {e}", exc_info=True)
 
@@ -9253,7 +9565,7 @@ def run_bot() -> None:
                     used = await count_active_vip_users(session, exclude_telegram_user_ids=exclude)
                     return used
 
-            used = run_sync(_check())
+            used = run_sync(_check(), timeout=60)
             vip_limit = int(os.getenv("VIP_SEAT_LIMIT", "15"))
             available = max(0, vip_limit - used)
             if available <= 0:
@@ -9315,7 +9627,7 @@ def run_bot() -> None:
                     row = rows.one_or_none()
                     return row
 
-            stats = run_sync(_fetch_vip_pnl())
+            stats = run_sync(_fetch_vip_pnl(), timeout=60)
             trades = int(getattr(stats, "trades", 0) or 0)
             total_pnl = float(getattr(stats, "total_pnl", 0.0) or 0.0)
             if trades == 0:
@@ -9539,7 +9851,7 @@ def run_bot() -> None:
 
                     return top_signals, top_vip, top_fantasy
 
-            top_signals, top_traders, top_fantasy = run_sync(_fetch_leaderboard())
+            top_signals, top_traders, top_fantasy = run_sync(_fetch_leaderboard(), timeout=60)
             if not top_signals and not top_traders and not top_fantasy:
                 return
 
@@ -9645,7 +9957,7 @@ def run_bot() -> None:
                     )
                     await session.commit()
 
-            run_sync(_expire())
+            run_sync(_expire(), timeout=1500)
         except Exception as exc:
             logger.debug(f"[expiry] expire_old_signals_job failed: {exc}")
 
@@ -9866,7 +10178,7 @@ def run_bot() -> None:
                         logger.debug("[ML] feature error: %s", fe)
                 return len(signals), approved, rejected, errors
 
-            total, approved, rejected, errors = run_sync(_scan())
+            total, approved, rejected, errors = run_sync(_scan(), timeout=840)
             threshold_label = f"{threshold:.2f}" if threshold is not None else "auto"
             logger.info(
                 "\U0001F916 [ML] Scan done \u2014 signals=%d  approved=%d  rejected=%d  "

@@ -1,5 +1,12 @@
+from core.app_url import public_app_base_url as _public_app_base_url
 from utils.timeutils import now_utc_naive
 import os
+
+
+def _plan_price(plan: str) -> int:
+	from core.plan_prices import price_ngn
+
+	return price_ngn(plan)
 import asyncio
 
 from telegram import Update
@@ -19,12 +26,7 @@ from core.command_limits import (
 	FREE_MIN_SCORE,
 	FREE_SIGNAL_DAILY_LIMIT,
 )
-from .admin_commands import admin_dashboard, admin_top_assets_command
-from .user_commands import start_command, status_command, account_command
-from .signal_commands import signals_command, proof_command
-from .account_commands import performance_command, history_command, apikey_command
-from .mt5_commands import mt5_link_command, mt5_status_command
-from .utils import tier_rank, _effective_tier, _public_guard
+from .utils import tier_rank
 from core.tier_policy import evaluate_command_access, tier_rank as canonical_tier_rank
 from core.signal_identity import signal_id_line
 from .command_resilience import safe_command_error
@@ -281,7 +283,7 @@ async def _get_live_vip_seat_state() -> tuple[int, int, bool]:
 
 
 def _vip_plan_line(*, MarkdownV2: bool, seats_left: int, sold_out: bool) -> str:
-	vip_price = int(os.getenv("VIP_MONTHLY_PRICE_NGN", os.getenv("VIP_PRICE_NGN", "40000")))
+	vip_price = _plan_price("VIP_MONTHLY")
 	price = f"₦{vip_price:,}"
 	if sold_out:
 		return f"💎 VIP Monthly — {price} \\| 🔴 VIP Sold Out" if MarkdownV2 else f"💎 VIP Monthly — {price} | 🔴 VIP Sold Out"
@@ -302,14 +304,14 @@ async def _build_plan_keyboard(user_id: int, *, include_navigation: bool) -> obj
 			rows.append([InlineKeyboardButton("💎 VIP Sold Out", callback_data="vip_sold_out")])
 			rows.append([InlineKeyboardButton("📋 Join VIP Waitlist", callback_data="vip_waitlist_join")])
 		else:
-			vip_price = int(os.getenv("VIP_MONTHLY_PRICE_NGN", os.getenv("VIP_PRICE_NGN", "40000")))
+			vip_price = _plan_price("VIP_MONTHLY")
 			vip_link = generate_paystack_link(user_id=user_id, price=vip_price, tier="VIP", duration="MONTHLY", duration_days=30)
 			if vip_link:
 				seat_label = "Open enrollment" if vip_seats_left < 0 else f"{vip_seats_left} left"
 				rows.append([InlineKeyboardButton(f"💎 VIP Monthly — ₦{vip_price:,} ({seat_label})", url=vip_link)])
-		prem_month_price = int(os.getenv("PREMIUM_MONTHLY_PRICE_NGN", "24000"))
-		prem_qtr_price = int(os.getenv("PREMIUM_QUARTERLY_PRICE_NGN", "56000"))
-		prem_year_price = int(os.getenv("PREMIUM_YEARLY_PRICE_NGN", "192000"))
+		prem_month_price = _plan_price("PREMIUM_MONTHLY")
+		prem_qtr_price = _plan_price("PREMIUM_QUARTERLY")
+		prem_year_price = _plan_price("PREMIUM_YEARLY")
 		prem_month = generate_paystack_link(user_id=user_id, price=prem_month_price, tier="PREMIUM", duration="MONTHLY", duration_days=30)
 		prem_qtr = generate_paystack_link(user_id=user_id, price=prem_qtr_price, tier="PREMIUM", duration="QUARTERLY", duration_days=90)
 		prem_year = generate_paystack_link(user_id=user_id, price=prem_year_price, tier="PREMIUM", duration="YEARLY", duration_days=365)
@@ -335,9 +337,9 @@ async def _compose_pricing_message(user_id: int) -> tuple[str, object | None]:
 
 	_, vip_seats_left, vip_sold_out = await _get_live_vip_seat_state()
 	vip_line = _vip_plan_line(MarkdownV2=False, seats_left=vip_seats_left, sold_out=vip_sold_out)
-	prem_month_price = int(os.getenv("PREMIUM_MONTHLY_PRICE_NGN", "24000"))
-	prem_qtr_price = int(os.getenv("PREMIUM_QUARTERLY_PRICE_NGN", "56000"))
-	prem_year_price = int(os.getenv("PREMIUM_YEARLY_PRICE_NGN", "192000"))
+	prem_month_price = _plan_price("PREMIUM_MONTHLY")
+	prem_qtr_price = _plan_price("PREMIUM_QUARTERLY")
+	prem_year_price = _plan_price("PREMIUM_YEARLY")
 	free_limit = get_entitlements("FREE").daily_signal_limit
 	premium_limit = get_entitlements("PREMIUM").daily_signal_limit
 	vip_limit = get_entitlements("VIP").daily_signal_limit
@@ -356,9 +358,9 @@ async def _compose_pricing_message(user_id: int) -> tuple[str, object | None]:
 async def _compose_upgrade_message(user_id: int) -> tuple[str, object | None]:
 	_, vip_seats_left, vip_sold_out = await _get_live_vip_seat_state()
 	vip_line = _vip_plan_line(MarkdownV2=False, seats_left=vip_seats_left, sold_out=vip_sold_out)
-	prem_month_price = int(os.getenv("PREMIUM_MONTHLY_PRICE_NGN", "24000"))
-	prem_qtr_price = int(os.getenv("PREMIUM_QUARTERLY_PRICE_NGN", "56000"))
-	prem_year_price = int(os.getenv("PREMIUM_YEARLY_PRICE_NGN", "192000"))
+	prem_month_price = _plan_price("PREMIUM_MONTHLY")
+	prem_qtr_price = _plan_price("PREMIUM_QUARTERLY")
+	prem_year_price = _plan_price("PREMIUM_YEARLY")
 	msg = upgrade_message(
 		premium_month_price=prem_month_price,
 		premium_quarter_price=prem_qtr_price,
@@ -977,8 +979,12 @@ async def _compose_status_message(user_id: int) -> tuple[str, object | None]:
 	except Exception:
 		pass
 
-	limits = {"free": 3, "premium": 20, "vip": "∞", "owner": "∞", "admin": "∞"}
-	limit = limits.get(tier, 3)
+	# The canonical policy the delivery gate and the web plan view also use.
+	try:
+		from core.tier_policy import get_entitlements
+		limit = get_entitlements(tier).daily_signal_limit
+	except Exception:
+		limit = "?"
 
 	tier_emoji = {"free": "🆓", "premium": "⭐", "vip": "👑", "owner": "🔧", "admin": "🔧"}.get(tier, "🆓")
 
@@ -1025,67 +1031,114 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def account_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 	"""Alias for /status with dynamic tier menu."""
 	return await status_command(update, context)
+def _developer_destination_host(url: object) -> str:
+	"""Scheme and host only: webhook paths and queries can carry secrets."""
+	from urllib.parse import urlsplit
 
-import os
-import sys
-
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'web')))
-try:
-	from web.api import generate_api_key
-except Exception:
-	generate_api_key = lambda: "demo-key"
-
-
-async def _rotate_api_token_for_user(user_id: int, ttl_days: int = 30) -> str:
-	from datetime import datetime, timedelta
-	from db.session import get_session
-	from db.repository import create_api_token
-	token = generate_api_key()
-	expires = now_utc_naive() + timedelta(days=max(1, min(int(ttl_days), 365)))
-	async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
-		await create_api_token(
-			session,
-			telegram_user_id=int(user_id),
-			raw_token=str(token),
-			scope="signals:read",
-			expires_at=expires,
-		)
-		await session.commit()
-	return str(token)
+	try:
+		parts = urlsplit(str(url or ""))
+	except ValueError:
+		return "(invalid URL)"
+	return f"{parts.scheme}://{parts.hostname}" if parts.scheme and parts.hostname else "(invalid URL)"
 
 
-async def _get_existing_api_token_meta(user_id: int):
-	from db.session import get_session
+async def _developer_access_snapshot(telegram_user_id: int, username: str | None, tier: str) -> dict:
+	"""Read-only developer-access metadata from the stores the web Developer view uses."""
+	from sqlalchemy import text
+	from core.tier_policy import evaluate_feature_access
 	from db.repository import get_latest_active_api_token_meta
-	async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
-		meta = await get_latest_active_api_token_meta(session, telegram_user_id=int(user_id))
+	from services.platform.identity import ensure_telegram_user
+
+	rest_api = evaluate_feature_access(tier, "rest_api")
+	webhooks = evaluate_feature_access(tier, "outbound_webhooks")
+	snapshot: dict = {
+		"rest_api_allowed": rest_api.allowed,
+		"webhooks_allowed": webhooks.allowed,
+		"required_tier": rest_api.required_tier.value,
+		"api_keys": [],
+		"webhooks": [],
+		"legacy_token": None,
+	}
+	async with get_session(priority="interactive", label="telegram.developer_access") as session:
+		uid = await ensure_telegram_user(session, telegram_user_id=int(telegram_user_id), username=username)
+		snapshot["legacy_token"] = await get_latest_active_api_token_meta(session, telegram_user_id=int(telegram_user_id))
+		if rest_api.allowed:
+			snapshot["api_keys"] = [dict(row) for row in (await session.execute(text(
+				"SELECT name,key_prefix,scopes,expires_at,last_used_at FROM api_keys "
+				"WHERE user_id=:uid AND active IS TRUE AND revoked_at IS NULL "
+				"AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY created_at DESC LIMIT 10"
+			), {"uid": uid})).mappings().all()]
+		if webhooks.allowed:
+			snapshot["webhooks"] = [dict(row) for row in (await session.execute(text(
+				"SELECT url,subscribed_events FROM webhook_endpoints "
+				"WHERE user_id=:uid AND active IS TRUE ORDER BY created_at DESC LIMIT 10"
+			), {"uid": uid})).mappings().all()]
 		await session.commit()
-	return meta
+	return snapshot
+
+
+def _short_date(value: object) -> str:
+	text_value = str(value or "").strip()
+	return text_value[:10] if text_value else "never"
+
 
 @require_tier("PREMIUM")
 async def apikey_command(update, context) -> None:
+	"""Show developer-access metadata only; keys and webhooks are created on the authenticated web app.
+
+	Reads the same api_keys and webhook_endpoints rows as the web Developer
+	view, with the same plan features. Secrets are never stored readable and
+	are never shown here.
+	"""
 	if update.effective_user is None or update.message is None:
 		return
-	user_id = update.effective_user.id
-	args = context.args or []
-	if args and args[0].lower() == "regenerate":
-		key = await _rotate_api_token_for_user(int(user_id), ttl_days=30)
-		await update.message.reply_text(f"🔑 Your new API key: {key}\nKeep it secret. Use it with the /signals API endpoint.")
+	user_id = int(update.effective_user.id)
+	base_url = str(
+		os.getenv("APP_BASE_URL")
+		or os.getenv("WEB_APP_URL")
+		or "https://signalrank.criloxsolutions.com"
+	).rstrip("/")
+	manage_url = f"{base_url}/app/settings"
+	try:
+		snapshot = await _developer_access_snapshot(
+			user_id, getattr(update.effective_user, "username", None), _effective_tier(user_id)
+		)
+	except Exception as exc:
+		await update.message.reply_text(safe_command_error("Could not load your developer access.", exc))
 		return
-	meta = await _get_existing_api_token_meta(int(user_id))
-	if meta is None:
-		key = await _rotate_api_token_for_user(int(user_id), ttl_days=30)
-		await update.message.reply_text(f"🔑 Your API key: {key}\nUse it with the /signals API endpoint. Send /apikey regenerate to rotate.")
-		return
-	prefix = str(meta.get("token_prefix") or "")
-	exp = str(meta.get("expires_at") or "unknown")
-	await update.message.reply_text(
-		f"🔑 Active API key exists.\n"
-		f"Prefix: <code>{prefix}</code>\n"
-		f"Expires: <code>{exp}</code>\n\n"
-		f"Use /apikey regenerate to rotate and receive a new full key.",
-		parse_mode="HTML",
+
+	lines = ["🔐 Developer access"]
+	if not snapshot["rest_api_allowed"]:
+		lines.append(
+			f"Scoped API keys and signed webhooks need the {snapshot['required_tier'].title()} plan. "
+			"Compare plans with /tiers."
+		)
+	else:
+		keys = snapshot["api_keys"]
+		lines.append(f"\nAPI keys ({len(keys)} active):" if keys else "\nNo active API keys.")
+		for key in keys:
+			scopes = ", ".join(str(scope) for scope in (key.get("scopes") or [])) or "none"
+			lines.append(
+				f"• {str(key.get('name') or 'unnamed')[:40]} — {key.get('key_prefix')} — scopes: {scopes}\n"
+				f"  expires {_short_date(key.get('expires_at'))} — last used {_short_date(key.get('last_used_at'))}"
+			)
+	if snapshot["webhooks_allowed"]:
+		hooks = snapshot["webhooks"]
+		lines.append(f"\nWebhooks ({len(hooks)} active):" if hooks else "\nNo active webhooks.")
+		for hook in hooks:
+			events = ", ".join(str(event) for event in (hook.get("subscribed_events") or [])) or "none"
+			lines.append(f"• {_developer_destination_host(hook.get('url'))} — events: {events}")
+	legacy = snapshot["legacy_token"]
+	if legacy:
+		lines.append(
+			f"\nLegacy v1 token: prefix {legacy.get('token_prefix')}, expires {_short_date(legacy.get('expires_at'))}"
+		)
+	lines.append(
+		"\nCreate, rotate or revoke keys and webhooks only in the authenticated web app "
+		f"(recent sign-in required; secrets are shown once): {manage_url}"
 	)
+	await update.message.reply_text("\n".join(lines))
+
 # Basic translation dictionary
 TRANSLATIONS: dict[str, dict[str, str]] = {
 	"en": {
@@ -1594,7 +1647,7 @@ async def asset_capability_command(update: Update, context: ContextTypes.DEFAULT
 
     spec = resolve_asset_spec(symbol)
     try:
-        session_status = get_market_session_status(spec.symbol)
+        session_status = get_market_session_status(spec.canonical_symbol)
         status = getattr(session_status, "reason", None) or ("open" if session_status.is_open else "closed")
     except Exception as exc:
         status = f"error:{type(exc).__name__}"
@@ -1602,7 +1655,7 @@ async def asset_capability_command(update: Update, context: ContextTypes.DEFAULT
         "Asset Capability",
         "",
         f"Requested: {symbol}",
-        f"Canonical: {spec.symbol}",
+        f"Canonical: {spec.canonical_symbol}",
         f"Class: {spec.asset_class}",
         f"Subtype: {spec.subtype}",
         f"Timezone: {spec.timezone}",
@@ -1640,8 +1693,8 @@ async def asset_class_test_command(update: Update, context: ContextTypes.DEFAULT
     if not specs:
         await update.message.reply_text(f"No canonical assets are registered for class {requested}.")
         return
-    actionable = [spec.symbol for spec in specs if spec.actionable]
-    analysis_only = [spec.symbol for spec in specs if spec.analysis_only]
+    actionable = [spec.canonical_symbol for spec in specs if spec.actionable]
+    analysis_only = [spec.canonical_symbol for spec in specs if spec.analysis_only]
     await update.message.reply_text(
         "Asset Class Test\n\n"
         f"Class: {requested}\n"
@@ -1766,10 +1819,10 @@ async def owner_test_delivery_command(update: Update, context: ContextTypes.DEFA
     if spec.asset_class == "unknown":
         await update.message.reply_text("Unknown asset. The test was blocked before Telegram delivery.")
         return
-    logger.info("[test_delivery_reserved] user=%s asset=%s", user_id, spec.symbol)
+    logger.info("[test_delivery_reserved] user=%s asset=%s", user_id, spec.canonical_symbol)
     message = (
         "TEST — NOT A TRADING SIGNAL\n\n"
-        f"Asset: {spec.symbol}\n"
+        f"Asset: {spec.canonical_symbol}\n"
         "Purpose: Telegram infrastructure and acknowledgement test only.\n"
         "No trade, signal, subscription, performance or broker record is created."
     )
@@ -1779,7 +1832,7 @@ async def owner_test_delivery_command(update: Update, context: ContextTypes.DEFA
         logger.info(
             "[telegram_send_ok] kind=infrastructure_test user=%s asset=%s message_id=%s",
             user_id,
-            spec.symbol,
+            spec.canonical_symbol,
             message_id,
         )
         try:
@@ -1788,7 +1841,7 @@ async def owner_test_delivery_command(update: Update, context: ContextTypes.DEFA
                 f"delivery_test:{user_id}:{message_id}",
                 _json.dumps({
                     "kind": "infrastructure_test",
-                    "asset": spec.symbol,
+                    "asset": spec.canonical_symbol,
                     "telegram_user_id": user_id,
                     "telegram_message_id": message_id,
                     "sent_ok": True,
@@ -1799,9 +1852,9 @@ async def owner_test_delivery_command(update: Update, context: ContextTypes.DEFA
             logger.info("[delivery_proof_write] kind=infrastructure_test message_id=%s", message_id)
         except Exception as store_exc:
             logger.warning("[test_delivery_receipt_store_failed] error=%s", type(store_exc).__name__)
-        logger.info("[test_delivery_completed] user=%s asset=%s", user_id, spec.symbol)
+        logger.info("[test_delivery_completed] user=%s asset=%s", user_id, spec.canonical_symbol)
     except Exception as exc:
-        logger.exception("[test_delivery_failed] user=%s asset=%s", user_id, spec.symbol)
+        logger.exception("[test_delivery_failed] user=%s asset=%s", user_id, spec.canonical_symbol)
         await update.message.reply_text(safe_command_error("Infrastructure test failed.", exc))
 
 
@@ -1862,7 +1915,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 					for field_name in current.__dataclass_fields__
 				})
 				valid_update = True
-				if cmd in {"scalp", "scalper", "day", "swing", "position", "all"}:
+				if cmd in {"scalp", "scalper", "day", "swing", "position", "flip", "flipper", "all"}:
 					next_prefs.trade_profile = normalize_trade_profile(cmd, default="all")
 				elif cmd == "risk" and len(args) >= 2:
 					next_prefs.risk_profile = normalize_risk_profile(args[1])
@@ -2368,10 +2421,8 @@ async def reports_command(update, context) -> None:
 	)
 
 # --------- REFERRAL LEADERBOARD & REWARDS ---------
-from db.session import get_session
 from db.pg_features import get_or_create_user
 from db.models import Outcome, ReferralReward, ReferralAttribution, Signal, Subscription, User
-import asyncio
 
 async def referral_leaderboard_command(update, context) -> None:
 	if await _public_guard(update):
@@ -2706,7 +2757,7 @@ async def admin_top_strategies_command(update, context) -> None:
 		await update.message.reply_text("Database unavailable.")
 		return
 
-	cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+	cutoff = now_utc_naive() - timedelta(days=30)  # signals.created_at is naive UTC
 	async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
 		res = await session.execute(
 			select(Signal.strategy_name, func.count(Signal.signal_id))
@@ -3038,10 +3089,21 @@ async def notify_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 		logger.exception("[notify] preference update failed user=%s", user_id)
 		await update.message.reply_text(safe_command_error("Could not update notification preferences.", exc))
 # --------- FEEDBACK COMMAND ---------
-from .feedback import feedback_store
+_FEEDBACK_USAGE = (
+	"Usage: /feedback <signal_ref> <1-5|issue> [comment]\n"
+	"Issues: stale, bad_setup, wrong_levels, wrong_outcome, late_delivery, duplicate, unclear, other\n"
+	"Example: /feedback SIG-1a2b3c4d wrong_outcome TP1 was hit before SL"
+)
+
+
 @require_tier("PREMIUM")
 async def feedback_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-	"""Allow non-free users to rate a signal or report an issue. Usage: /feedback <signal_ref> <rating|issue> [comment]"""
+	"""Rate a received signal or report an issue. Usage: /feedback <signal_ref> <1-5|issue> [comment]
+
+	Records through the same delivery-scoped service as the web app, so the
+	feedback reaches the canonical account ledger, and only for a signal this
+	person actually received.
+	"""
 	if await _public_guard(update):
 		return
 	if update.effective_user is None or update.message is None:
@@ -3053,52 +3115,52 @@ async def feedback_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 		return
 	args: list[str] = context.args or []
 	if len(args) < 2:
-		await update.message.reply_text("Usage: /feedback <signal_ref> <rating|issue> [comment]")
+		await update.message.reply_text(_FEEDBACK_USAGE)
 		return
-	signal_ref: str = str(args[0]).strip()
 	rating_or_issue: str = str(args[1]).strip().lower()
-	comment: str | None = " ".join(args[2:]).strip() if len(args) > 2 else None
+	comment: str | None = " ".join(args[2:]).strip() or None
+	rating: int | None = int(rating_or_issue) if rating_or_issue.isdigit() else None
+	issue: str | None = None if rating is not None else rating_or_issue
 
-	# Accept rating as 1-5 or issue as text
-	rating = None
-	issue = None
-	if rating_or_issue.isdigit() and 1 <= int(rating_or_issue) <= 5:
-		rating = int(rating_or_issue)
-	else:
-		issue: str = rating_or_issue
+	from services.platform.identity import ensure_telegram_user
+	from services.platform.signal_feedback import FeedbackRejected, record_signal_feedback
 
-	# Optionally: resolve signal_id from short ref (first 8 chars)
-	signal_id = None
 	try:
-		from db.session import get_session, get_engine_for_event_loop
-		if get_engine_for_event_loop() is not None:
-			from db.pg_features import get_signal_id_by_short_ref
-			async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
-				signal_id = await get_signal_id_by_short_ref(session, signal_ref)
-	except Exception:
-		pass
-	if not signal_id:
-		signal_id: str = signal_ref  # fallback: use as-is
-
-	feedback_store.add_feedback(user_id, signal_id, rating=rating, issue=issue, comment=comment)
-	await update.message.reply_text("✅ Feedback received. Thank you!")
-
-	# Optionally flush feedback every 10 submissions
-	if len(feedback_store.get_feedback(signal_id)) % 10 == 0:
-		feedback_store.flush()
+		async with get_session(priority="interactive", label="telegram.signal_feedback") as session:
+			canonical_id = await ensure_telegram_user(
+				session,
+				telegram_user_id=int(user_id),
+				username=getattr(update.effective_user, "username", None),
+			)
+			try:
+				result = await record_signal_feedback(
+					session,
+					user_id=canonical_id,
+					signal_ref=args[0],
+					rating=rating,
+					issue=issue,
+					comment=comment,
+					source="telegram",
+				)
+			except FeedbackRejected as exc:
+				await session.rollback()
+				reason = exc.public_message
+				await update.message.reply_text(f"⚠️ {reason}. Nothing was recorded.\n\n{_FEEDBACK_USAGE}")
+				return
+			await session.commit()
+	except Exception as exc:
+		await update.message.reply_text(safe_command_error("Could not record your feedback.", exc))
+		return
+	await update.message.reply_text(
+		f"✅ Feedback recorded for SIG-{str(result['signal_id'])[:8]}. Thank you!"
+	)
 
 # /pricing command
-import os
 import logging
-import inspect
 import socket
 import random
 from datetime import datetime, timezone
 
-from telegram import Update
-from telegram.ext import ContextTypes
-
-from core.redis_state import KillSwitchState, state
 from .access import resolve_user_tier
 
 
@@ -3832,7 +3894,8 @@ async def proof_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 		from db.models import Signal, Outcome
 		from telegram import InlineKeyboardMarkup, InlineKeyboardButton
 
-		cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+		# signals.created_at is timestamp without time zone: bind naive UTC.
+		cutoff = now_utc_naive() - timedelta(days=30)
 		tp_statuses = {"tp", "tp1", "tp2", "tp3"}
 		loss_statuses = {"sl"}
 
@@ -4091,7 +4154,7 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 	# Postgres-backed lookup (required for per-user delivery protection)
 	try:
-		from db.session import get_engine_for_event_loop, get_session
+		from db.session import get_engine_for_event_loop
 		engine = get_engine_for_event_loop()
 		if engine is None:
 			raise RuntimeError("Postgres not configured")
@@ -4237,6 +4300,42 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 				sig_dict["entry_status"] = entry_status
 				sig_dict["current_price"] = price
 				sig_dict["distance_pct"] = distance_pct
+		# Where the trade really stands, from the lifecycle record first
+		# (services.trade_status). Owner, 8 Nov 2026: a trade whose entry had
+		# triggered still read "Awaiting entry", because this view guessed from
+		# the distance between price and entry, and a 'pending' outcome row was
+		# reported as a completed outcome.
+		trade = None
+		try:
+			from db.models import SignalLifecycle as _Lifecycle
+			from db.session import get_session as _lc_session
+			from services.trade_status import describe_trade, trade_status_line
+			from sqlalchemy import select as _lc_select
+
+			async with _lc_session(priority="interactive", label="position.lifecycle", timeout_seconds=5) as _lcs:
+				_lc = (await _lcs.execute(
+					_lc_select(_Lifecycle).where(_Lifecycle.signal_id == str(getattr(sig, "signal_id", "") or ""))
+				)).scalars().first()
+			trade = describe_trade(
+				lifecycle_state=getattr(_lc, "state", None),
+				outcome_status=getattr(oc, "status", None) if oc is not None else None,
+				canonical_outcome=getattr(oc, "canonical_outcome", None) if oc is not None else None,
+				r_multiple=getattr(oc, "r_multiple", None) if oc is not None else None,
+				pnl_pct=getattr(oc, "percent", None) if oc is not None else None,
+				highest_tp_hit=getattr(_lc, "highest_tp_hit", None),
+				entry=entry, stop_loss=sl, take_profit=sig_dict.get("take_profit"),
+				direction=sig_dict.get("direction"),
+			)
+			if trade.source != "none":
+				position_lines.append(f"📍 Trade status: {trade_status_line(trade)}")
+				if trade.entry_triggered or trade.closed:
+					sig_dict["entry_status"] = "TRIGGERED"
+		except Exception as _lc_err:
+			import logging
+			logging.getLogger(__name__).debug(f"position lifecycle status unavailable: {_lc_err}")
+			trade = None
+		if oc is not None and trade is not None and not trade.closed:
+			oc = None  # an open or pending projection is not a completed outcome
 		if oc is not None:
 			status: str = str(getattr(oc, "status", "") or "").lower()
 			r: os.Any | None = getattr(oc, "r_multiple", None)
@@ -4267,6 +4366,8 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 					position_lines.append(f"✅ Entry Status: At entry zone ({distance_pct:+.2f}%)")
 				elif entry_status == "PENDING_ENTRY":
 					position_lines.append(f"⏳ Entry Status: Awaiting entry ({distance_pct:+.2f}%)")
+				elif entry_status == "TRIGGERED":
+					pass  # stated by the trade status line above
 				else:
 					position_lines.append(f"❓ Entry Status: Unknown")
 				position_lines.append(f"Current price: {current_price:.6g}")
@@ -4361,7 +4462,9 @@ async def outcome_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 			engine = get_engine_for_event_loop()
 			if engine is None:
 				raise RuntimeError("Postgres not configured")
-			cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+			# Naive UTC: the outcome/signal timestamps are timestamp without time
+			# zone and asyncpg refuses an aware datetime for them.
+			cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).replace(tzinfo=None)
 			recorded_at_expr = func.coalesce(Outcome.closed_at, Outcome.opened_at, Signal.created_at)
 			async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
 				user_row = (
@@ -4433,7 +4536,6 @@ async def outcome_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 			return
 
 	try:
-		from db.session import get_engine_for_event_loop, get_session
 		engine = get_engine_for_event_loop()
 		if engine is None:
 			raise RuntimeError("Postgres not configured")
@@ -5251,7 +5353,6 @@ async def recap_command(update, context):
 	user_id = update.effective_user.id
 	# Postgres-first recap (delivery-based)
 	try:
-		from db.session import get_engine_for_event_loop, get_session
 		engine = get_engine_for_event_loop()
 		if engine is not None:
 			from db.pg_features import get_weekly_recap_stats
@@ -5327,13 +5428,7 @@ async def app_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                 display_name=display_name,
             )
             await session.commit()
-        base_url = str(
-            os.getenv("RAILWAY_PUBLIC_DOMAIN")
-            or os.getenv("APP_BASE_URL")
-            or os.getenv("STAGING_APP_BASE_URL")
-            or os.getenv("WEBHOOK_BASE_URL")
-            or ""
-        ).rstrip("/")
+        base_url = _public_app_base_url().rstrip("/")
         if base_url and not base_url.startswith(("http://", "https://")):
             base_url = f"https://{base_url}"
         if not base_url:
@@ -5573,7 +5668,6 @@ async def start_command(update, context):
 	upgrade_notice = None
 	logger.info("[/start] user_id=%s — opening DB session", user_id)
 	try:
-		from db.session import get_engine_for_event_loop, get_session
 		engine = get_engine_for_event_loop()
 		if engine is not None:
 			from db.models import User
@@ -5908,6 +6002,41 @@ async def faq_command(update, context) -> None:
 		await update.message.reply_text(msg)
 
 # /disclaimer message
+async def track_record_command(update, context) -> None:
+	"""Live record of delivered signals, misses included (9 Nov 2026; same data as /track-record on the site)."""
+	if update.message is None:
+		return
+	try:
+		from db.session import get_session
+		from services.public_track_record import cached_track_record, weekly_scorecard_text
+
+		record = await cached_track_record(lambda: get_session(label="tg.track_record", timeout_seconds=10.0))
+		lines = [weekly_scorecard_text(record), "", "Latest closed calls:"]
+		for row in (record.get("recent") or [])[:10]:
+			r = row.get("r")
+			lines.append(f"• {row.get('asset')} {str(row.get('direction') or '').upper()} {row.get('timeframe')}: "
+			             f"{row.get('outcome')} {'' if r is None else f'{r:+.2f}R'}")
+		try:
+			# Today's top-ranked setups, no levels (10 Nov 2026; same list as the site).
+			from services.daily_teaser import daily_top, teaser_text
+
+			async with get_session(label="tg.daily_top", timeout_seconds=10.0) as session:
+				top = await daily_top(session)
+				await session.rollback()
+			teaser = teaser_text(top)
+			if teaser:
+				lines += ["", teaser.split("\n\nScores rank")[0]]
+		except Exception:
+			pass
+		from core.app_url import public_app_base_url
+		base = public_app_base_url()
+		if base:
+			lines.append(f"\nFull record: {base}/track-record")
+		await update.message.reply_text("\n".join(lines)[:3900])
+	except Exception as exc:
+		await update.message.reply_text(safe_command_error("The track record is unavailable right now.", exc))
+
+
 async def disclaimer_command(update, context) -> None:
 	if await _public_guard(update):
 		return
@@ -6051,97 +6180,106 @@ async def performance_command(update, context) -> None:
 	await update.message.reply_text("\n".join(lines))
 
 
+_QUALITY_DIMENSION_LABELS = (
+	("strategy", "strategy"),
+	("asset", "instrument"),
+	("timeframe", "timeframe"),
+	("layer", "pipeline layer"),
+)
+_QUALITY_BUCKET_LABELS = (
+	("score", "score"),
+	("ml", "ML"),
+	("news", "news"),
+	("stale", "stale"),
+	("slippage", "slippage"),
+	("other", "other"),
+)
+
+
+def _format_quality_report(report: dict, *, per_dimension: int = 3) -> str:
+	"""Render the shared decision-quality report for a Telegram message."""
+	hours = int(report.get("window_hours") or 24)
+	issued = int(report.get("issued") or 0)
+	rejected = int(report.get("rejected_or_skipped") or 0)
+	if issued == 0 and rejected == 0:
+		return (
+			f"🧪 Quality (last {hours}h)\n\n"
+			"No quality decisions were recorded in this window. A running engine records "
+			"rejections even when it issues nothing, so an empty window usually means the "
+			"signal engine did not run, not that markets were quiet."
+		)
+	rate = report.get("acceptance_rate")
+	buckets = dict(report.get("reject_buckets") or {})
+	lines = [
+		f"🧪 Quality (last {hours}h)",
+		"",
+		f"Issued: {issued}",
+		f"Rejected/Skipped: {rejected}",
+		f"Acceptance rate: {float(rate or 0.0) * 100:.1f}%",
+		"",
+		"Reject buckets:",
+	]
+	lines += [f"- {label}: {int(buckets.get(key) or 0)}" for key, label in _QUALITY_BUCKET_LABELS]
+	top = [item for item in (report.get("top_reasons") or []) if str(item.get("reason") or "")][:3]
+	if top:
+		lines += ["", "Top reject reasons:"]
+		lines += [f"- {str(item['reason'])[:70]}: {int(item.get('rows') or 0)}" for item in top]
+	breakdowns = dict(report.get("breakdowns") or {})
+	for key, label in _QUALITY_DIMENSION_LABELS:
+		items = list(breakdowns.get(key) or [])[: max(1, int(per_dimension))]
+		if not items:
+			continue
+		lines += ["", f"Most rejected by {label}:"]
+		for item in items:
+			share = item.get("acceptance_rate")
+			accepted = f" ({float(share) * 100:.0f}% accepted)" if share is not None else ""
+			lines.append(
+				f"- {str(item.get('value') or '')[:40]}: {int(item.get('rejected_or_skipped') or 0)} rejected / "
+				f"{int(item.get('issued') or 0)} issued{accepted}"
+			)
+	lines += ["", "Full tables: Markets → Signal quality gate in the web app. Usage: /quality [hours 1-168]"]
+	return "\n".join(lines)
+
+
 @require_tier("PREMIUM")
 async def quality_command(update, context) -> None:
+	"""Decision quality with the same breakdowns as the web Quality view."""
 	if await _public_guard(update):
 		return
 	if update.message is None:
 		return
+	args = list(getattr(context, "args", None) or [])
+	hours = 24
+	if args:
+		raw = str(args[0]).strip().lower().rstrip("h")
+		if not raw.isdigit() or not 1 <= int(raw) <= 168:
+			await update.message.reply_text("Usage: /quality [hours 1-168]")
+			return
+		hours = int(raw)
 
 	try:
-		from datetime import datetime, timedelta
-		from collections import Counter
-		from sqlalchemy import text
-		from db.session import get_session
+		from services.platform.decision_quality import decision_quality_report
 
-		cutoff = now_utc_naive() - timedelta(hours=24)
-		rows = []
-		async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
-			res = await session.execute(
-				text(
-					"""
-					SELECT decision, COALESCE(reason, '') AS reason, COUNT(*) AS c
-					FROM decision_log
-					WHERE created_at >= :cutoff
-					GROUP BY decision, reason
-					"""
-				),
-				{"cutoff": cutoff},
-			)
-			rows = list(res.fetchall() or [])
-			await session.commit()
-
-		if not rows:
-			await update.message.reply_text(
-				"Quality (last 24h)\n\nNo decision data yet. Check again after more cycles.",
-			)
-			return
-
-		issued = 0
-		rejected = 0
-		cats = Counter()
-		top_reasons = Counter()
-
-		for decision, reason, c in rows:
-			cnt = int(c or 0)
-			d = str(decision or "").lower()
-			r = str(reason or "").lower()
-
-			if d == "issued":
-				issued += cnt
-			if d in {"rejected", "skipped"}:
-				rejected += cnt
-				top_reasons[r or "(empty)"] += cnt
-				if "slippage" in r:
-					cats["slippage"] += cnt
-				elif "stale" in r:
-					cats["stale"] += cnt
-				elif "news" in r:
-					cats["news"] += cnt
-				elif "ml" in r:
-					cats["ml"] += cnt
-				elif "score" in r:
-					cats["score"] += cnt
-				else:
-					cats["other"] += cnt
-
-		total = issued + rejected
-		accept_rate = (issued / total * 100.0) if total > 0 else 0.0
-		top_lines = []
-		for reason, cnt in top_reasons.most_common(3):
-			if not reason:
-				continue
-			top_lines.append(f"- {reason[:70]}: {cnt}")
-
-		msg = (
-			"🧪 Quality (last 24h)\n\n"
-			f"Issued: {issued}\n"
-			f"Rejected/Skipped: {rejected}\n"
-			f"Acceptance rate: {accept_rate:.1f}%\n\n"
-			"Reject buckets:\n"
-			f"- score: {int(cats.get('score', 0))}\n"
-			f"- ML: {int(cats.get('ml', 0))}\n"
-			f"- news: {int(cats.get('news', 0))}\n"
-			f"- stale: {int(cats.get('stale', 0))}\n"
-			f"- slippage: {int(cats.get('slippage', 0))}\n"
-			f"- other: {int(cats.get('other', 0))}"
-		)
-		if top_lines:
-			msg += "\n\nTop reject reasons:\n" + "\n".join(top_lines)
-
-		await update.message.reply_text(msg)
+		async with get_session(priority="interactive", label="telegram.quality") as session:
+			report = await decision_quality_report(session, hours=hours)
+			await session.rollback()
+		await update.message.reply_text(_format_quality_report(report))
 	except Exception as exc:
 		await update.message.reply_text(safe_command_error("Could not build the quality report.", exc))
+
+
+def _claude_status_line() -> str:
+	try:
+		from services.claude_ai import provider_status as _claude_status
+		c = _claude_status()
+	except Exception:
+		return "unavailable"
+	if not c.get("configured"):
+		return "not configured (ANTHROPIC_API_KEY)"
+	text = f"{c.get('model')} · effort {c.get('effort')} · {c.get('calls_this_hour')}/{c.get('max_calls_per_hour')} calls this hour"
+	if c.get("circuit_open_seconds"):
+		text += f" · paused {c.get('circuit_reason')} {c.get('circuit_open_seconds')}s"
+	return text
 
 
 async def ai_status_command(update, context) -> None:
@@ -6167,6 +6305,7 @@ async def ai_status_command(update, context) -> None:
 			f"OpenAI configured: {'yes' if status.get('configured') else 'no'}",
 			f"OpenAI available: {'yes' if status.get('available') else 'no'}",
 			f"Gemini fallback configured: {'yes' if gemini_configured else 'no'}",
+			f"Claude reviewer: {_claude_status_line()}",
 			f"Signal model: {status.get('signal_model', 'n/a')}",
 			f"Deep model: {status.get('deep_model', 'n/a')}",
 			f"Responses API: {'enabled' if status.get('responses_api') else 'off'}",
@@ -6180,6 +6319,7 @@ async def ai_status_command(update, context) -> None:
 		if not status.get("configured"):
 			lines += [
 				"",
+				"Claude reviews signals while OpenAI is missing: add ANTHROPIC_API_KEY as a server secret.",
 				"To connect OpenAI, add OPENAI_API_KEY as a Railway secret and redeploy.",
 				"Do not paste the API key into Telegram or chat logs.",
 			]
@@ -6522,72 +6662,36 @@ async def gemini_predict_command(update, context) -> None:
 @require_tier("PREMIUM")
 async def stats_command(update, context) -> None:
 	user_id = update.effective_user.id
-	# Postgres-first
 	try:
 		from db.session import get_engine_for_event_loop, get_session
-		engine = get_engine_for_event_loop()
-		if engine is not None:
+		if get_engine_for_event_loop() is not None:
 			from db.pg_features import get_weekly_recap_stats, list_signals_sent_today
-			from sqlalchemy import select as _sel_s, func as _func_s
-			from db.models import Outcome as _Out, Signal as _Sig_s, SignalDelivery as _Deliv, User as _U_s
+			from sqlalchemy import select as _sel_s
+			from db.models import User as _U_s
+			from services.performance_ledger import format_ledger_summary_lines, ledger_summary
 			async with get_session(priority="interactive", label="signalrank_telegram_commands") as session:
 				week = await get_weekly_recap_stats(session, int(user_id))
 				today_rows: list = await list_signals_sent_today(session, int(user_id))
-				# Fetch outcomes for signals delivered to this user (via SignalDelivery join)
-				try:
-					_u_res = await session.execute(
-						_sel_s(_U_s).where(_U_s.telegram_user_id == int(user_id))
-					)
-					_u = _u_res.scalar_one_or_none()
-					if _u is not None:
-						_outcome_rows = (
-							await session.execute(
-								_sel_s(_Out)
-								.join(_Deliv, _Deliv.signal_id == _Out.signal_id)
-								.where(_Deliv.user_id == _u.id)
-								.order_by(_Out.closed_at.desc())
-								.limit(100)
-							)
-						).scalars().all()
-					else:
-						_outcome_rows = []
-				except Exception:
-					_outcome_rows = []
+				# Results come from the proof ledger, exactly as /performance and the web page show them.
+				_u = (await session.execute(_sel_s(_U_s).where(_U_s.telegram_user_id == int(user_id)))).scalar_one_or_none()
+				summary = (await ledger_summary(session, int(_u.id)))[0] if _u is not None else {}
 				await session.commit()
-			# Compute stats from outcome rows
-			_wins = sum(1 for o in _outcome_rows if str(o.status).startswith("tp"))
-			_losses = sum(1 for o in _outcome_rows if o.status == "sl")
-			_tracked = len(_outcome_rows)
-			_win_rate = (_wins / _tracked * 100) if _tracked > 0 else None
-			_r_values = [o.r_multiple for o in _outcome_rows if o.r_multiple is not None]
-			_net_r = sum(_r_values) if _r_values else None
-			_avg_r = (sum(_r_values) / len(_r_values)) if _r_values else None
-			total_week = int((week or {}).get("total") or 0)
-			today: int = len(today_rows or [])
 			lines = [
-				"📈 *My Stats*",
+				"📈 My Stats",
 				"",
-				f"📡 Signals today: `{today}`",
-				f"📊 Signals this week: `{total_week}`",
+				f"📡 Signals today: {len(today_rows or [])}",
+				f"📊 Signals this week: {int((week or {}).get('total') or 0)}",
+				"",
+				*format_ledger_summary_lines(summary),
+				"",
+				"Use /history for recent signals, or /performance for the full breakdown.",
 			]
-			if _tracked > 0:
-				lines += [
-					"",
-					f"✅ Wins: `{_wins}` | ❌ Losses: `{_losses}` | Total: `{_tracked}`",
-					f"🎯 Win Rate: `{_win_rate:.1f}%`" if _win_rate is not None else "",
-					f"📐 Net R: `{_net_r:+.2f}R`" if _net_r is not None else "",
-					f"📏 Avg R/trade: `{_avg_r:+.2f}R`" if _avg_r is not None else "",
-				]
-			else:
-				lines.append("\n_No tracked outcomes yet. Outcomes appear when TP/SL levels are hit._")
-			lines.append("\nUse /history to view recent signals.")
-			msg: str = "\n".join(l for l in lines if l is not None)
 			if update.message is not None:
-				await update.message.reply_text(msg, parse_mode="MarkdownV2")
+				await update.message.reply_text("\n".join(lines))
 			return
 	except Exception:
 		pass
-	
+
 	if update.message is not None:
 		await update.message.reply_text("Stats unavailable right now.")
 
@@ -7525,15 +7629,17 @@ async def verifybroker_command(update: Update, context: ContextTypes.DEFAULT_TYP
 					select(User).where(User.telegram_user_id == telegram_user_id).limit(1)
 				)
 			).scalar_one_or_none()
+			# rollback() expires loaded rows: copy the id first.
+			canonical_user_id = int(canonical_user.id) if canonical_user is not None else None
 			await session.rollback()
 
-		if canonical_user is None:
+		if canonical_user_id is None:
 			await update.message.reply_text(
 				"No account profile found. Send /start then try again."
 			)
 			return
 
-		connections = await list_connections(int(canonical_user.id))
+		connections = await list_connections(canonical_user_id)
 
 		def _supported(row: dict) -> bool:
 			connector = str(row.get("connector") or "").strip().lower()
@@ -7597,7 +7703,7 @@ async def verifybroker_command(update: Update, context: ContextTypes.DEFAULT_TYP
 
 		result = await asyncio.wait_for(
 			verify_broker_connection_read_only(
-				int(canonical_user.id),
+				canonical_user_id,
 				str(selected["connection_id"]),
 			),
 			timeout=35.0,
@@ -7889,7 +7995,7 @@ async def execution_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 		from sqlalchemy import select, text
 
 		args = [str(a).strip().lower() for a in (context.args or []) if str(a).strip()]
-		provider_values = {"auto", "mt5", "bybit"}
+		provider_values = {"auto", "mt5", "bybit", "binance"}
 
 		async with _gs(label="execution.command", timeout_seconds=8.0) as session:
 			row = (await session.execute(select(User).where(User.telegram_user_id == user_id))).scalar_one_or_none()
@@ -8132,31 +8238,10 @@ async def mystats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 				)
 			)).scalar() or 0.0
 
-			# Also count from signal outcomes (broader — covers non-MT5 users too)
-			oc_rows = (await session.execute(
-				select(Outcome)
-				.join(SignalDelivery, SignalDelivery.signal_id == Outcome.signal_id)
-				.where(SignalDelivery.user_id == db_user_id)
-				.order_by(Outcome.closed_at.desc())
-				.limit(200)
-			)).scalars().all()
+			# Signal results come from the proof ledger, exactly as /performance and the web page show them.
+			from services.performance_ledger import format_ledger_summary_lines, ledger_summary
+			summary, _ = await ledger_summary(session, int(db_user_id))
 			await session.commit()
-
-		# If no MT5 executions, fall back to signal outcome counts
-		if total_exec > 0:
-			wins = wins_exec
-			losses = losses_exec
-		else:
-			wins = sum(1 for o in oc_rows if str(o.status or "").startswith("tp"))
-			losses = sum(1 for o in oc_rows if o.status == "sl")
-
-		tracked = wins + losses
-		win_rate = (wins / tracked * 100) if tracked > 0 else 0.0
-
-		# Net/avg R from outcomes
-		r_values = [float(o.r_multiple) for o in oc_rows if o.r_multiple is not None]
-		net_r = sum(r_values) if r_values else None
-		avg_r = (sum(r_values) / len(r_values)) if r_values else None
 
 		# Subscription expiry
 		sub_expiry = ""
@@ -8179,21 +8264,14 @@ async def mystats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 			daily_exec = int(getattr(user_row, "daily_executions_today", 0) or 0)
 
 		tier_disp = tier.upper()
-		msg = (
-			f"<b>📈 My Stats — {tier_disp}</b>\n\n"
-			f"🔢 MT5 executions: <b>{total_exec}</b>\n"
-			f"✅ Wins: <b>{wins}</b>  ❌ Losses: <b>{losses}</b>\n"
-			f"🎯 Win rate: <b>{win_rate:.1f}%</b>\n"
-		)
-		if net_r is not None:
-			net_sign = "+" if net_r >= 0 else ""
-			msg += f"📐 Net R: <b>{net_sign}{net_r:.2f}R</b>\n"
-		if avg_r is not None:
-			avg_sign = "+" if avg_r >= 0 else ""
-			msg += f"📏 Avg R/trade: <b>{avg_sign}{avg_r:.2f}R</b>\n"
+		import html as _html
+		msg = f"<b>📈 My Stats — {tier_disp}</b>\n\n<b>Signal results</b>\n"
+		msg += "".join(f"{_html.escape(line)}\n" for line in format_ledger_summary_lines(summary))
+		msg += f"\n<b>Broker</b>\n🔢 MT5 executions: <b>{total_exec}</b>"
 		if total_exec > 0:
 			pnl_sign = "+" if float(total_pnl) >= 0 else ""
-			msg += f"💰 Realized P&amp;L: <b>{pnl_sign}${float(total_pnl):.2f}</b>\n"
+			msg += f" (wins {wins_exec}, losses {losses_exec})\n💰 Realized P&amp;L: <b>{pnl_sign}${float(total_pnl):.2f}</b>"
+		msg += "\n"
 		if tier.upper() in ("PREMIUM", "VIP"):
 			try:
 				from engine.tiered_executor import PREMIUM_DAILY_LIMIT
@@ -8252,7 +8330,7 @@ async def referral_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 					await session.execute(
 						select(func.coalesce(func.sum(ReferralReward.reward_value), 0)).where(
 							ReferralReward.referrer_user_id == int(user_row.id),
-							ReferralReward.reward_type == "premium_days",
+							ReferralReward.reward_type.in_(("premium_days", "conversion_days")),
 						)
 					)
 				).scalar()
@@ -8288,7 +8366,10 @@ async def referral_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 		f"🎁 Bonus earned: <b>+{bonus_earned_days} days</b> subscription\n"
 		f"📈 Progress: <b>{toward_next}/{requirement}</b> "
 		f"(invite {needed_for_next} more)\n\n"
-		f"💡 Earn <b>+{bonus_days} free days</b> for every {requirement} valid referrals."
+		f"💡 Earn <b>+{bonus_days} free days</b> for every {requirement} valid referrals.\n"
+		f"💎 <b>+{int(os.getenv('REFERRAL_CONVERSION_BONUS_DAYS', '14') or 14)} days</b> whenever a friend you invited subscribes, "
+		f"and they get <b>+{int(os.getenv('REFERRAL_WELCOME_BONUS_DAYS', '5') or 5)} bonus days</b> on their first plan.\n"
+		f"Up to {int(os.getenv('REFERRAL_MONTHLY_CAP_DAYS', '28') or 28)} reward days a month. Rewards are plan days, never cash."
 	)
 	try:
 		from telegram import InlineKeyboardMarkup, InlineKeyboardButton
@@ -8611,20 +8692,24 @@ async def cancel_confirm_callback(update: Update, context: ContextTypes.DEFAULT_
 			if result["gateway_cancelled"]
 			else "\u26a0\ufe0f Please also cancel via your Paystack dashboard if billed directly."
 		)
-		await query.edit_message_text(
-			f"\u2705 *Cancellation Confirmed*\n\n"
-			f"Your {tier} auto-renewal is now *OFF*. "
-			f"You keep full access until your billing cycle ends.\n\n"
-			f"{gateway_note}\n\n"
-			f"You can re-subscribe anytime with /upgrade. \U0001f64f",
-			parse_mode="MarkdownV2",
-		)
+		if result.get("escalate_admin"):
+			await query.edit_message_text(
+				"Cancellation pending\n\nProvider cancellation could not be confirmed. "
+				"Renewal may still occur. Contact /support before the next billing date. "
+				"Your current paid access is unchanged.",
+			)
+		else:
+			await query.edit_message_text(
+				f"Cancellation Confirmed\n\nYour {tier} auto-renewal is now OFF. "
+				f"You keep full access until your billing cycle ends.\n\n"
+				f"{gateway_note}\n\nYou can re-subscribe anytime with /upgrade.",
+			)
 		if result.get("escalate_admin"):
 			try:
 				admin_msg = (
 					f"⚠️ Paystack cancel gateway failed after retries.\n"
 					f"user_id={int(user_id)} tier={tier} attempts={int(result.get('retry_attempts') or 0)}\n"
-					"DB auto_renew was set to False."
+					"Provider stop is unconfirmed; renewal state has been preserved."
 				)
 				target_ids = set()
 				for _id in (list(ADMIN_IDS) + list(OWNER_IDS)):

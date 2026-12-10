@@ -5,7 +5,6 @@ does not own Telegram delivery or live outcome computation.
 """
 from __future__ import annotations
 import asyncio
-import contextlib
 import logging
 import os
 logger=logging.getLogger(__name__)
@@ -15,14 +14,9 @@ def _enabled(name: str, default: bool=True) -> bool:
 
 
 def _production_runtime() -> bool:
-    value = str(
-        os.getenv("RAILWAY_ENVIRONMENT_NAME")
-        or os.getenv("RAILWAY_ENVIRONMENT")
-        or os.getenv("APP_ENV")
-        or os.getenv("ENVIRONMENT")
-        or ""
-    ).strip().lower()
-    return value in {"production", "prod"}
+    from core.env import runtime_environment_name
+
+    return runtime_environment_name("") == "production"
 
 
 def _automatic_retrain_enabled(reason: str) -> bool:
@@ -42,6 +36,9 @@ def _automatic_retrain_enabled(reason: str) -> bool:
 
 
 _ML_TRAIN_LOCK=asyncio.Lock()
+
+
+ML_FORCE_TRAIN_KEY = "signalrankai:ml:train:force_request"  # set by the owner's /ml_retrain
 
 
 async def _run_ml_training_serialized(*, reason: str, lookback_days: int | None=None) -> bool:
@@ -413,76 +410,191 @@ async def _ml_drift_loop(stop: asyncio.Event) -> None:
         except asyncio.TimeoutError:
             pass
 
+async def _news_evidence_loop(stop: asyncio.Event) -> None:
+    """Recompute news-window verdicts from tracked outcomes (core/news_evidence.py)."""
+    import os
+
+    interval = max(300.0, float(os.getenv("NEWS_LEARNING_REFRESH_SECONDS", "3600") or 3600))
+    try:
+        await asyncio.wait_for(stop.wait(), timeout=120.0)
+    except asyncio.TimeoutError:
+        pass
+    while not stop.is_set():
+        try:
+            from core import news_evidence
+
+            if news_evidence.mode() != "off":
+                await news_evidence.refresh()
+        except Exception as exc:
+            logger.warning("[news_evidence] refresh_failed error=%s", type(exc).__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+        except asyncio.TimeoutError:
+            pass
+
 async def run_async(stop_event: asyncio.Event | None=None) -> None:
     stop=stop_event or asyncio.Event()
     tasks=[]
     shadow=None
-    if _enabled("OPENAI_STARTUP_PROBE_ENABLED", False):
-        tasks.append(asyncio.create_task(_openai_startup_probe(), name="openai-startup-probe"))
-    if _enabled("SHADOW_TRACKING_ENABLED", True):
-        from engine.shadow_outcome_worker import shadow_outcome_worker
-        shadow=shadow_outcome_worker
-        await shadow.start()
-    if _enabled("ASSET_LEARNING_ENABLED", True):
-        from worker.asset_learning_worker import asset_learning_worker
-        tasks.append(asyncio.create_task(asset_learning_worker.run(stop),name="asset-learning"))
-    if _enabled("DYNAMIC_INSTRUMENT_DISCOVERY_ENABLED", True):
-        from services.instrument_catalogue_refresh import instrument_catalogue_refresh_loop
-        tasks.append(
-            asyncio.create_task(
-                instrument_catalogue_refresh_loop(stop),
-                name="instrument-catalogue-refresh",
-            )
-        )
-    if _enabled("ML_DRIFT_MONITOR_ENABLED", False):
-        tasks.append(asyncio.create_task(_ml_drift_loop(stop),name="analytics-ml-drift"))
-    if _enabled("ANALYTICS_ML_TRAIN_ENABLED", True):
-        async def _ml_loop() -> None:
-            delay=max(60, int(os.getenv("ANALYTICS_ML_TRAIN_STARTUP_DELAY_SECONDS", "900") or 900))
-            interval=max(3600, int(os.getenv("ML_TRAIN_INTERVAL_SECONDS", "86400") or 86400))
-            try:
-                await asyncio.wait_for(stop.wait(), timeout=delay)
-                return
-            except asyncio.TimeoutError:
-                pass
-            while not stop.is_set():
-                ok=await _run_ml_training_serialized(
-                    reason="scheduled",
-                    lookback_days=max(
-                        1,
-                        int(os.getenv("ML_TRAIN_LOOKBACK_DAYS", "90") or 90),
-                    ),
-                )
-                logger.info("[analytics] ml_train status=%s", "success" if ok else "skipped_or_failed")
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=interval)
-                except asyncio.TimeoutError:
-                    pass
-        tasks.append(asyncio.create_task(_ml_loop(),name="analytics-ml-train"))
-    if _enabled("LEARNING_HISTORY_RETENTION_ENABLED", False):
-        from db.storage_maintenance import learning_history_maintenance_loop
-        tasks.append(
-            asyncio.create_task(
-                learning_history_maintenance_loop(),
-                name="learning-history-retention",
-            )
-        )
-    if _enabled("CONTINUOUS_IMPROVEMENT_REVIEW_ENABLED", True):
-        from services.continuous_improvement.scheduler import continuous_improvement_loop
-        tasks.append(
-            asyncio.create_task(
-                continuous_improvement_loop(stop),
-                name="continuous-improvement-review",
-            )
-        )
-    logger.info("[analytics] started shadow=%s tasks=%s",bool(shadow),[task.get_name() for task in tasks])
+    expectancy_shadow=None
+    news_shadow=None
+    stop_task=None
     try:
-        await stop.wait()
+        from engine.adaptive.lifecycle import adaptive_learning_loop, profile_health_loop
+        health_task=asyncio.create_task(profile_health_loop(stop), name="adaptive-health")
+        tasks.append(health_task)
+        if _enabled("ADAPTIVE_LEARNING_WORKER_ENABLED", True):
+            tasks.append(asyncio.create_task(adaptive_learning_loop(stop), name="adaptive-learning"))
+        if _enabled("OPENAI_STARTUP_PROBE_ENABLED", False):
+            tasks.append(asyncio.create_task(_openai_startup_probe(), name="openai-startup-probe"))
+        if _enabled("SHADOW_TRACKING_ENABLED", True):
+            from engine.shadow_outcome_worker import shadow_outcome_worker
+            shadow=shadow_outcome_worker
+            await shadow.start()
+        if _enabled("EXPECTANCY_SHADOW_TRACKING_ENABLED", True) and _enabled("SHADOW_TRACKING_ENABLED", True):
+            # Candidates refused only for missing expectancy evidence must also be
+            # followed forward, or that evidence never forms (handoff 1 Nov 2026).
+            from engine.shadow_outcome_worker import expectancy_shadow_worker
+            await expectancy_shadow_worker.start()
+            expectancy_shadow = expectancy_shadow_worker
+        if _enabled("NEWS_SHADOW_TRACKING_ENABLED", True) and _enabled("SHADOW_TRACKING_ENABLED", True):
+            # Setups refused inside a news window are followed to outcome and learnt from
+            # (core/news_evidence.py); the learner recomputes its verdicts hourly.
+            from engine.shadow_outcome_worker import news_shadow_worker
+            await news_shadow_worker.start()
+            news_shadow = news_shadow_worker
+            tasks.append(asyncio.create_task(_news_evidence_loop(stop), name="news-evidence"))
+        if _enabled("WEEKLY_SCORECARD_ENABLED", True):
+            # Honest weekly scorecard to every channel (services/weekly_scorecard.py).
+            from services.weekly_scorecard import weekly_scorecard_loop
+            tasks.append(asyncio.create_task(weekly_scorecard_loop(stop), name="weekly-scorecard"))
+        if _enabled("RANK_ALERTS_ENABLED", True):
+            # Rank flips/upgrades/downgrades on open signals (services/rank_alerts.py).
+            from services.rank_alerts import rank_alerts_loop
+            tasks.append(asyncio.create_task(rank_alerts_loop(stop), name="rank-alerts"))
+        if _enabled("ASSET_CLASS_BACKFILL_ENABLED", True):
+            # Resumes the stored-class correction until done (services/asset_class_backfill.py).
+            from services.asset_class_backfill import asset_class_backfill_loop
+
+            async def _class_backfill_idle(stop_event: asyncio.Event) -> None:
+                await asset_class_backfill_loop(stop_event)
+                await stop_event.wait()  # a returned task reads as a crash to the supervisor
+            tasks.append(asyncio.create_task(_class_backfill_idle(stop), name="asset-class-backfill"))
+        if _enabled("TRADE_IDEAS_ENABLED", True):
+            # Track users' submitted trade ideas and tell them how each ended (services/trade_ideas.py).
+            from services.trade_ideas import trade_ideas_loop
+            tasks.append(asyncio.create_task(trade_ideas_loop(stop), name="trade-ideas"))
+        if _enabled("TRADE_REVIEW_ENABLED", True):
+            # Why each resolved trade worked or failed, and the lessons across all of them (ml/trade_review.py).
+            from ml.trade_review import trade_review_loop
+            tasks.append(asyncio.create_task(trade_review_loop(stop), name="trade-review"))
+        if _enabled("DAILY_TEASER_ENABLED", True):
+            # Daily top-3 per asset class, no levels (services/daily_teaser.py).
+            from services.daily_teaser import daily_teaser_loop
+            tasks.append(asyncio.create_task(daily_teaser_loop(stop), name="daily-teaser"))
+        if _enabled("POST_DEPLOY_MAINTENANCE_ENABLED", True):
+            # Ledger refresh after audited outcome corrections and the one-off
+            # stale-tick label correction (services/post_deploy_maintenance.py).
+            from services.post_deploy_maintenance import post_deploy_maintenance
+            tasks.append(asyncio.create_task(post_deploy_maintenance(stop), name="post-deploy-maintenance"))
+        if _enabled("STRATEGY_SCORECARD_ENABLED", True):
+            from services.strategy_scorecard import strategy_scorecard_loop
+            tasks.append(asyncio.create_task(strategy_scorecard_loop(stop), name="strategy-scorecard"))
+        if _enabled("STRATEGY_DISCOVERY_ENABLED", True):
+            from ml.strategy_discovery import strategy_discovery_loop
+            tasks.append(asyncio.create_task(strategy_discovery_loop(stop), name="strategy-discovery"))
+        if _enabled("ASSET_LEARNING_ENABLED", True):
+            from worker.asset_learning_worker import asset_learning_worker
+            tasks.append(asyncio.create_task(asset_learning_worker.run(stop),name="asset-learning"))
+        if _enabled("DYNAMIC_INSTRUMENT_DISCOVERY_ENABLED", True):
+            from services.instrument_catalogue_refresh import instrument_catalogue_refresh_loop
+            tasks.append(
+                asyncio.create_task(
+                    instrument_catalogue_refresh_loop(stop),
+                    name="instrument-catalogue-refresh",
+                )
+            )
+        if _enabled("ML_DRIFT_MONITOR_ENABLED", False):
+            tasks.append(asyncio.create_task(_ml_drift_loop(stop),name="analytics-ml-drift"))
+        if _enabled("ANALYTICS_ML_TRAIN_ENABLED", True):
+            async def _wait_or_owner_request(seconds: float) -> str:
+                """Sleep up to ``seconds``; return early on an owner /ml_retrain request (10 Nov 2026)."""
+                from core.redis_state import state
+                deadline=__import__("time").monotonic()+float(seconds)
+                while not stop.is_set():
+                    try:
+                        if state.get_sync(ML_FORCE_TRAIN_KEY):
+                            state.set_sync(ML_FORCE_TRAIN_KEY, "", ex=1)
+                            return "owner_request"
+                    except Exception:
+                        pass
+                    left=deadline-__import__("time").monotonic()
+                    if left <= 0:
+                        return "scheduled"
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=min(60.0, left))
+                    except asyncio.TimeoutError:
+                        continue
+                return "stopped"
+
+            async def _ml_loop() -> None:
+                delay=max(60, int(os.getenv("ANALYTICS_ML_TRAIN_STARTUP_DELAY_SECONDS", "900") or 900))
+                interval=max(3600, int(os.getenv("ML_TRAIN_INTERVAL_SECONDS", "86400") or 86400))
+                why=await _wait_or_owner_request(delay)
+                if why == "stopped":
+                    return
+                while not stop.is_set():
+                    ok=await _run_ml_training_serialized(
+                        reason=why,
+                        lookback_days=max(
+                            1,
+                            int(os.getenv("ML_TRAIN_LOOKBACK_DAYS", "90") or 90),
+                        ),
+                    )
+                    logger.info("[analytics] ml_train reason=%s status=%s", why, "success" if ok else "skipped_or_failed")
+                    why=await _wait_or_owner_request(interval)
+                    if why == "stopped":
+                        return
+            tasks.append(asyncio.create_task(_ml_loop(),name="analytics-ml-train"))
+        if _enabled("LEARNING_HISTORY_RETENTION_ENABLED", False):
+            from db.storage_maintenance import learning_history_maintenance_loop
+            tasks.append(
+                asyncio.create_task(
+                    learning_history_maintenance_loop(),
+                    name="learning-history-retention",
+                )
+            )
+        if _enabled("CONTINUOUS_IMPROVEMENT_REVIEW_ENABLED", True):
+            from services.continuous_improvement.scheduler import continuous_improvement_loop
+            tasks.append(
+                asyncio.create_task(
+                    continuous_improvement_loop(stop),
+                    name="continuous-improvement-review",
+                )
+            )
+        logger.info("[analytics] started shadow=%s tasks=%s",bool(shadow),[task.get_name() for task in tasks])
+        stop_task=asyncio.create_task(stop.wait(), name="analytics-stop")
+        supervised=[task for task in tasks if task.get_name() != "openai-startup-probe"]
+        done,_=await asyncio.wait([stop_task, *supervised], return_when=asyncio.FIRST_COMPLETED)
+        if not stop.is_set():
+            for task in sorted(done, key=lambda item: item.get_name()):
+                if task is stop_task:
+                    continue
+                if task.cancelled():
+                    raise RuntimeError(f"analytics_task_cancelled_unexpectedly:{task.get_name()}")
+                raise RuntimeError(f"analytics_task_stopped_unexpectedly:{task.get_name()}") from task.exception()
     finally:
-        if shadow is not None: await shadow.stop()
-        for task in tasks: task.cancel()
-        for task in tasks:
-            with contextlib.suppress(asyncio.CancelledError): await task
+        stop.set()
+        cleanup=[*tasks, *([stop_task] if stop_task is not None else [])]
+        for task in cleanup:
+            task.cancel()
+        await asyncio.gather(*cleanup, return_exceptions=True)
+        if shadow is not None:
+            await shadow.stop()
+        if expectancy_shadow is not None:
+            await expectancy_shadow.stop()
+        if news_shadow is not None:
+            await news_shadow.stop()
 
 def run() -> None: asyncio.run(run_async())
 start=run

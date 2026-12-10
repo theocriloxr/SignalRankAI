@@ -18,10 +18,11 @@ Usage::
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
+import re
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -34,11 +35,24 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _EVENTS_CACHE: list[dict] = []
 _CACHE_FETCHED_AT: Optional[datetime] = None
+_CACHE_IS_FALLBACK = False
 _CACHE_TTL_SECONDS = max(300, int(os.getenv("ECONOMIC_CALENDAR_CACHE_TTL_SECONDS", "3600") or 3600))
+# The static fallback has no event times, so it protects nothing; retry the live feeds soon.
+_FALLBACK_RETRY_SECONDS = 300
+# The engine calls the gate from an executor thread; a first fetch may wait on two providers.
+_SYNC_GATE_TIMEOUT_SECONDS = 20.0
+_GATE_WARNING_INTERVAL_SECONDS = 600.0
+# None = never warned. A 0.0 start compared against time.monotonic() (seconds
+# since boot) suppressed the first warning for ten minutes after a host boot.
+_LAST_GATE_WARNING: float | None = None
 _REQUEST_TIMEOUT_SECONDS = max(2.0, float(os.getenv("ECONOMIC_CALENDAR_TIMEOUT_SECONDS", "8") or 8))
 _FOREX_FACTORY_URL = (
-    os.getenv("FOREX_FACTORY_CALENDAR_URL")
-    or "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+    os.getenv("FOREX_FACTORY_CALENDAR_URL") or "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+).strip()
+# The weekly feed stops at Saturday; over the weekend Monday's releases are only in
+# next week's feed, so a Sunday scan would otherwise see no upcoming news at all.
+_FOREX_FACTORY_NEXT_WEEK_URL = (
+    os.getenv("FOREX_FACTORY_NEXT_WEEK_URL") or "https://nfs.faireconomy.media/ff_calendar_nextweek.json"
 ).strip()
 
 # ---------------------------------------------------------------------------
@@ -46,28 +60,60 @@ _FOREX_FACTORY_URL = (
 # Used as a fallback when all APIs are unavailable.
 # ---------------------------------------------------------------------------
 _FALLBACK_EVENTS: list[dict] = [
-    {"title": "Non-Farm Payrolls", "currency": "USD", "impact": "high",
-     "description": "First Friday of each month, 13:30 UTC"},
-    {"title": "CPI", "currency": "USD", "impact": "high",
-     "description": "Usually 2nd–3rd Wednesday, 13:30 UTC"},
-    {"title": "FOMC Rate Decision", "currency": "USD", "impact": "high",
-     "description": "~8 times per year, 19:00 UTC"},
-    {"title": "GDP (Preliminary)", "currency": "USD", "impact": "high",
-     "description": "Last Wednesday of month, 13:30 UTC"},
-    {"title": "Core PCE Price Index", "currency": "USD", "impact": "high",
-     "description": "Last Friday of month, 13:30 UTC"},
+    {
+        "title": "Non-Farm Payrolls",
+        "currency": "USD",
+        "impact": "high",
+        "description": "First Friday of each month, 13:30 UTC",
+    },
+    {"title": "CPI", "currency": "USD", "impact": "high", "description": "Usually 2nd–3rd Wednesday, 13:30 UTC"},
+    {"title": "FOMC Rate Decision", "currency": "USD", "impact": "high", "description": "~8 times per year, 19:00 UTC"},
+    {
+        "title": "GDP (Preliminary)",
+        "currency": "USD",
+        "impact": "high",
+        "description": "Last Wednesday of month, 13:30 UTC",
+    },
+    {
+        "title": "Core PCE Price Index",
+        "currency": "USD",
+        "impact": "high",
+        "description": "Last Friday of month, 13:30 UTC",
+    },
 ]
 
 # Symbols affected by USD macro events
 _USD_SENSITIVE_SYMBOLS = {
-    "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "NZDUSD",
-    "USDCAD", "XAUUSD", "XAGUSD", "BTCUSD", "BTCUSDT",
-    "ETHUSD", "ETHUSDT", "DXY", "US30", "US100", "US500",
+    "EURUSD",
+    "GBPUSD",
+    "USDJPY",
+    "USDCHF",
+    "AUDUSD",
+    "NZDUSD",
+    "USDCAD",
+    "XAUUSD",
+    "XAGUSD",
+    "BTCUSD",
+    "BTCUSDT",
+    "ETHUSD",
+    "ETHUSDT",
+    "DXY",
+    "US30",
+    "US100",
+    "NAS100",  # canonical name of US100: it was never matched, so the Nasdaq traded through red news
+    "US500",
 }
 
 # Pre-trade buffer: no new signals N minutes before and after a red event
 NO_TRADE_BUFFER_MINUTES = int(os.getenv("NO_TRADE_BUFFER_MINUTES", "30"))
 REDIS_EVENTS_KEY = "signalrankai:economic_events:v1"
+# The DB/Redis copies keep just-past events so the blackout after a release still applies.
+RECENT_EVENT_HOURS = 2
+
+
+def _normalize_symbol(symbol: str) -> str:
+    """``EUR/USD``, ``eur-usd`` and ``EURUSD`` are the same instrument for the gate."""
+    return re.sub(r"[^A-Z0-9]", "", str(symbol or "").upper())
 VOLATILITY_BUFFER_MULTIPLIER = float(os.getenv("NEWS_VOLATILITY_BUFFER_MULTIPLIER", "1.0") or 1.0)
 
 
@@ -83,8 +129,8 @@ async def _load_events_from_redis() -> list[dict]:
                 return []
             normalized = []
             for event in events:
-                if not isinstance(event, dict):
-                    continue
+                if not isinstance(event, dict) or event.get("source") == "fallback":
+                    continue  # an old cache may hold the timeless fallback; never reuse it
                 item = dict(event)
                 raw_time = item.get("event_time")
                 if isinstance(raw_time, str) and raw_time:
@@ -107,7 +153,7 @@ async def _load_events_from_db() -> list[dict]:
 
         async def _fetch() -> list[dict]:
             async with get_session(priority="background", label="economic_calendar_cache_read") as session:
-                events = await get_economic_events(session, hours_ahead=168)
+                events = await get_economic_events(session, hours_ahead=168, hours_behind=RECENT_EVENT_HOURS)
                 out = []
                 for event in events:
                     impact = str(getattr(event, "impact", "") or "").lower()
@@ -119,6 +165,9 @@ async def _load_events_from_db() -> list[dict]:
                             "currency": getattr(event, "currency", ""),
                             "impact": impact,
                             "event_time": getattr(event, "event_date", None),
+                            "forecast": getattr(event, "forecast", None),
+                            "previous": getattr(event, "previous", None),
+                            "actual": getattr(event, "actual", None),
                             "source": getattr(event, "source", None) or "db",
                         }
                     )
@@ -133,6 +182,7 @@ async def _load_events_from_db() -> list[dict]:
 # ---------------------------------------------------------------------------
 # Fetch from Finnhub
 # ---------------------------------------------------------------------------
+
 
 async def _fetch_finnhub(from_dt: datetime, to_dt: datetime) -> list[dict]:
     """Fetch economic calendar from Finnhub API.
@@ -164,13 +214,15 @@ async def _fetch_finnhub(from_dt: datetime, to_dt: datetime) -> list[dict]:
                 event_dt = datetime.fromisoformat(e["time"].replace("Z", "+00:00"))
             except Exception:
                 continue
-            events.append({
-                "title": e.get("event", ""),
-                "currency": e.get("country", "").upper(),
-                "impact": impact,
-                "event_time": event_dt,
-                "source": "finnhub",
-            })
+            events.append(
+                {
+                    "title": e.get("event", ""),
+                    "currency": e.get("country", "").upper(),
+                    "impact": impact,
+                    "event_time": event_dt,
+                    "source": "finnhub",
+                }
+            )
         logger.info(f"[economic_calendar] Finnhub returned {len(events)} high-impact events")
         return events
     except httpx.HTTPStatusError as exc:
@@ -194,17 +246,30 @@ async def _fetch_forex_factory(from_dt: datetime, to_dt: datetime) -> list[dict]
     if not _FOREX_FACTORY_URL:
         return []
     try:
+        payload: list = []
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT_SECONDS, follow_redirects=True) as client:
             response = await client.get(
                 _FOREX_FACTORY_URL,
                 headers={"User-Agent": "SignalRankAI/1.0 economic-calendar"},
             )
             response.raise_for_status()
-            payload = response.json()
-        if not isinstance(payload, list):
-            return []
+            first = response.json()
+            if not isinstance(first, list):
+                return []
+            payload.extend(first)
+            if _FOREX_FACTORY_NEXT_WEEK_URL:
+                try:
+                    nxt = await client.get(
+                        _FOREX_FACTORY_NEXT_WEEK_URL,
+                        headers={"User-Agent": "SignalRankAI/1.0 economic-calendar"},
+                    )
+                    if nxt.status_code == 200 and isinstance(nxt.json(), list):
+                        payload.extend(nxt.json())
+                except Exception as exc:  # the current week remains authoritative
+                    logger.info("[economic_calendar] next-week feed unavailable: %s", type(exc).__name__)
 
         events: list[dict] = []
+        seen: set[tuple[str, str, str]] = set()
         for raw in payload:
             if not isinstance(raw, dict):
                 continue
@@ -221,6 +286,10 @@ async def _fetch_forex_factory(from_dt: datetime, to_dt: datetime) -> list[dict]
                 continue
             if event_time < from_dt or event_time > to_dt:
                 continue
+            key = (str(raw.get("title") or ""), str(raw.get("country") or ""), event_time.isoformat())
+            if key in seen:
+                continue
+            seen.add(key)
             events.append(
                 {
                     "title": str(raw.get("title") or raw.get("event") or "Economic event"),
@@ -260,19 +329,24 @@ def _store_events_in_redis(events: list[dict]) -> None:
 # Main public API
 # ---------------------------------------------------------------------------
 
+
 async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
     """Return a list of upcoming high-impact economic events.
 
-    Results are cached for ``_CACHE_TTL_SECONDS`` seconds.  Pass
-    ``force_refresh=True`` to bypass the cache.
+    Results are cached for ``_CACHE_TTL_SECONDS`` seconds. ``force_refresh=True`` (the news sync)
+    asks the providers first and only falls back to the Redis/DB copies when they fail. Until
+    10 Dec 2026 it skipped only the in-process cache and then returned the DB copy whenever it
+    held any upcoming event, so rescheduled or newly listed events and released figures were
+    not picked up until every stored event had passed.
     """
-    global _EVENTS_CACHE, _CACHE_FETCHED_AT
+    global _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK
 
     now = datetime.now(tz=timezone.utc)
+    ttl = _FALLBACK_RETRY_SECONDS if _CACHE_IS_FALLBACK else _CACHE_TTL_SECONDS
     if (
         not force_refresh
         and _CACHE_FETCHED_AT is not None
-        and (now - _CACHE_FETCHED_AT).total_seconds() < _CACHE_TTL_SECONDS
+        and (now - _CACHE_FETCHED_AT).total_seconds() < ttl
         and _EVENTS_CACHE
     ):
         return _EVENTS_CACHE
@@ -280,39 +354,142 @@ async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
     from_dt = now - timedelta(hours=1)
     to_dt = now + timedelta(days=7)
 
+    events: list[dict] = []
+    if force_refresh:
+        events = await _fetch_forex_factory(from_dt, to_dt)
+        if not events:
+            events = await _fetch_finnhub(from_dt, to_dt)
+        if events:
+            _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
+            _store_events_in_redis(events)
+            return events
+
     events = await _load_events_from_redis()
     if events:
-        _EVENTS_CACHE = events
-        _CACHE_FETCHED_AT = now
+        _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
         return events
 
     events = await _load_events_from_db()
     if events:
-        _EVENTS_CACHE = events
-        _CACHE_FETCHED_AT = now
+        _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
         return events
 
-    events = await _fetch_forex_factory(from_dt, to_dt)
-    if not events:
-        events = await _fetch_finnhub(from_dt, to_dt)
+    if not force_refresh:  # a forced refresh already asked the providers above
+        events = await _fetch_forex_factory(from_dt, to_dt)
+        if not events:
+            events = await _fetch_finnhub(from_dt, to_dt)
 
     if not events:
-        logger.warning(
-            "[economic_calendar] All API providers failed; using fallback static list"
-        )
+        logger.warning("[economic_calendar] All API providers failed; using fallback static list")
         # Emit a synthetic "unknown time" warning record so engine can still
         # see there are events — callers check is_no_trade_zone() which will
         # gracefully return False for events without event_time.
-        events = [
-            {**e, "event_time": None, "source": "fallback"}
-            for e in _FALLBACK_EVENTS
-        ]
+        events = [{**e, "event_time": None, "source": "fallback"} for e in _FALLBACK_EVENTS]
+        # Kept in this process for a few minutes only and never shared through Redis:
+        # one failed fetch used to leave every process without news protection for an hour.
+        _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, True
+        return events
 
-    _EVENTS_CACHE = events
-    _CACHE_FETCHED_AT = now
+    _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
     _store_events_in_redis(events)
     logger.info(f"[economic_calendar] Cache refreshed: {len(events)} events")
     return events
+
+
+def calendar_status() -> dict[str, object]:
+    """Whether the news gate currently has real event times (``fallback`` means it blocks nothing)."""
+    sources = sorted({str(e.get("source") or "unknown") for e in _EVENTS_CACHE})
+    return {
+        "fallback": _CACHE_IS_FALLBACK,
+        "events": len(_EVENTS_CACHE),
+        "timed_events": sum(1 for e in _EVENTS_CACHE if e.get("event_time") is not None),
+        "sources": sources,
+        "fetched_at": _CACHE_FETCHED_AT.isoformat() if _CACHE_FETCHED_AT else None,
+    }
+
+
+_FIAT = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD", "CNY", "CNH", "SEK", "NOK", "HUF", "PLN", "CZK",
+         "DKK", "MXN", "ZAR", "SGD", "HKD", "TRY"}
+_INDEX_CURRENCY = {"GER40": "EUR", "GER30": "EUR", "EU50": "EUR", "FRA40": "EUR", "NTH25": "EUR", "UK100": "GBP",
+                   "JP225": "JPY", "AUS200": "AUD", "HK50": "CNY", "SWI20": "CHF"}
+
+
+def event_currencies(symbol: str) -> set[str]:
+    """Currencies whose high-impact releases move ``symbol`` (24 Nov 2026).
+
+    Until now only USD events counted, so EURGBP, AUDCAD, GER40 or JP225 traded straight through
+    their own central-bank decisions and data. FX pairs follow both legs, indices their home
+    currency (US indices USD), metals and USD-quoted crypto USD. ``NEWS_WINDOW_ALL_CURRENCIES=0``
+    restores the USD-only rule.
+    """
+    sym = _normalize_symbol(symbol)
+    if str(os.getenv("NEWS_WINDOW_ALL_CURRENCIES", "1")).strip().lower() not in {"1", "true", "yes", "on"}:
+        return {"USD"} if sym in _USD_SENSITIVE_SYMBOLS else set()
+    out: set[str] = {"USD"} if sym in _USD_SENSITIVE_SYMBOLS else set()
+    if len(sym) == 6 and sym[:3] in _FIAT | {"XAU", "XAG", "XPT"} and sym[3:] in _FIAT:
+        out |= {c for c in (sym[:3], sym[3:]) if c in _FIAT}
+    if sym in _INDEX_CURRENCY:
+        out.add(_INDEX_CURRENCY[sym])
+    if sym.startswith("US") and sym[2:].isdigit():
+        out.add("USD")
+    return out
+
+
+def _surprise(event: dict) -> Optional[str]:
+    """``above``/``below``/``inline`` when the feed carries both actual and forecast."""
+    def num(v):
+        try:
+            return float(re.sub(r"[^0-9.\-]", "", str(v))) if v not in (None, "") else None
+        except ValueError:
+            return None
+    actual, forecast = num(event.get("actual")), num(event.get("forecast"))
+    if actual is None or forecast is None:
+        return None
+    return "above" if actual > forecast else "below" if actual < forecast else "inline"
+
+
+async def news_window_event(
+    symbol: str,
+    dt: Optional[datetime] = None,
+    buffer_minutes: int = NO_TRADE_BUFFER_MINUTES,
+) -> Optional[dict]:
+    """The high-impact event (in a currency that moves ``symbol``) whose buffer it is inside, or None.
+
+    Returns ``{"title", "currency", "event_time", "minutes_from_event", ...}`` (negative before the release).
+    """
+    currencies = event_currencies(symbol)
+    if not currencies:
+        return None
+    now = dt or datetime.now(tz=timezone.utc)
+    for event in await fetch_economic_events():
+        if event.get("currency") not in currencies or event.get("impact") != "high":
+            continue
+        event_time: Optional[datetime] = event.get("event_time")
+        if event_time is None:
+            continue
+        if event_time.tzinfo is None:
+            event_time = event_time.replace(tzinfo=timezone.utc)
+        delta = (now - event_time).total_seconds()
+        if abs(delta) <= buffer_minutes * 60:
+            return {"title": str(event.get("title") or "high-impact news"), "event_time": event_time.isoformat(),
+                    "currency": event.get("currency"), "minutes_from_event": round(delta / 60.0, 1),
+                    "forecast": event.get("forecast"), "previous": event.get("previous"),
+                    "actual": event.get("actual"), "surprise": _surprise(event)}
+    return None
+
+
+def news_window_event_sync(
+    symbol: str,
+    dt: Optional[datetime] = None,
+    buffer_minutes: int = NO_TRADE_BUFFER_MINUTES,
+) -> Optional[dict]:
+    """Thread-safe wrapper for ``news_window_event``; None when the calendar cannot be read."""
+    try:
+        from utils.async_runner import run_sync
+
+        return run_sync(news_window_event(symbol, dt, buffer_minutes), timeout=_SYNC_GATE_TIMEOUT_SECONDS)
+    except Exception:
+        return {"title": "calendar unavailable"} if is_no_trade_zone_sync(symbol, dt, buffer_minutes) else None
 
 
 async def is_no_trade_zone(
@@ -331,7 +508,7 @@ async def is_no_trade_zone(
         buffer_minutes: Override the buffer window.  Defaults to env
                         ``NO_TRADE_BUFFER_MINUTES`` (30).
     """
-    if str(symbol).upper() not in _USD_SENSITIVE_SYMBOLS:
+    if _normalize_symbol(symbol) not in _USD_SENSITIVE_SYMBOLS:
         return False
 
     now = dt or datetime.now(tz=timezone.utc)
@@ -412,20 +589,23 @@ def is_no_trade_zone_sync(
     dt: Optional[datetime] = None,
     buffer_minutes: int = NO_TRADE_BUFFER_MINUTES,
 ) -> bool:
-    """Synchronous wrapper for ``is_no_trade_zone`` — safe to call from sync code."""
+    """Synchronous wrapper for ``is_no_trade_zone``, safe from any thread.
+
+    The engine loop runs in an executor thread, where ``asyncio.get_event_loop()``
+    raises; the old wrapper swallowed that and returned False, so the blackout
+    never applied there. The shared runner works from any thread and is bounded.
+    When the gate cannot be evaluated it still lets trading continue (existing
+    policy), but says so in the log instead of failing silently.
+    """
     try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            import concurrent.futures
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                future = pool.submit(
-                    asyncio.run,
-                    is_no_trade_zone(symbol, dt, buffer_minutes),
-                )
-                return future.result(timeout=6.0)
-        else:
-            return loop.run_until_complete(is_no_trade_zone(symbol, dt, buffer_minutes))
-    except Exception:
+        from utils.async_runner import run_sync
+
+        return bool(run_sync(is_no_trade_zone(symbol, dt, buffer_minutes), timeout=_SYNC_GATE_TIMEOUT_SECONDS))
+    except Exception as exc:
+        global _LAST_GATE_WARNING
+        if _LAST_GATE_WARNING is None or time.monotonic() - _LAST_GATE_WARNING >= _GATE_WARNING_INTERVAL_SECONDS:
+            _LAST_GATE_WARNING = time.monotonic()
+            logger.warning("[economic_calendar] news gate unavailable, not blocking %s: %s", symbol, type(exc).__name__)
         return False
 
 

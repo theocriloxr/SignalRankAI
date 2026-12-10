@@ -6,27 +6,14 @@ from typing import Any, Dict, List
 
 from utils.async_runner import run_sync
 from utils import httpx_client
+from data.connectors.sdk_adapters import crypto_pair
 
 logger = logging.getLogger(__name__)
 
 
 def _normalize_product(symbol: str) -> str:
-    s = (symbol or "").upper().strip().replace("_", "-").replace("/", "-")
-    if "-" in s:
-        parts = [p for p in s.split("-") if p]
-        if len(parts) >= 2:
-            base, quote = parts[0], parts[1]
-        else:
-            base, quote = s.replace("-", ""), "USD"
-    elif s.endswith("USDT"):
-        base, quote = s[:-4], "USD"
-    elif s.endswith("USDC"):
-        base, quote = s[:-4], "USD"
-    elif s.endswith("USD"):
-        base, quote = s[:-3], "USD"
-    else:
-        base, quote = s, "USD"
-    return f"{base}-{quote}"
+    pair = crypto_pair(symbol)
+    return pair.replace("/", "-") if pair else ""
 
 
 def _granularity_seconds(timeframe: str) -> int:
@@ -35,12 +22,43 @@ def _granularity_seconds(timeframe: str) -> int:
         "5m": 300,
         "15m": 900,
         "1h": 3600,
-        "4h": 21600,
         "1d": 86400,
-    }.get((timeframe or "").strip().lower(), 3600)
+    }.get((timeframe or "").strip().lower(), 0)
+
+
+_FOUR_HOURS_MS = 4 * 3600 * 1000
+
+
+def _aggregate_4h(hourly: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Coinbase has no 4h granularity (60/300/900/3600/21600/86400 s). Build UTC-aligned
+    4h bars from 1h bars; only buckets with all four hours are kept, except the newest
+    (still forming, as on every venue). Production 11 Nov 2026: 4h always came back empty
+    from Coinbase, wasting one of the two crypto provider attempts."""
+    buckets: Dict[int, List[Dict[str, Any]]] = {}
+    for bar in hourly:
+        ts = int(bar["timestamp"])
+        buckets.setdefault(ts - ts % _FOUR_HOURS_MS, []).append(bar)
+    keys = sorted(buckets)
+    out: List[Dict[str, Any]] = []
+    for index, key in enumerate(keys):
+        bars = sorted(buckets[key], key=lambda b: int(b["timestamp"]))
+        if len(bars) < 4 and index != len(keys) - 1:
+            continue
+        out.append({
+            "timestamp": key,
+            "open": bars[0]["open"],
+            "high": max(b["high"] for b in bars),
+            "low": min(b["low"] for b in bars),
+            "close": bars[-1]["close"],
+            "volume": sum(float(b.get("volume") or 0.0) for b in bars),
+        })
+    return out
 
 
 async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, timeout: int = 10) -> List[Dict[str, Any]]:
+    if (timeframe or "").strip().lower() == "4h":
+        hourly = await _async_get_candles(symbol, "1h", limit=300, timeout=timeout)
+        return _aggregate_4h(hourly)[-int(limit or 200):]
     client = httpx_client.get_client("coinbase")
     if client is None:
         return []
@@ -48,6 +66,8 @@ async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, time
     request_timeout = min(2.5, max(0.1, float(timeout)))
     product = _normalize_product(symbol)
     params = {"granularity": _granularity_seconds(timeframe)}
+    if not product or not params["granularity"]:
+        return []
 
     async def _do():
         resp = await client.get(
