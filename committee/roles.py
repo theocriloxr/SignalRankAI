@@ -134,8 +134,17 @@ def rug_filter(c: Candidate, cfg: CommitteeConfig, capital: float) -> RoleVote:
         if float(c.holder_top10_pct) > cfg.max_top10_holder_pct:
             return _vote(3, "rug_filter", Vote.REJECT, f"top-10 holders own {c.holder_top10_pct:.0f}% of supply",
                          critical=True)
-        return _vote(3, "rug_filter", Vote.APPROVE, "no transfer restriction, authorities revoked, supply spread",
-                     f"top10={c.holder_top10_pct:.1f}%")
+        single = finite(c.largest_holder_pct)
+        if single is None:
+            return _vote(3, "rug_filter", Vote.REJECT, "largest-holder share unknown (critical)", critical=True)
+        if single > cfg.max_single_holder_pct:
+            return _vote(3, "rug_filter", Vote.REJECT, f"one wallet holds {single:.0f}% of supply", critical=True)
+        if cfg.require_lp_locked and c.lp_locked is not True:
+            return _vote(3, "rug_filter", Vote.REJECT,
+                         "LP not locked or burned" if c.lp_locked is False else "LP lock status unknown (counts as fail)",
+                         critical=True)
+        return _vote(3, "rug_filter", Vote.APPROVE, "no transfer restriction, authorities revoked, supply spread, LP locked",
+                     f"top10={c.holder_top10_pct:.1f}%", f"largest={single:.1f}%")
     spread = _spread_pct(c)
     if spread is None:
         if c.data_integrity_ok is not None:
@@ -228,6 +237,13 @@ def volume_flow(c: Candidate, cfg: CommitteeConfig, capital: float) -> RoleVote:
 def liquidity_hunter(c: Candidate, cfg: CommitteeConfig, capital: float) -> RoleVote:
     liquidity = finite(c.liquidity_usd)
     minimum = cfg.min_liquidity_usd.get(c.asset_class)
+    if c.asset_class in TOKEN_CLASSES:
+        if c.pool_created_at is None:
+            return _vote(6, "liquidity_hunter", Vote.REJECT, "pool age unknown (critical)", critical=True)
+        age_min = (c.decision_time - c.pool_created_at).total_seconds() / 60.0
+        if age_min < cfg.min_pool_age_minutes:
+            return _vote(6, "liquidity_hunter", Vote.REJECT,
+                         f"pool only {age_min:.0f} min old (< {cfg.min_pool_age_minutes:g})", critical=True)
     if minimum is not None:
         if liquidity is None and c.asset_class in TOKEN_CLASSES:
             return _vote(6, "liquidity_hunter", Vote.REJECT, "pool depth unknown (critical)", critical=True)

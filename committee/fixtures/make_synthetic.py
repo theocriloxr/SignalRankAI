@@ -25,7 +25,8 @@ def clean_token(identifier: str, t: datetime, price: float = 0.001) -> dict:
         "price": price, "price_time": (t - timedelta(seconds=10)).isoformat(),
         "second_source_price": price * 1.001, "second_source_time": (t - timedelta(seconds=15)).isoformat(),
         "bid": price * 0.999, "ask": price * 1.001, "liquidity_usd": 400_000.0, "volume_24h_usd": 2_000_000.0,
-        "trades_24h": 3_000, "unique_traders_24h": 900, "holder_top10_pct": 20.0,
+        "trades_24h": 3_000, "unique_traders_24h": 900, "holder_top10_pct": 20.0, "largest_holder_pct": 6.0,
+        "lp_locked": True, "pool_created_at": (t - timedelta(hours=6)).isoformat(),
         "mint_authority_active": False, "freeze_authority_active": False, "transfer_restricted": False,
         "creator_prior_tokens": 2, "creator_prior_rugs": 0, "contract_verified": True,
         "smart_money_net_flow_usd": 50_000.0, "smart_money_wallets": 6,
@@ -61,7 +62,8 @@ def build() -> list[dict]:
     t = START
     scenarios = (["winner"] * 7 + ["loser"] * 7 + ["clean_rug"] * 2 + ["honeypot", "wash_volume", "stale_price",
                  "prior_rug_dev", "thin_pool", "coordinated_posts", "injection_posts", "mint_active",
-                 "pending_migration", "stale_posts", "nine_votes", "fx_clean", "fx_news", "crypto_clean"])
+                 "pending_migration", "stale_posts", "nine_votes", "fx_clean", "fx_news", "crypto_clean",
+                 "whale_holder", "unlocked_lp", "fresh_pool"])
     rng.shuffle(scenarios)
     for n, kind in enumerate(scenarios, start=1):
         t = t + timedelta(hours=rng.randint(2, 9))
@@ -118,6 +120,16 @@ def build() -> list[dict]:
             row["social_posts"] = row["social_posts"][:1]
             row["second_source_price"] = None
             outcome["path"] = path(t, price, [0.05, 0.08, 0.1, 0.07])
+        elif kind == "whale_holder":
+            # One wallet holds 18 % (top-10 still under its cap): a single seller can dump the price.
+            row.update(largest_holder_pct=18.0, holder_top10_pct=30.0)
+            outcome = {"token_failed": True, "path": path(t, price, [0.03, -0.55])}
+        elif kind == "unlocked_lp":
+            row["lp_locked"] = False
+            outcome = {"token_failed": True, "path": path(t, price, [0.02, -0.8], drain_at=1)}
+        elif kind == "fresh_pool":
+            row["pool_created_at"] = (t - timedelta(minutes=3)).isoformat()
+            outcome = {"token_failed": True, "path": path(t, price, [0.2, -0.7])}
         elif kind in {"fx_clean", "fx_news"}:
             p = 1.0850
             row = {
@@ -140,6 +152,7 @@ def build() -> list[dict]:
                        unique_traders_24h=900_000, bid=59_999.0, ask=60_001.0, instrument_listed=True,
                        contract_verified=None, creator_prior_rugs=None, mint_authority_active=None,
                        freeze_authority_active=None, transfer_restricted=None, holder_top10_pct=None,
+                       largest_holder_pct=None, lp_locked=None, pool_created_at=None,
                        stop_loss=59_000.0, target=62_000.0)
             outcome["path"] = path(t, 60_000.0, [-0.005, -0.01, -0.012])
         row["outcome"] = outcome

@@ -24,6 +24,9 @@ class CommitteeConfig:
     max_spread_pct: dict = field(default_factory=lambda: {
         "memecoin": 3.0, "crypto": 0.3, "forex": 0.05, "commodity": 0.15, "index": 0.1, "stock": 0.2})
     max_top10_holder_pct: float = 35.0
+    max_single_holder_pct: float = 10.0        # one wallet above 10 % can dump the price
+    require_lp_locked: bool = True             # unknown LP status fails, never passes
+    min_pool_age_minutes: float = 10.0
     max_creator_rugs: int = 0
     min_trades_per_100k_volume: float = 20.0   # wash-trading check: too few trades for the volume
     max_volume_to_liquidity: float = 50.0      # 24 h volume beyond 50x pool depth looks manufactured

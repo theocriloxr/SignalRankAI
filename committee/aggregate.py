@@ -8,7 +8,7 @@ flawed data or assumptions.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from committee.config import DEFAULT, ROLE_COUNT, CommitteeConfig
 from committee.models import Candidate, Decision, RoleVote, Vote
@@ -41,8 +41,14 @@ def _checked(raw: Any, role_id: int, role: str) -> RoleVote:
 def evaluate(candidate: Candidate, *, config: CommitteeConfig = DEFAULT, capital_usd: float = 10_000.0,
              context: dict[str, Any] | None = None,
              reviewers: Mapping[int, Callable[[Candidate], Any]] | None = None,
-             forced_votes: Mapping[int, Vote] | None = None) -> Decision:
-    """Run the 12 roles and aggregate. ``forced_votes`` exists for tests and what-if replays only."""
+             forced_votes: Mapping[int, Vote] | None = None,
+             second_opinions: Sequence[Callable[[Candidate], RoleVote | None]] = ()) -> Decision:
+    """Run the 12 roles and aggregate. ``forced_votes`` exists for tests and what-if replays only.
+
+    ``second_opinions`` (for example ``committee.grok.second_opinion``) are veto-only extras: they
+    never count towards the 10/12 and never turn a rejection into an approval; any REJECT (or a crash)
+    from one blocks the candidate.
+    """
     reasons: list[str] = []
     if not _ID_OK.match(str(candidate.identifier or "")):
         reasons.append("identifier rejected: unexpected characters or length")
@@ -81,6 +87,16 @@ def evaluate(candidate: Candidate, *, config: CommitteeConfig = DEFAULT, capital
         reasons.append(f"{approvals}/{ROLE_COUNT} approvals < {config.required_approvals}")
     if veto:
         reasons.append(gate.reason)
+    for opinion in second_opinions:
+        try:
+            extra = opinion(candidate)
+        except Exception as exc:
+            extra = RoleVote(ROLE_COUNT + 1, "second_opinion", Vote.REJECT, f"failed: {type(exc).__name__}")
+        if extra is None:
+            continue
+        votes.append(extra)
+        if extra.vote is not Vote.APPROVE:
+            reasons.append(f"second opinion veto ({extra.role}): {extra.reason}")
     approved = not reasons
     return Decision(
         identifier=str(candidate.identifier)[:64], decision_time=candidate.decision_time.isoformat(),

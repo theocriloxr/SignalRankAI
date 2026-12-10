@@ -47,6 +47,9 @@ class Candidate:
     trades_24h: int | None = None
     unique_traders_24h: int | None = None
     holder_top10_pct: float | None = None  # % of supply held by top-10 wallets
+    largest_holder_pct: float | None = None  # % of supply in the single largest wallet (creator bags)
+    lp_locked: bool | None = None            # LP tokens locked or burned; None = unknown (fails)
+    pool_created_at: datetime | None = None  # pool age guards against brand-new traps
     mint_authority_active: bool | None = None
     freeze_authority_active: bool | None = None
     transfer_restricted: bool | None = None  # honeypot-style sell/transfer restriction

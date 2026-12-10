@@ -37,7 +37,7 @@ class ChronologyError(ValueError):
 
 def candidate_from_row(row: dict[str, Any]) -> Candidate:
     data = {k: v for k, v in row.items() if k in _CANDIDATE_FIELDS}
-    for key in ("decision_time", "price_time", "second_source_time"):
+    for key in ("decision_time", "price_time", "second_source_time", "pool_created_at"):
         data[key] = utc(data.get(key))
     if data.get("decision_time") is None:
         raise ChronologyError(f"row {row.get('identifier')!r}: decision_time missing or malformed")

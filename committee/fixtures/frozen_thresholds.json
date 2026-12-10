@@ -23,6 +23,7 @@
       "memecoin": 60,
       "stock": 120
     },
+    "max_single_holder_pct": 10.0,
     "max_social_age_h": 6.0,
     "max_spread_pct": {
       "commodity": 0.15,
@@ -38,6 +39,7 @@
       "crypto": 1000000,
       "memecoin": 50000
     },
+    "min_pool_age_minutes": 10.0,
     "min_rr_after_costs": 1.2,
     "min_trades_per_100k_volume": 20.0,
     "min_unique_trader_ratio": 0.15,
@@ -46,10 +48,11 @@
       "memecoin": 0.5
     },
     "news_buffer_minutes": 60.0,
+    "require_lp_locked": true,
     "required_approvals": 10,
     "risk_per_trade_pct": 1.0,
     "slippage_impact_k": 1.0
   },
-  "config_hash": "b0a13bbf2b42f0e9",
+  "config_hash": "8177ab4ebadb2247",
   "frozen_before": "2026-01-09T06:00:00+00:00"
 }
