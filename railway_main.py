@@ -3268,6 +3268,9 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
             "by_release": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
                            for k, v in sorted((_ne.get("by_release") or {}).items(),
                                               key=lambda kv: -int(kv[1].get("n") or 0))[:20]},
+            "by_context": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                           for k, v in sorted((_ne.get("by_context") or {}).items(),
+                                              key=lambda kv: -int(kv[1].get("n") or 0))[:30]},
         }
     except Exception as exc:
         checks["news_learning"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}

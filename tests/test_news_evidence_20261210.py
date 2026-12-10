@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import random
 from pathlib import Path
@@ -154,3 +155,37 @@ def test_by_release_groups_by_family_surprise_and_side(monkeypatch):
 def test_readyz_reports_news_learning():
     src = (ROOT / "railway_main.py").read_text()
     assert 'checks["news_learning"]' in src
+
+
+def _candles(n=60, last=None, vol=100.0):
+    rows = [{"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0, "volume": vol} for _ in range(n)]
+    if last:
+        rows[-1] = {**rows[-1], **last}
+    return rows
+
+
+def test_market_context_reads_sweeps_volatility_and_liquidity():
+    swept_low = _candles(last={"low": 97.0, "high": 100.5, "close": 100.2, "volume": 300.0})
+    ctx = ne.market_context(swept_low, "long")
+    assert ctx["sweep"] == "with" and ctx["liquidity"] == "heavy" and ctx["volatility"] in {"normal", "expanding"}
+    assert ne.market_context(swept_low, "short")["sweep"] == "against"
+    quiet = ne.market_context(_candles(last={"volume": 20.0}), "long")
+    assert quiet["sweep"] == "none" and quiet["liquidity"] == "thin" and quiet["momentum"] == "flat"
+    assert ne.market_context(_candles(vol=0.0), "long")["liquidity"] == "unknown"
+    assert ne.market_context(_candles(n=10), "long") == {}
+    assert ne.market_context([{"close": "x"}] * 60, "long") == {}
+
+
+def test_by_context_groups_each_condition_separately():
+    ctx = {"volatility": "expanding", "liquidity": "thin", "sweep": "with", "momentum": "with"}
+    rows = [("EURUSD", "15m", 10, 1.0, "CPI", "USD", "t", "long", ctx)] * 3
+    rows += [("EURUSD", "15m", -10, -1.0, "CPI", "USD", "t", "long", json.dumps({"sweep": "against"}))]
+    out = ne.by_context(rows)
+    assert out["fx|post|sweep=with"]["n"] == 3
+    assert out["fx|post|liquidity=thin"]["n"] == 3
+    assert out["fx|pre|sweep=against"]["n"] == 1
+
+
+def test_engine_records_price_action_context_on_news_rows():
+    src = (ROOT / "engine" / "core.py").read_text()
+    assert '"news_context": _news_ev.market_context(' in src

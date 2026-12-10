@@ -69,35 +69,53 @@ def summarise(decisions: list[tuple[str, str, str, int]], signals: list[tuple[st
     return dict(sorted(out.items()))
 
 
-async def _compute() -> dict[str, Any]:
+async def _query(label: str, sql: str, params: dict | None = None) -> list:
+    """One read in its own short session, so a slow step cannot sink the others."""
     from sqlalchemy import text
 
     from db.session import get_session
 
-    window = int(os.getenv("SIGNAL_FUNNEL_DECISION_ROWS", "30000") or 30000)
-    async with get_session(priority="background", label="signal_funnel", timeout_seconds=10.0,
+    timeout = float(os.getenv("SIGNAL_FUNNEL_QUERY_TIMEOUT_SECONDS", "20") or 20)
+    async with get_session(priority="background", label=f"signal_funnel_{label}", timeout_seconds=timeout,
                            drop_if_busy=True) as session:
-        newest = (await session.execute(text("SELECT MAX(id) FROM decision_log"))).scalar() or 0
-        floor = max(0, int(newest) - window)
-        oldest_at = (await session.execute(text("SELECT MIN(created_at) FROM decision_log WHERE id > :f"),
-                                           {"f": floor})).scalar()
-        decisions = (await session.execute(text(
-            "SELECT COALESCE(asset,''), decision, "
-            "LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90), COUNT(*) "
-            "FROM decision_log WHERE id > :f GROUP BY 1, 2, 3"), {"f": floor})).all()
-        signals = (await session.execute(text(
-            "SELECT asset, COUNT(*) FROM signals "
-            "WHERE created_at >= (NOW() AT TIME ZONE 'utc') - INTERVAL '24 hours' GROUP BY 1"))).all()
-        deliveries = (await session.execute(text(
-            "SELECT s.asset, SUM(CASE WHEN d.sent_ok THEN 1 ELSE 0 END), SUM(CASE WHEN d.sent_ok THEN 0 ELSE 1 END) "
-            "FROM signal_deliveries d JOIN signals s ON s.signal_id = d.signal_id "
-            "WHERE d.delivered_at >= (NOW() AT TIME ZONE 'utc') - INTERVAL '24 hours' GROUP BY 1"))).all()
+        rows = (await session.execute(text(sql), params or {})).all()
         await session.rollback()
+    return [tuple(r) for r in rows]
+
+
+async def _compute() -> dict[str, Any]:
+    window = int(os.getenv("SIGNAL_FUNNEL_DECISION_ROWS", "30000") or 30000)
+    errors: dict[str, str] = {}
+
+    async def step(label: str, sql: str, params: dict | None = None) -> list:
+        try:
+            return await _query(label, sql, params)
+        except Exception as exc:
+            errors[label] = type(exc).__name__
+            return []
+
+    head = await step("window", "SELECT MAX(id) FROM decision_log")
+    floor = max(0, int((head[0][0] if head else 0) or 0) - window)
+    oldest = await step("window_start", "SELECT MIN(created_at) FROM decision_log WHERE id > :f", {"f": floor})
+    oldest_at = oldest[0][0] if oldest else None
+    decisions = await step("decisions", (
+        "SELECT COALESCE(asset,''), decision, "
+        "LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90), COUNT(*) "
+        "FROM decision_log WHERE id > :f GROUP BY 1, 2, 3"), {"f": floor})
+    signals = await step("signals", (
+        "SELECT asset, COUNT(*) FROM signals "
+        "WHERE created_at >= (NOW() AT TIME ZONE 'utc') - INTERVAL '24 hours' GROUP BY 1"))
+    # Driven from signals.created_at (indexed); signal_deliveries.delivered_at has no index and a
+    # scan of the whole table timed out in production (10 Dec 2026).
+    deliveries = await step("deliveries", (
+        "SELECT s.asset, SUM(CASE WHEN d.sent_ok THEN 1 ELSE 0 END), SUM(CASE WHEN d.sent_ok THEN 0 ELSE 1 END) "
+        "FROM signals s JOIN signal_deliveries d ON d.signal_id = s.signal_id "
+        "WHERE s.created_at >= (NOW() AT TIME ZONE 'utc') - INTERVAL '24 hours' GROUP BY 1"))
     return {
         "decision_rows": int(sum(int(r[3]) for r in decisions)),
         "decision_window_since": oldest_at.isoformat() if oldest_at is not None else None,
-        "by_class": summarise([tuple(r) for r in decisions], [tuple(r) for r in signals],
-                              [tuple(r) for r in deliveries]),
+        "by_class": summarise(decisions, signals, deliveries),
+        "step_errors": errors,
     }
 
 
@@ -105,6 +123,7 @@ async def _refresh() -> None:
     global _CACHE, _CACHED_AT
     try:
         _CACHE = {**(await _compute()), "computed_at": time.time()}
+        _CACHE.pop("error", None)
     except Exception as exc:
         _CACHE = {**_CACHE, "error": type(exc).__name__}
         logger.info("[signal_funnel] refresh failed: %s", type(exc).__name__)

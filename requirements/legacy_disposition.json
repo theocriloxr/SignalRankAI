@@ -3291,11 +3291,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 245,
+      "line_count": 329,
       "path": "core/news_evidence.py",
       "reason": "production/build source",
-      "sha256": "8d388534fd2b5ecd044778b12f634476e18bbdb10fafcf9a2375b0bd1ad9672e",
-      "size_bytes": 11462
+      "sha256": "5093f5c3e8401f14c9b12b9ca86c9ef9a32c878657b7566a14f2a3561b22feeb",
+      "size_bytes": 15333
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11283,11 +11283,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7344,
+      "line_count": 7347,
       "path": "engine/core.py",
       "reason": "production/build source",
-      "sha256": "80e01cc93829819aeb51945539e3a44bbe515766d380b1ee2c22d4a25af04651",
-      "size_bytes": 368842
+      "sha256": "2c0cdfceec3f13590f7e040820c4c4b95864308e91aa80b6919968f0f43564c9",
+      "size_bytes": 369153
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13707,11 +13707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 128,
+      "line_count": 147,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "5ca293296759724d5cf19b49668870e71c69942be2506ab1cf6b1c534b3398e5",
-      "size_bytes": 6055
+      "sha256": "bf5785fc32f2d6ad7bdee14e031eb607f509ce0a1727ac9558371ffeb926c9cd",
+      "size_bytes": 6741
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14379,11 +14379,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3943,
+      "line_count": 3946,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "c37722de690bcfc79d9852843131084a38c64ed21d2cb4c94ee5d9e1c0673a87",
-      "size_bytes": 177877
+      "sha256": "9b260cb4ba79c524b516326fbd4f79503c4101a795256f437a03e358470c3303",
+      "size_bytes": 178149
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14518,7 +14518,7 @@
       "line_count": 17084,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "3d2136b765f0dde26e360d5538cadaf8e4a55a2ff2c74ac23b8ad6e99e77cf40",
+      "sha256": "697933ec75d8b3426b14344ca985cd663c03e0c1c27a45569f0caa138153a8a9",
       "size_bytes": 498155
     },
     {
@@ -20011,11 +20011,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 156,
+      "line_count": 191,
       "path": "tests/test_news_evidence_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "9b595d7b4fd5b916c1b5af017598a1fb6477c0de581bde0d126a523fbf776cb6",
-      "size_bytes": 6686
+      "sha256": "b159b478f187f330c2d4b077d45873847c30cede769795e08b0d00360be4bd9a",
+      "size_bytes": 8376
     },
     {
       "disposition": "TEST_ONLY",
@@ -21267,11 +21267,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 69,
+      "line_count": 70,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "24e818fc93ab94bec4ba352d9111784030d76f3d34ca93cb17385709b66e6295",
-      "size_bytes": 2830
+      "sha256": "3b33f1956634b35d21d37f00893bbd20eb6f1d87ea7fc97065bf06356210b647",
+      "size_bytes": 2881
     },
     {
       "disposition": "TEST_ONLY",

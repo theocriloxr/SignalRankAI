@@ -4309,7 +4309,10 @@ def main_loop(DRY_RUN: bool = False):
                                                         "news_window_minutes": _nw_minutes,
                                                         "news_phase": _news_ev.phase(_nw_minutes),
                                                         "news_surprise": _nw.get("surprise"),
-                                                        "news_currency": _nw.get("currency")})
+                                                        "news_currency": _nw.get("currency"),
+                                                        "news_context": _news_ev.market_context(
+                                                            (tf_data or {}).get("candles") if isinstance(tf_data, dict) else None,
+                                                            sig.get("direction"))})
                                 continue
                         # News confirmation gate (all supported classes: FX/crypto/commodities/stocks).
                         # Strong opposing sentiment blocks signal; aligned sentiment gets a light confidence bonus.

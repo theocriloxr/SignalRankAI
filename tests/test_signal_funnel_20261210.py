@@ -66,4 +66,5 @@ def test_compute_runs_on_real_postgres():
             await dispose_engine_for_event_loop()
 
     out = asyncio.run(run())
-    assert set(out) == {"decision_rows", "decision_window_since", "by_class"}
+    assert set(out) == {"decision_rows", "decision_window_since", "by_class", "step_errors"}
+    assert out["step_errors"] == {}

@@ -85,6 +85,60 @@ def currency_relation(asset: str, currency: Any, direction: Any) -> str | None:
     return None
 
 
+def market_context(candles: Any, direction: Any) -> dict[str, Any]:
+    """Price action and liquidity at the setup, from its own timeframe's closed candles.
+
+    * ``volatility``: ATR(14)/ATR(50) -> ``expanding`` (>1.3), ``quiet`` (<0.8) or ``normal``;
+    * ``liquidity``: last volume / 20-bar mean -> ``thin`` (<0.7), ``heavy`` (>1.5) or ``normal``
+      (``unknown`` where the feed has no volume, e.g. most FX);
+    * ``sweep``: the last bar took the prior 20-bar low (high) and closed back inside:
+      ``with`` when that stop run favours the setup (low swept for a long), ``against`` otherwise,
+      ``none`` when no level was taken;
+    * ``momentum``: 5-bar return in the setup's direction (``with``/``against``/``flat``).
+    Pure; returns {} when there are too few candles.
+    """
+    rows = [c for c in (candles or []) if isinstance(c, dict)]
+    try:
+        highs = [float(c["high"]) for c in rows]
+        lows = [float(c["low"]) for c in rows]
+        closes = [float(c["close"]) for c in rows]
+    except (KeyError, TypeError, ValueError):
+        return {}
+    if len(closes) < 52:
+        return {}
+    long_side = str(direction or "").lower() in {"long", "buy", "bullish"}
+    trs = [max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+           for i in range(1, len(closes))]
+    atr14, atr50 = sum(trs[-14:]) / 14.0, sum(trs[-50:]) / 50.0
+    ratio = atr14 / atr50 if atr50 > 0 else 1.0
+    out: dict[str, Any] = {"atr_ratio": round(ratio, 3),
+                           "volatility": "expanding" if ratio > 1.3 else "quiet" if ratio < 0.8 else "normal"}
+    vols = [float(c.get("volume") or 0.0) for c in rows]
+    mean_vol = sum(vols[-21:-1]) / 20.0
+    if mean_vol > 0:
+        rel = vols[-1] / mean_vol
+        out["relative_volume"] = round(rel, 3)
+        out["liquidity"] = "thin" if rel < 0.7 else "heavy" if rel > 1.5 else "normal"
+    else:
+        out["liquidity"] = "unknown"
+    prior_high, prior_low = max(highs[-21:-1]), min(lows[-21:-1])
+    took_low = lows[-1] < prior_low and closes[-1] > prior_low
+    took_high = highs[-1] > prior_high and closes[-1] < prior_high
+    if took_low or took_high:
+        out["sweep"] = "with" if (took_low and long_side) or (took_high and not long_side) else "against"
+    else:
+        out["sweep"] = "none"
+    move = (closes[-1] - closes[-6]) / closes[-6] if closes[-6] else 0.0
+    if abs(move) < 0.25 * (atr14 / closes[-1] if closes[-1] else 0.0):
+        out["momentum"] = "flat"
+    else:
+        out["momentum"] = "with" if (move > 0) == long_side else "against"
+    return out
+
+
+CONTEXT_DIMENSIONS = ("volatility", "liquidity", "sweep", "momentum")
+
+
 def first_in_window(sig: dict[str, Any], event: dict[str, Any], *, now: float | None = None) -> bool:
     """True once per (setup, event): the engine re-scans every minute, one tracked row is enough."""
     now = time.time() if now is None else now
@@ -157,18 +211,48 @@ async def refresh() -> dict[str, Any]:
         rows = (await session.execute(text(
             "SELECT asset, timeframe, meta->>'news_window_minutes', meta->>'shadow_r', "
             "meta->'news_window'->>'title', meta->>'news_currency', meta->'news_window'->>'event_time', "
-            "meta->>'direction' FROM decision_log "
+            "meta->>'direction', meta->'news_context' FROM decision_log "
             "WHERE decision = 'rejected' AND meta->>'layer' = :layer AND meta->>'shadow_r' IS NOT NULL "
             "AND created_at >= (NOW() AT TIME ZONE 'utc') - make_interval(days => :days) "
             "ORDER BY id DESC LIMIT 200000"), {"layer": LAYER, "days": days})).all()
         await session.rollback()
     cells = evaluate_cells((asset_class_of(a), tf, m, r) for a, tf, m, r, *_ in rows)
     payload = {"computed_at": time.time(), "rows": len(rows), "mode": mode(), "cells": cells,
-               "by_release": await _by_release(rows, days)}
+               "by_release": await _by_release(rows, days), "by_context": by_context(rows)}
     state.set_sync(REDIS_KEY, json.dumps(payload, separators=(",", ":")), ex=6 * 3600)
     approved = [k for k, v in cells.items() if v["verdict"] == "approved"]
     logger.info("[news_evidence] rows=%s cells=%s approved=%s", len(rows), len(cells), approved)
     return payload
+
+
+def by_context(rows: list) -> dict[str, dict[str, Any]]:
+    """Report only: outcome by asset class, phase and each price-action/liquidity condition
+    (``fx|post|sweep=with``). One dimension at a time keeps samples per cell usable."""
+    from core.gate_evidence import asset_class_of
+
+    grouped: list[tuple[str, str, Any, float]] = []
+    for row in rows:
+        if len(row) < 9 or not row[8]:
+            continue
+        context = row[8]
+        if isinstance(context, str):
+            try:
+                context = json.loads(context)
+            except ValueError:
+                continue
+        if not isinstance(context, dict):
+            continue
+        klass = _norm_class(asset_class_of(row[0]))
+        for dim in CONTEXT_DIMENSIONS:
+            if context.get(dim):
+                grouped.append((klass, f"{dim}={context[dim]}", row[2], row[3]))
+    cells = evaluate_cells(grouped)
+    # evaluate_cells keys are class|<dim=value>|phase; reorder to class|phase|dim=value.
+    out = {}
+    for key, value in cells.items():
+        klass, dim, ph = key.split("|", 2)
+        out[f"{klass}|{ph}|{dim}"] = value
+    return out
 
 
 async def _released_surprises(days: int) -> dict[tuple[str, str, str], str]:
