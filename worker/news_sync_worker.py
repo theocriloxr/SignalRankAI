@@ -27,7 +27,15 @@ from utils.timeutils import now_utc_naive
 
 # Configuration
 SYNC_INTERVAL_HOURS = int(os.getenv("NEWS_SYNC_INTERVAL_HOURS", "6"))
-MAX_EVENTS_PER_SYNC = int(os.getenv("NEWS_MAX_EVENTS_PER_SYNC", "50"))
+# Two weeks of high/medium events across all currencies exceed 50; the old cap dropped the rest.
+MAX_EVENTS_PER_SYNC = int(os.getenv("NEWS_MAX_EVENTS_PER_SYNC", "1000"))
+# History is kept for research (10 Dec 2026); it was deleted two days after each release.
+RETENTION_DAYS = int(os.getenv("NEWS_EVENT_RETENTION_DAYS", "3650"))
+
+
+def _figure(value: Any) -> str | None:
+    text = str(value).strip() if value is not None else ""
+    return text[:32] or None
 ENABLE_NEWS_SYNC = os.getenv("ENABLE_NEWS_SYNC", "1") == "1"
 REDIS_EVENTS_KEY = "signalrankai:economic_events:cached"
 
@@ -68,9 +76,9 @@ async def sync_economic_events_to_db() -> Dict[str, Any]:
                 result["status"] = "no_session"
                 return result
 
-            # Delete old events (older than 2 days) to keep table clean
+            # Delete events older than the retention window (default ten years; history feeds research).
             # event_date is a timestamp without time zone holding UTC; compare naive to naive.
-            cutoff = now_utc_naive() - timedelta(days=2)
+            cutoff = now_utc_naive() - timedelta(days=max(2, RETENTION_DAYS))
             try:
                 await session.execute(delete(EconomicEvent).where(EconomicEvent.event_date < cutoff))
                 await session.commit()
@@ -122,9 +130,22 @@ async def sync_economic_events_to_db() -> Dict[str, Any]:
                         )
                     )
                     existing_event = existing.scalar_one_or_none()
+                    figures = {k: _figure(event_data.get(k)) for k in ("forecast", "previous", "actual")}
 
                     if existing_event:
-                        result["skipped"] += 1
+                        # Fill released figures and corrections; never blank a stored figure.
+                        changed = False
+                        for column, value in figures.items():
+                            if value is not None and getattr(existing_event, column, None) != value:
+                                setattr(existing_event, column, value)
+                                changed = True
+                        if impact and existing_event.impact != impact:
+                            existing_event.impact, changed = impact, True
+                        if changed:
+                            existing_event.updated_at = now_utc_naive()
+                            result["updated"] = result.get("updated", 0) + 1
+                        else:
+                            result["skipped"] += 1
                         continue
 
                     # Create new event
@@ -135,6 +156,7 @@ async def sync_economic_events_to_db() -> Dict[str, Any]:
                         impact=impact,
                         source=source,
                         fetched_at=now_utc_naive(),
+                        **figures,
                     )
                     session.add(new_event)
                     synced += 1

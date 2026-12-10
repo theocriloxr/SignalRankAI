@@ -425,6 +425,27 @@ class RecoverableStream:
         now = int(time.time() * 1000) if now_ms is None else int(now_ms)
         return max(0.0, (now - oldest_ms) / 1000.0)
 
+    async def snapshot(self) -> dict[str, Any]:
+        """Read-only queue numbers for health pages (10 Dec 2026); never creates the stream or group.
+
+        ``oldest_age_seconds`` is None when every message is acknowledged. ``pending`` are read but
+        not acknowledged (in progress or awaiting retry), ``depth`` is the retained stream length
+        (acknowledged history included), ``dead_letter_depth`` gave up after the retry limit.
+        """
+        client = await self._get_client()
+        if client is None:
+            return {"configured": False}
+        out: dict[str, Any] = {"configured": True}
+        try:
+            out["depth"] = int(await client.xlen(self.name))
+            out["dead_letter_depth"] = int(await client.xlen(self.dead_letter_name))
+            pending = await client.xpending(self.name, self.group)
+            out["pending"] = int(pending.get("pending") or 0) if isinstance(pending, dict) else 0
+            out["oldest_age_seconds"] = await self.oldest_unprocessed_age_seconds()
+        except Exception as exc:  # a missing group/stream is "nothing queued yet", not an outage
+            out["error"] = type(exc).__name__
+        return out
+
     async def close(self) -> None:
         client, self._client = self._client, None
         self._group_ready = False

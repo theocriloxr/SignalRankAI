@@ -3202,6 +3202,31 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
             "detail": f"provider_status_failed:{type(exc).__name__}",
         }
 
+    # Telegram update queue (10 Dec 2026). Informational only: it never fails readiness (a deploy
+    # waits on /readyz), but it makes a backlog like the owner's "telegram_updates oldest item is
+    # 126 min old" alert visible and verifiable without server log access.
+    try:
+        queue_age_limit = max(60.0, float(os.getenv("OWNER_ALERT_QUEUE_AGE_SECONDS", "300") or 300))
+        snapshot = await asyncio.wait_for(_webhook_stream.snapshot(), timeout=2.0) if _webhook_stream.configured else {
+            "configured": False}
+        oldest = snapshot.get("oldest_age_seconds")
+        workers_alive = sum(1 for task in _webhook_dispatch_workers if not task.done())
+        checks["telegram_queue"] = {
+            "ok": True,
+            "required": False,
+            "detail": ("backlog" if oldest is not None and float(oldest) > queue_age_limit else
+                       "no_workers" if not workers_alive else "flowing"),
+            "backend": "redis_stream" if _use_redis_webhook_queue else "in_process",
+            "workers_alive": workers_alive,
+            "in_process_queued": int(_webhook_dispatch_queue.qsize()) if _webhook_dispatch_queue is not None else 0,
+            "held_until_bot_ready": len(_pending_webhook_updates),
+            "age_limit_seconds": queue_age_limit,
+            **{k: v for k, v in snapshot.items() if k != "configured"},
+            "stream_configured": bool(snapshot.get("configured")),
+        }
+    except Exception as exc:
+        checks["telegram_queue"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
     distinct_redis = bool(state_url and delivery_url and state_url != delivery_url)
     allow_shared_dev = (
         not production

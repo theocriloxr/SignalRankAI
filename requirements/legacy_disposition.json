@@ -1,5 +1,5 @@
 {
-  "file_count": 2828,
+  "file_count": 2830,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 113,
+      "line_count": 114,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "d7d369afa72afa0ca84b79d2d31ee2b67fd63e299e38c0236b2bc4499ba2a3d5",
-      "size_bytes": 8707
+      "sha256": "eda062de9e727f1e4747f17f78fd0a1e35c3386f9e0384aca0786bdf5c8ec798",
+      "size_bytes": 9009
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -1446,24 +1446,24 @@
       "line_count": 312,
       "path": "SignalRankAI_v1.3.3_Railway_Live_Owner_Canary.env.example",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "d5d5a35b84aaacc27c80a7e98ff8ac1b90f3d7c26bea815b0e5995af78744f1a",
-      "size_bytes": 12039
+      "sha256": "948eda18a8a8deac05bb1ea69d25af7b5f82ff1f328dfb733358e5ff4a03fd3c",
+      "size_bytes": 12045
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 270,
       "path": "SignalRankAI_v1.3.3_Railway_Production_Advisory.env.example",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "26fd5c19bda33906248af96bed61c9b2073c195beb2c79ff504ccf43abfd217a",
-      "size_bytes": 10077
+      "sha256": "517a2a2626530ca78dbb265fc9ee2f6b6c28d2a903d47ba98df00951032ab5c8",
+      "size_bytes": 10083
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 211,
       "path": "SignalRankAI_v1.3.3_Railway_Staging_Certification.env.example",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "3e83dbbf6c75625b9ea022ff0ad94e82f7b07bf75291b36787b6e1a0aef3c839",
-      "size_bytes": 7915
+      "sha256": "8256bf3daaa16258d4b65747fe8bcd1092f8485eeb8fd5140432c2433d1d735b",
+      "size_bytes": 7921
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3419,11 +3419,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 469,
+      "line_count": 490,
       "path": "core/redis_streams.py",
       "reason": "production/build source",
-      "sha256": "229d86c4f5fcaa6fe1f15d57dc94580dcdce426dc6e544998d2d12ef3f90600a",
-      "size_bytes": 16565
+      "sha256": "6a42afc4581f5268e2f6a633567d453b10af5c29ed6c014fee412d30e05b520e",
+      "size_bytes": 17753
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4739,11 +4739,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1459,
+      "line_count": 29,
+      "path": "db/migrations/versions/0064_economic_event_history.py",
+      "reason": "database migration history",
+      "sha256": "1b955bc76dc9e95048205045ce9e78b6619a97f55a86c6cb4f47009d8b57bd9b",
+      "size_bytes": 1306
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 1464,
       "path": "db/models.py",
       "reason": "production/build source",
-      "sha256": "30b5e25e7224632163d18739bb288563a23d99216f1ec3b12e7b1266ea481aea",
-      "size_bytes": 86378
+      "sha256": "42e3c22a71b21ad6f4ea39268f800c0fc7eb89af4f79118965edd8fd67d371bb",
+      "size_bytes": 86786
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -7630,8 +7638,8 @@
       "line_count": 1113,
       "path": "docs/release/COMPLETION_EVIDENCE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "f1845643aa36aac8bf11b793b276d7583d25c99c66e731c5b5e9ed20ea97e9e7",
-      "size_bytes": 179487
+      "sha256": "693ffef0a12f8697b2a5e774ce9efe70b0216b4787005882313d6a488e9b4cca",
+      "size_bytes": 179550
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -7678,8 +7686,8 @@
       "line_count": 890,
       "path": "docs/release/RELEASE_BLOCKERS.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "6464276d59415e60508b0d6b20bf011924c6c579669a974b58caa13b8b7a4f30",
-      "size_bytes": 138958
+      "sha256": "1319d2a81b2d441c63195e5e5657cc828c16218fd9029e79bdb1317ceddd0e8f",
+      "size_bytes": 139021
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14355,11 +14363,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3873,
+      "line_count": 3898,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "fa3a34396e83eaa6ad1daf515b476ac935604621cb32f4bf4921f40bcc024941",
-      "size_bytes": 173120
+      "sha256": "a87df7ec886590908ae0accfe3ba1e61055fe1ad532ce90f154fc0d048b31568",
+      "size_bytes": 174712
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14491,11 +14499,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17014,
+      "line_count": 17034,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "6b37b825cc43caa316812d1f5b91731364c7f0535ab314fa8f1137940b840cdc",
-      "size_bytes": 496360
+      "sha256": "e0c56f8963c05e4c03c36b6c0370566726f7b33aa1cead3cb1fc4df573fc03b3",
+      "size_bytes": 496877
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14982,8 +14990,8 @@
       "line_count": 177,
       "path": "scripts/demo_account_preflight.py",
       "reason": "production/build source",
-      "sha256": "24ae626645bbff9c000031407172f1a7ce494fdf7d4e6d620ea379c17440716b",
-      "size_bytes": 7067
+      "sha256": "ffbfe7b84004c1c2dfa422a5201c31701ae66dc89b3d637cb5cc999c65a2d566",
+      "size_bytes": 7073
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -15254,24 +15262,24 @@
       "line_count": 139,
       "path": "scripts/railway_certify_staging_runtime.ps1",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "22a60a826066230c3c04bb9c04709d4f9a2073c51950230f47d6d6867c0a6737",
-      "size_bytes": 6607
+      "sha256": "56486c39c72e4763e46e66c118e82962425e89dca34b008f316707d7b08d5ae9",
+      "size_bytes": 6619
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 154,
       "path": "scripts/railway_certify_staging_soak.ps1",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "83ec2b0b2cc7aae392f92b55864b71a52af5cb045fcefb4815c3d6cea80a5ffa",
-      "size_bytes": 6177
+      "sha256": "48919fa67425dd1ed774c24d645c72ca24c69dd0ee9ee64a2772203fcc88b377",
+      "size_bytes": 6189
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 390,
       "path": "scripts/railway_finish_staging.ps1",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "88c70956de92f65fa2bc16ec5bf1ddf9edbb9a22cc5415384e965239143fbbd9",
-      "size_bytes": 16247
+      "sha256": "a6a480f8eee1bb3cd1a5c679bdbc5dd514ae994ed6c9188ab8e0ab9bec2aa8ab",
+      "size_bytes": 16289
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -15494,16 +15502,16 @@
       "line_count": 132,
       "path": "scripts/stage1_local_checks.py",
       "reason": "production/build source",
-      "sha256": "9b84d160859aed26fcb08108b311aa567fa351a89f0a476d94f37c5d2a2289e0",
-      "size_bytes": 7299
+      "sha256": "2463643aaadf56f43dbd068abab590d2ef9ed58e337b96c291b0f43e5027a348",
+      "size_bytes": 7305
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 373,
       "path": "scripts/staging_backup_restore_drill.py",
       "reason": "production/build source",
-      "sha256": "ec04dede3acbd3f2bd1ed46d1ce276b1bcb72f4581434b319ccd9b866670a0db",
-      "size_bytes": 14116
+      "sha256": "ed1937dc744f8c4b2124195b90634913ad3bfce0a8bedf78e4d80e1646d16819",
+      "size_bytes": 14122
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -15550,8 +15558,8 @@
       "line_count": 32,
       "path": "scripts/staging_predeploy_v150.sh",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "b7706f205349e212df99d5ecdd0a96290c072973c655283176226e01f42b839b",
-      "size_bytes": 1244
+      "sha256": "d30e933f8e108292dc17bf7e591a42b33c33641506cb924b3868143afe50ee4c",
+      "size_bytes": 1250
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -15699,11 +15707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 100,
+      "line_count": 102,
       "path": "scripts/verify_release_chain.py",
       "reason": "production/build source",
-      "sha256": "768632b5df1a09783d3699fbec1fc8d14b4f28ce81e4c80200a9ae85a5af64a1",
-      "size_bytes": 3841
+      "sha256": "bb1fa3197fd5cbc0cb90e4030e38af2b8845568f24e7694cd179da6c674efa31",
+      "size_bytes": 3957
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16227,11 +16235,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 644,
+      "line_count": 661,
       "path": "services/economic_calendar.py",
       "reason": "production/build source",
-      "sha256": "c07679ba8da7827238180e31b4c4accb929a4592b20b9fc029104d13e1d818f5",
-      "size_bytes": 26608
+      "sha256": "2d3b7932400fd7c95a8e955bdeb35b287b28e2caf4d2971abecebf9db32d0b80",
+      "size_bytes": 27606
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18302,8 +18310,8 @@
       "line_count": 1227,
       "path": "tests/test_adaptive_worker_research_postgres.py",
       "reason": "automated test evidence",
-      "sha256": "373a201e3b9e1f740af2a5404d15f261f3f5b0c52b1e2f297bcfe1166a28bfcb",
-      "size_bytes": 78855
+      "sha256": "fbced576192e46f8dafddf6a13069a7dc05debd0eec9310d1f9c0d03f23f93c6",
+      "size_bytes": 78861
     },
     {
       "disposition": "TEST_ONLY",
@@ -18574,8 +18582,8 @@
       "line_count": 178,
       "path": "tests/test_candidate_evidence_storage.py",
       "reason": "automated test evidence",
-      "sha256": "62e6b376c94337ddaa94319a020878006e37820c44cac6ee6974941fb67ac8fc",
-      "size_bytes": 9395
+      "sha256": "d0157b660007a6f585e82555ffa635ed528780561ef64f4338cc0f271c69e536",
+      "size_bytes": 9401
     },
     {
       "disposition": "TEST_ONLY",
@@ -18726,8 +18734,8 @@
       "line_count": 101,
       "path": "tests/test_completion_evidence_ledger.py",
       "reason": "automated test evidence",
-      "sha256": "9d39632f2736a87d5208439a27175ea209a041b2f8c034365ca1093ce62bfc6c",
-      "size_bytes": 3754
+      "sha256": "2a85e569052ab86c5c5f7e9d291812a1bee617f998ed11cb3a56f585d60d84c7",
+      "size_bytes": 3760
     },
     {
       "disposition": "TEST_ONLY",
@@ -18806,8 +18814,8 @@
       "line_count": 232,
       "path": "tests/test_cross_channel_paper_parity.py",
       "reason": "automated test evidence",
-      "sha256": "786d658b40343456ee56389096ed83f443c705e69418d62b7830b14491099df4",
-      "size_bytes": 9732
+      "sha256": "0e14018e0dd994e3e15107101c16d81af0796965e8e8de57a65a6047ee3f6ab0",
+      "size_bytes": 9738
     },
     {
       "disposition": "TEST_ONLY",
@@ -18966,8 +18974,8 @@
       "line_count": 281,
       "path": "tests/test_deployment_schema_completion_v151.py",
       "reason": "automated test evidence",
-      "sha256": "6a452b44f7b2bf1e69ceed807fbfab645ad7cf3a5c04aa6624d85809309a8cd9",
-      "size_bytes": 12525
+      "sha256": "bb28a1a65eb7cedc3abe556e527d50a60ffd950329409411deb9e7a94b369a48",
+      "size_bytes": 12549
     },
     {
       "disposition": "TEST_ONLY",
@@ -19003,11 +19011,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 282,
+      "line_count": 293,
       "path": "tests/test_economic_calendar_20261030.py",
       "reason": "automated test evidence",
-      "sha256": "e1d8d2a9c7ac5fbb91ab0b3226a5860e9f7603051a17edbe6b64f5aeb8f7b19c",
-      "size_bytes": 13364
+      "sha256": "3c821648da773620f984c54f404df7899c7c109b6ac3244af70bed10c5101501",
+      "size_bytes": 14204
     },
     {
       "disposition": "TEST_ONLY",
@@ -19270,8 +19278,8 @@
       "line_count": 478,
       "path": "tests/test_final_cross_channel_parity_20260925.py",
       "reason": "automated test evidence",
-      "sha256": "ccc959fea299ba1aa73547369413b45d8b6a1ac151d8bb5206f2a966dc0df8e8",
-      "size_bytes": 20160
+      "sha256": "974809d773489c5451bb370239dc8bbe6dac6ae44b6fb33fb87bc232676be007",
+      "size_bytes": 20166
     },
     {
       "disposition": "TEST_ONLY",
@@ -19622,8 +19630,8 @@
       "line_count": 944,
       "path": "tests/test_master_p0_postgres_integration.py",
       "reason": "automated test evidence",
-      "sha256": "6dda3b79a3d0606662edb1bd7cf2af9f56768c72d05453893a97da6f0b58bc5e",
-      "size_bytes": 54032
+      "sha256": "866ee43dff8871b4efc76923e9c9441aa6d9e572f0ec1c58ecda4dfeae84673b",
+      "size_bytes": 54038
     },
     {
       "disposition": "TEST_ONLY",
@@ -19976,6 +19984,14 @@
       "reason": "automated test evidence",
       "sha256": "ddbb6b37b6c9c59213a732b57aed718150a2e32cbc8c2b73211f96721fd5693f",
       "size_bytes": 2429
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 120,
+      "path": "tests/test_news_and_telegram_queue_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "8680723ddf5228f6c65177322cde7c2ffa30cc3586cb1a5c7bb40b968c8dd183",
+      "size_bytes": 4962
     },
     {
       "disposition": "TEST_ONLY",
@@ -20470,8 +20486,8 @@
       "line_count": 522,
       "path": "tests/test_production_endgame_20260725.py",
       "reason": "automated test evidence",
-      "sha256": "371aac2b94ee339bf3ff038473b537f03ee9b4da7ff20f5901342b1db51b70aa",
-      "size_bytes": 19360
+      "sha256": "2b1d1bde84e942329864312868dae9528db0f3875947b81cfe341d408aa2584b",
+      "size_bytes": 19366
     },
     {
       "disposition": "TEST_ONLY",
@@ -20862,8 +20878,8 @@
       "line_count": 127,
       "path": "tests/test_release_provenance.py",
       "reason": "automated test evidence",
-      "sha256": "d930bb5d7235b2b99f93ce35b73df660c2aa79d7e71101f8810dfc667d748d42",
-      "size_bytes": 5906
+      "sha256": "39fa42d830531a99c08393ccf2c459edfbcb8b718617364a8cc2f6485baea7fb",
+      "size_bytes": 5924
     },
     {
       "disposition": "TEST_ONLY",
@@ -21022,8 +21038,8 @@
       "line_count": 49,
       "path": "tests/test_runtime_schema_bridge_0048.py",
       "reason": "automated test evidence",
-      "sha256": "bb6d07c63879ac417981f0d688c8c7699d67e68712e090197f274584d626c505",
-      "size_bytes": 2016
+      "sha256": "b9b25b1961557dec7c4ecb2374d65a7c3bba143723b402d1b420fad29c0039e7",
+      "size_bytes": 2028
     },
     {
       "disposition": "TEST_ONLY",
@@ -21630,8 +21646,8 @@
       "line_count": 80,
       "path": "tests/test_traceability_completion_boundary.py",
       "reason": "automated test evidence",
-      "sha256": "01fd21068c30d80dcf66b76a89b3e63fb65f5586bddf290528d489e79a65b8f5",
-      "size_bytes": 2964
+      "sha256": "f05de94cf4e836d1259db22cca94f53028f5f9f10bc1b8c8cf8add333fff9bcc",
+      "size_bytes": 2970
     },
     {
       "disposition": "TEST_ONLY",
@@ -21758,24 +21774,24 @@
       "line_count": 66,
       "path": "tests/test_v104_runtime_schema_hotfix.py",
       "reason": "automated test evidence",
-      "sha256": "c4234062dc351c62aea2e11159d2847b5dd2be92391c3f82833c01edcbe35518",
-      "size_bytes": 2475
+      "sha256": "b1dcf35accda13d9974414642d323882322f0a48ffe84c816e5d45c41ac4210a",
+      "size_bytes": 2481
     },
     {
       "disposition": "TEST_ONLY",
       "line_count": 164,
       "path": "tests/test_v105_railway_readiness_hotfix.py",
       "reason": "automated test evidence",
-      "sha256": "903425f5e0d78978a83fe0fc2a71f881ae0d8381b55de2ca863380a0168f6b8e",
-      "size_bytes": 6810
+      "sha256": "aaf1579359916fff762f8cb6ef2afb26d37faac2b0f4083228ebb0eb008eda9e",
+      "size_bytes": 6822
     },
     {
       "disposition": "TEST_ONLY",
       "line_count": 99,
       "path": "tests/test_v106_delivery_db_hotfix.py",
       "reason": "automated test evidence",
-      "sha256": "62177b8cce8d84b62f67c634c057dec9f5538d84d03241611aafc725336d68d3",
-      "size_bytes": 3741
+      "sha256": "0daa8c61e60a171cafbb30d5ca358c6fe323f91c2abbea8bef379a8356d23adf",
+      "size_bytes": 3747
     },
     {
       "disposition": "TEST_ONLY",
@@ -21886,16 +21902,16 @@
       "line_count": 181,
       "path": "tests/test_v130_production_cutover_outcome_recovery.py",
       "reason": "automated test evidence",
-      "sha256": "acc218ae29daf62b5dc504992f0e640c17124c83bca84df6ecc70bef407d62d5",
-      "size_bytes": 7236
+      "sha256": "aa9376be33ca901f48fcc9b9fe4cdef1a5ce6c738ade5b1afd45e328f344985d",
+      "size_bytes": 7242
     },
     {
       "disposition": "TEST_ONLY",
       "line_count": 449,
       "path": "tests/test_v131_live_financial_activation.py",
       "reason": "automated test evidence",
-      "sha256": "fec1769b79182af1f17c7d0addc2cd1362240d5665eb44b7c41541ca92543af3",
-      "size_bytes": 19359
+      "sha256": "2ff4bc8b07b15c9bae73a71669a66dc3a1d40979aff0e5d63f5d3e757333cc6e",
+      "size_bytes": 19365
     },
     {
       "disposition": "TEST_ONLY",
@@ -22110,8 +22126,8 @@
       "line_count": 97,
       "path": "tests/test_web_first_signup_contract.py",
       "reason": "automated test evidence",
-      "sha256": "534deb155f3a333e3857a445dd111e86660b955b2d891fb443f63c6d4198b9b6",
-      "size_bytes": 4372
+      "sha256": "bb048a88837e7937f036a9a3cad93f2d7a3fa1d5d866366a30e88824f4dcc05c",
+      "size_bytes": 4384
     },
     {
       "disposition": "TEST_ONLY",
@@ -22595,11 +22611,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 315,
+      "line_count": 337,
       "path": "worker/news_sync_worker.py",
       "reason": "production/build source",
-      "sha256": "0ba01a0306b63403a7b76939a0a1622b6f1867db960f4374300e2c69d2cea48d",
-      "size_bytes": 12369
+      "sha256": "6fcd25969a7a1fdfb65536150199161ff691e5774966ac1261d88a7afdd9de6a",
+      "size_bytes": 13730
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -22639,7 +22655,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
-    "PRESERVE_BEHAVIOUR": 1440,
-    "TEST_ONLY": 504
+    "PRESERVE_BEHAVIOUR": 1441,
+    "TEST_ONLY": 505
   }
 }

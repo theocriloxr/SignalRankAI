@@ -165,6 +165,9 @@ async def _load_events_from_db() -> list[dict]:
                             "currency": getattr(event, "currency", ""),
                             "impact": impact,
                             "event_time": getattr(event, "event_date", None),
+                            "forecast": getattr(event, "forecast", None),
+                            "previous": getattr(event, "previous", None),
+                            "actual": getattr(event, "actual", None),
                             "source": getattr(event, "source", None) or "db",
                         }
                     )
@@ -330,8 +333,11 @@ def _store_events_in_redis(events: list[dict]) -> None:
 async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
     """Return a list of upcoming high-impact economic events.
 
-    Results are cached for ``_CACHE_TTL_SECONDS`` seconds.  Pass
-    ``force_refresh=True`` to bypass the cache.
+    Results are cached for ``_CACHE_TTL_SECONDS`` seconds. ``force_refresh=True`` (the news sync)
+    asks the providers first and only falls back to the Redis/DB copies when they fail. Until
+    10 Dec 2026 it skipped only the in-process cache and then returned the DB copy whenever it
+    held any upcoming event, so rescheduled or newly listed events and released figures were
+    not picked up until every stored event had passed.
     """
     global _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK
 
@@ -348,6 +354,16 @@ async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
     from_dt = now - timedelta(hours=1)
     to_dt = now + timedelta(days=7)
 
+    events: list[dict] = []
+    if force_refresh:
+        events = await _fetch_forex_factory(from_dt, to_dt)
+        if not events:
+            events = await _fetch_finnhub(from_dt, to_dt)
+        if events:
+            _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
+            _store_events_in_redis(events)
+            return events
+
     events = await _load_events_from_redis()
     if events:
         _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
@@ -358,9 +374,10 @@ async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
         _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = events, now, False
         return events
 
-    events = await _fetch_forex_factory(from_dt, to_dt)
-    if not events:
-        events = await _fetch_finnhub(from_dt, to_dt)
+    if not force_refresh:  # a forced refresh already asked the providers above
+        events = await _fetch_forex_factory(from_dt, to_dt)
+        if not events:
+            events = await _fetch_finnhub(from_dt, to_dt)
 
     if not events:
         logger.warning("[economic_calendar] All API providers failed; using fallback static list")

@@ -252,7 +252,8 @@ async def test_sync_worker_stores_events_and_the_db_cache_keeps_the_post_release
     now = datetime.now(timezone.utc).replace(microsecond=0)
     fetched = [
         {"title": f"just-released-{tag}", "currency": "USD", "impact": "high", "event_time": now - timedelta(minutes=30), "source": "forex_factory"},
-        {"title": f"upcoming-{tag}", "currency": "USD", "impact": "high", "event_time": now + timedelta(hours=2), "source": "forex_factory"},
+        {"title": f"upcoming-{tag}", "currency": "USD", "impact": "high", "event_time": now + timedelta(hours=2), "source": "forex_factory",
+         "forecast": "0.3%", "previous": "0.2%", "actual": ""},
         {"title": f"fallback-{tag}", "currency": "USD", "impact": "high", "event_time": None, "source": "fallback"},
     ]
 
@@ -272,10 +273,20 @@ async def test_sync_worker_stores_events_and_the_db_cache_keeps_the_post_release
         async with get_session() as session:
             rows = dict((await session.execute(text(
                 "SELECT title, event_date FROM economic_events WHERE title LIKE :p"), {"p": f"%{tag}"})).all())
-        assert f"stale-{tag}" not in rows  # cleanup ran (naive cutoff)
+        # 10 Dec 2026: history is kept for research (it was deleted after two days).
+        assert f"stale-{tag}" in rows
         assert rows[f"just-released-{tag}"] == (now - timedelta(minutes=30)).replace(tzinfo=None)  # naive UTC
         cached = {e["title"]: e for e in await ec._load_events_from_db()}
         assert f"just-released-{tag}" in cached and f"upcoming-{tag}" in cached
+        assert (cached[f"upcoming-{tag}"]["forecast"], cached[f"upcoming-{tag}"]["actual"]) == ("0.3%", None)
+        # The release: the next sync fills the actual figure in place; an empty value never blanks it.
+        fetched[1] = {**fetched[1], "actual": "0.5%"}
+        second = await worker.sync_economic_events_to_db()
+        assert second["synced"] == 0 and second.get("updated") == 1, second
+        fetched[1] = {**fetched[1], "actual": None}
+        assert (await worker.sync_economic_events_to_db()).get("updated") is None
+        cached = {e["title"]: e for e in await ec._load_events_from_db()}
+        assert cached[f"upcoming-{tag}"]["actual"] == "0.5%" and ec._surprise(cached[f"upcoming-{tag}"]) == "above"
     finally:
         async with get_session() as session:
             await session.execute(text("DELETE FROM economic_events WHERE title LIKE :p"), {"p": f"%{tag}"})

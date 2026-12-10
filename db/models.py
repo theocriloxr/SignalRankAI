@@ -520,6 +520,11 @@ class EconomicEvent(Base):
     impact: Mapped[str] = mapped_column(String(8), default="low")
     source: Mapped[Optional[str]] = mapped_column(String(64))
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # 0064 (10 Dec 2026): released figures and history, kept for point-in-time research.
+    forecast: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    previous: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    actual: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
 
 class MT5Execution(Base):

@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1446,
+  "variable_count": 1448,
   "variables": [
     {
       "declared_defaults": {},
@@ -5369,7 +5369,7 @@
       "name": "ENABLE_NEWS_SYNC",
       "production_example_default": null,
       "read_locations": [
-        "worker/news_sync_worker.py:31"
+        "worker/news_sync_worker.py:39"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5622,7 +5622,7 @@
       "name": "ENGINE_RUNTIME_HEARTBEAT_MAX_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3255"
+        "railway_main.py:3280"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6195,7 +6195,7 @@
       "production_example_default": null,
       "read_locations": [
         "data/connectors/finnhub_adapter.py:43",
-        "services/economic_calendar.py:189"
+        "services/economic_calendar.py:192"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -6683,7 +6683,7 @@
         "engine/core.py:3526",
         "engine/shadow_outcome_worker.py:240",
         "railway_main.py:3154",
-        "railway_main.py:3257",
+        "railway_main.py:3282",
         "services/account_policies.py:674",
         "web/app.py:591"
       ],
@@ -9277,10 +9277,20 @@
     },
     {
       "declared_defaults": {},
+      "name": "NEWS_EVENT_RETENTION_DAYS",
+      "production_example_default": null,
+      "read_locations": [
+        "worker/news_sync_worker.py:33"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
       "name": "NEWS_MAX_EVENTS_PER_SYNC",
       "production_example_default": null,
       "read_locations": [
-        "worker/news_sync_worker.py:30"
+        "worker/news_sync_worker.py:31"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9322,7 +9332,7 @@
       "name": "NEWS_WINDOW_ALL_CURRENCIES",
       "production_example_default": null,
       "read_locations": [
-        "services/economic_calendar.py:409"
+        "services/economic_calendar.py:426"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10613,6 +10623,16 @@
       "production_example_default": null,
       "read_locations": [
         "worker/worker.py:1324"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "OWNER_ALERT_QUEUE_AGE_SECONDS",
+      "production_example_default": null,
+      "read_locations": [
+        "railway_main.py:3209"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12538,7 +12558,7 @@
         "engine/core.py:3526",
         "engine/shadow_outcome_worker.py:240",
         "railway_main.py:3154",
-        "railway_main.py:3257",
+        "railway_main.py:3282",
         "services/account_policies.py:674",
         "web/app.py:591",
         "web/platform_api.py:1244"
@@ -12828,8 +12848,8 @@
       "read_locations": [
         "core/redis_state.py:1104",
         "railway_main.py:1721",
-        "railway_main.py:3476",
-        "railway_main.py:3673"
+        "railway_main.py:3501",
+        "railway_main.py:3698"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15373,7 +15393,7 @@
         "engine/core.py:1929",
         "engine/signal_deduplicator.py:1107",
         "railway_main.py:2878",
-        "railway_main.py:3320",
+        "railway_main.py:3345",
         "railway_main.py:449",
         "railway_main.py:588",
         "railway_main.py:899",
@@ -15597,7 +15617,7 @@
       "name": "TELEGRAM_UPDATES_CONSUMER_GROUP",
       "production_example_default": null,
       "read_locations": [
-        "core/redis_streams.py:449"
+        "core/redis_streams.py:470"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15607,7 +15627,7 @@
       "name": "TELEGRAM_UPDATES_DLQ_STREAM",
       "production_example_default": null,
       "read_locations": [
-        "core/redis_streams.py:451"
+        "core/redis_streams.py:472"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15627,7 +15647,7 @@
       "name": "TELEGRAM_UPDATES_STREAM",
       "production_example_default": null,
       "read_locations": [
-        "core/redis_streams.py:448"
+        "core/redis_streams.py:469"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15679,8 +15699,8 @@
       "read_locations": [
         "core/telegram_webhook_config.py:32",
         "railway_main.py:2879",
-        "railway_main.py:3325",
-        "railway_main.py:3587",
+        "railway_main.py:3350",
+        "railway_main.py:3612",
         "railway_main.py:461"
       ],
       "required_by_code": true,
@@ -16214,8 +16234,8 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:76",
-        "railway_main.py:3764",
-        "railway_main.py:3863"
+        "railway_main.py:3789",
+        "railway_main.py:3888"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -16588,7 +16608,7 @@
       "name": "WEBHOOK_MAX_BODY_BYTES",
       "production_example_default": null,
       "read_locations": [
-        "railway_main.py:3609"
+        "railway_main.py:3634"
       ],
       "required_by_code": true,
       "sensitive": false

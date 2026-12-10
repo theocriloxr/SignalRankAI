@@ -10,7 +10,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HEAD = os.getenv("EXPECTED_ALEMBIC_HEAD", "0063_user_trade_ideas")
+EXPECTED_HEAD = os.getenv("EXPECTED_ALEMBIC_HEAD", "0064_economic_event_history")
 
 
 def main() -> int:
@@ -72,6 +72,8 @@ def main() -> int:
         "candidate_shadow_index_invalid_or_definition_mismatch",
         "0063_user_trade_ideas",
         "CREATE TABLE IF NOT EXISTS user_trade_ideas",
+        "0064_economic_event_history",
+        "ALTER TABLE economic_events ADD COLUMN IF NOT EXISTS actual",
         "ALTER TABLE users ALTER COLUMN auto_renew SET DEFAULT FALSE",
         "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_decision_log_ml_pending_created",
         "shadow_pending_index_invalid_or_definition_mismatch",
