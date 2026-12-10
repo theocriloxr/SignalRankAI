@@ -75,9 +75,11 @@ async def _query(label: str, sql: str, params: dict | None = None) -> list:
 
     from db.session import get_session
 
-    timeout = float(os.getenv("SIGNAL_FUNNEL_QUERY_TIMEOUT_SECONDS", "20") or 20)
-    async with get_session(priority="background", label=f"signal_funnel_{label}", timeout_seconds=timeout,
-                           drop_if_busy=True) as session:
+    timeout = float(os.getenv("SIGNAL_FUNNEL_QUERY_TIMEOUT_SECONDS", "30") or 30)
+    # Analytics priority waiting for a slot: in production the background slots are held by the
+    # shadow trackers, so droppable background reads were always dropped (10 Dec 2026).
+    async with get_session(priority="analytics", label=f"signal_funnel_{label}", timeout_seconds=timeout,
+                           drop_if_busy=False) as session:
         rows = (await session.execute(text(sql), params or {})).all()
         await session.rollback()
     return [tuple(r) for r in rows]
@@ -96,7 +98,8 @@ async def _compute() -> dict[str, Any]:
 
     head = await step("window", "SELECT MAX(id) FROM decision_log")
     floor = max(0, int((head[0][0] if head else 0) or 0) - window)
-    oldest = await step("window_start", "SELECT MIN(created_at) FROM decision_log WHERE id > :f", {"f": floor})
+    oldest = await step("window_start", "SELECT created_at FROM decision_log WHERE id > :f ORDER BY id LIMIT 1",
+                        {"f": floor})
     oldest_at = oldest[0][0] if oldest else None
     decisions = await step("decisions", (
         "SELECT COALESCE(asset,''), decision, "

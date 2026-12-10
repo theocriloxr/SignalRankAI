@@ -189,3 +189,34 @@ def test_by_context_groups_each_condition_separately():
 def test_engine_records_price_action_context_on_news_rows():
     src = (ROOT / "engine" / "core.py").read_text()
     assert '"news_context": _news_ev.market_context(' in src
+
+
+def test_refresh_is_incremental_and_never_scans_below_the_layer_start(monkeypatch):
+    from core.redis_state import state
+
+    store, scans = {}, []
+    monkeypatch.setattr(state, "set_sync", lambda k, v, ex=None: store.__setitem__(k, v))
+    monkeypatch.setattr(state, "get_sync", lambda k: store.get(k))
+
+    async def fake_read(sql, params):
+        return [(1000,)]
+
+    async def fake_id_at(when, params):
+        return 100 if "since" in params else 600  # layer start id, settle horizon id
+
+    async def fake_scan(low, high):
+        scans.append((low, high))
+        return [("EURUSD", "15m", 5, 1.0, "CPI", "USD", "t", "long", None)] if low < high else []
+
+    async def no_release(rows, days):
+        return {}
+
+    monkeypatch.setattr(ne, "_read", fake_read)
+    monkeypatch.setattr(ne, "_id_at", fake_id_at)
+    monkeypatch.setattr(ne, "_scan", fake_scan)
+    monkeypatch.setattr(ne, "_by_release", no_release)
+    first = asyncio.run(ne.refresh())
+    assert scans == [(100, 600), (600, 1000)] and first["rows"] == 2
+    scans.clear()
+    second = asyncio.run(ne.refresh())
+    assert scans == [(600, 1000)] and second["rows"] == 2  # settled rows reused, not re-read

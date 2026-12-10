@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1453,
+  "variable_count": 1456,
   "variables": [
     {
       "declared_defaults": {},
@@ -9310,7 +9310,17 @@
       "name": "NEWS_LEARNING_LOOKBACK_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "core/news_evidence.py:208"
+        "core/news_evidence.py:255"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "NEWS_LEARNING_MAX_ROWS",
+      "production_example_default": null,
+      "read_locations": [
+        "core/news_evidence.py:272"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9331,6 +9341,26 @@
       "production_example_default": null,
       "read_locations": [
         "core/news_evidence.py:44"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "NEWS_LEARNING_SCAN_CHUNK_IDS",
+      "production_example_default": null,
+      "read_locations": [
+        "core/news_evidence.py:229"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "NEWS_LEARNING_SETTLE_DAYS",
+      "production_example_default": null,
+      "read_locations": [
+        "core/news_evidence.py:256"
       ],
       "required_by_code": true,
       "sensitive": false

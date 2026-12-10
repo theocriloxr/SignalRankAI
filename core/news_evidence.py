@@ -197,28 +197,88 @@ def evaluate_cells(rows: Iterable[tuple[str, str, Any, float]], *, min_samples: 
     return out
 
 
-async def refresh() -> dict[str, Any]:
-    """Recompute verdicts from tracked news-layer outcomes and share them (analytics service)."""
+# News-layer rows exist only from the 10 Dec 2026 deploy; nothing older is ever scanned.
+LAYER_SINCE = "2026-12-10T12:00:00"
+ROWS_KEY = "news_evidence:settled_rows:v1"
+CURSOR_KEY = "news_evidence:settled_cursor:v1"
+_COLUMNS = ("SELECT asset, timeframe, meta->>'news_window_minutes', meta->>'shadow_r', "
+            "meta->'news_window'->>'title', meta->>'news_currency', meta->'news_window'->>'event_time', "
+            "meta->>'direction', meta->'news_context' FROM decision_log ")
+
+
+async def _read(sql: str, params: dict) -> list:
     from sqlalchemy import text
 
     from db.session import get_session
+
+    async with get_session(priority="analytics", label="news_evidence", timeout_seconds=30.0,
+                           drop_if_busy=False) as session:
+        rows = (await session.execute(text(sql), params)).all()
+        await session.rollback()
+    return [tuple(r) for r in rows]
+
+
+async def _id_at(when_sql: str, params: dict) -> int:
+    rows = await _read("SELECT id FROM decision_log WHERE created_at <= " + when_sql +
+                       " ORDER BY created_at DESC LIMIT 1", params)
+    return int(rows[0][0]) if rows else 0
+
+
+async def _scan(low: int, high: int) -> list:
+    """Tracked news rows with low < id <= high, read in primary-key chunks (never a table scan)."""
+    chunk = max(10_000, int(os.getenv("NEWS_LEARNING_SCAN_CHUNK_IDS", "50000") or 50000))
+    out: list = []
+    cursor = low
+    while cursor < high:
+        top = min(high, cursor + chunk)
+        out += await _read(_COLUMNS + "WHERE id > :lo AND id <= :hi AND decision = 'rejected' "
+                           "AND meta->>'layer' = :layer AND meta->>'shadow_r' IS NOT NULL",
+                           {"lo": cursor, "hi": top, "layer": LAYER})
+        cursor = top
+    return out
+
+
+def _jsonable(row: tuple) -> list:
+    return [v if isinstance(v, (str, int, float, dict, list, type(None))) else str(v) for v in row]
+
+
+async def refresh() -> dict[str, Any]:
+    """Recompute verdicts from tracked news-layer outcomes and share them (analytics service).
+
+    Incremental: rows older than the settle horizon (``NEWS_LEARNING_SETTLE_DAYS``, 7; the
+    trackers label well within it) are read once and kept in Redis; only the recent window is
+    re-read each hour, so the cost stays flat as decision_log grows.
+    """
     from core.gate_evidence import asset_class_of
     from core.redis_state import state
 
     days = int(os.getenv("NEWS_LEARNING_LOOKBACK_DAYS", "180") or 180)
-    async with get_session(priority="background", label="news_evidence", timeout_seconds=15.0,
-                           drop_if_busy=True) as session:
-        rows = (await session.execute(text(
-            "SELECT asset, timeframe, meta->>'news_window_minutes', meta->>'shadow_r', "
-            "meta->'news_window'->>'title', meta->>'news_currency', meta->'news_window'->>'event_time', "
-            "meta->>'direction', meta->'news_context' FROM decision_log "
-            "WHERE decision = 'rejected' AND meta->>'layer' = :layer AND meta->>'shadow_r' IS NOT NULL "
-            "AND created_at >= (NOW() AT TIME ZONE 'utc') - make_interval(days => :days) "
-            "ORDER BY id DESC LIMIT 200000"), {"layer": LAYER, "days": days})).all()
-        await session.rollback()
-    cells = evaluate_cells((asset_class_of(a), tf, m, r) for a, tf, m, r, *_ in rows)
+    settle_days = int(os.getenv("NEWS_LEARNING_SETTLE_DAYS", "7") or 7)
+    head = await _read("SELECT MAX(id) FROM decision_log", {})
+    max_id = int((head[0][0] if head else 0) or 0)
+    from datetime import datetime
+
+    floor = await _id_at(":since", {"since": datetime.fromisoformat(LAYER_SINCE)})
+    settle_id = max(floor, await _id_at("(NOW() AT TIME ZONE 'utc') - make_interval(days => :d)", {"d": settle_days}))
+    try:
+        settled = json.loads(state.get_sync(ROWS_KEY) or "[]")
+        cursor = int(state.get_sync(CURSOR_KEY) or floor)
+    except Exception:
+        settled, cursor = [], floor
+    cursor = max(cursor, floor)
+    if settle_id > cursor:
+        settled += [_jsonable(r) for r in await _scan(cursor, settle_id)]
+        cursor = settle_id
+        cap = int(os.getenv("NEWS_LEARNING_MAX_ROWS", "100000") or 100000)
+        settled = settled[-cap:]
+        state.set_sync(ROWS_KEY, json.dumps(settled, separators=(",", ":")), ex=400 * 86400)
+        state.set_sync(CURSOR_KEY, str(cursor), ex=400 * 86400)
+    recent = await _scan(cursor, max_id)
+    rows = [tuple(r) for r in settled] + recent
+    cells = evaluate_cells((asset_class_of(r[0]), r[1], r[2], r[3]) for r in rows)
     payload = {"computed_at": time.time(), "rows": len(rows), "mode": mode(), "cells": cells,
-               "by_release": await _by_release(rows, days), "by_context": by_context(rows)}
+               "by_release": await _by_release(rows, days), "by_context": by_context(rows),
+               "scanned_to_id": max_id}
     state.set_sync(REDIS_KEY, json.dumps(payload, separators=(",", ":")), ex=6 * 3600)
     approved = [k for k, v in cells.items() if v["verdict"] == "approved"]
     logger.info("[news_evidence] rows=%s cells=%s approved=%s", len(rows), len(cells), approved)
@@ -264,8 +324,8 @@ async def _released_surprises(days: int) -> dict[tuple[str, str, str], str]:
 
     out: dict[tuple[str, str, str], str] = {}
     try:
-        async with get_session(priority="background", label="news_evidence_events", timeout_seconds=10.0,
-                               drop_if_busy=True) as session:
+        async with get_session(priority="analytics", label="news_evidence_events", timeout_seconds=30.0,
+                               drop_if_busy=False) as session:
             events = (await session.execute(text(
                 "SELECT title, currency, event_date, forecast, actual FROM economic_events "
                 "WHERE actual IS NOT NULL AND forecast IS NOT NULL "
