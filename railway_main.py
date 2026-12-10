@@ -3249,6 +3249,29 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
     except Exception as exc:
         checks["signal_funnel"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
 
+    # News learning (10 Dec 2026): tracked setups around releases and the cells approved to trade
+    # through them (core/news_evidence.py). Informational.
+    try:
+        from core import news_evidence as _news_ev
+
+        _ne = _news_ev.snapshot()
+        _ne_cells = _ne.get("cells") or {}
+        checks["news_learning"] = {
+            "ok": True, "required": False, "mode": _news_ev.mode(),
+            "computed_age_seconds": (round(time.time() - float(_ne["computed_at"]), 1)
+                                     if _ne.get("computed_at") else None),
+            "tracked_rows": _ne.get("rows", 0),
+            "approved_cells": sorted(k for k, v in _ne_cells.items() if v.get("verdict") == "approved"),
+            "negative_cells": sorted(k for k, v in _ne_cells.items() if v.get("verdict") == "negative"),
+            "cells": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                      for k, v in sorted(_ne_cells.items(), key=lambda kv: -int(kv[1].get("n") or 0))[:20]},
+            "by_release": {k: {f: v.get(f) for f in ("n", "win_rate", "mean_r", "verdict")}
+                           for k, v in sorted((_ne.get("by_release") or {}).items(),
+                                              key=lambda kv: -int(kv[1].get("n") or 0))[:20]},
+        }
+    except Exception as exc:
+        checks["news_learning"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
     distinct_redis = bool(state_url and delivery_url and state_url != delivery_url)
     allow_shared_dev = (
         not production

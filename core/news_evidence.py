@@ -62,6 +62,29 @@ def cell_key(asset_class: str, timeframe: str, minutes_from_event: Any) -> str:
     return f"{_norm_class(asset_class)}|{str(timeframe or '').strip().lower()}|{phase(minutes_from_event)}"
 
 
+def event_family(title: Any) -> str:
+    """'CPI m/m (Flash)' and 'CPI y/y' both map to 'cpi': one family, more samples per cell."""
+    import re
+
+    text = re.sub(r"\(.*?\)", " ", str(title or "").lower())
+    text = re.sub(r"\b(m/m|y/y|q/q|flash|prelim(inary)?|final|revised|sa|nsa)\b", " ", text)
+    return re.sub(r"\s+", " ", text).strip()[:48] or "unknown"
+
+
+def currency_relation(asset: str, currency: Any, direction: Any) -> str | None:
+    """``long_ccy``/``short_ccy`` when the trade is long or short the released currency (pairs only)."""
+    asset = str(asset or "").upper().replace("/", "")
+    currency = str(currency or "").upper()
+    long_side = str(direction or "").lower() in {"long", "buy", "bullish"}
+    if len(asset) != 6 or not currency:
+        return None
+    if asset[:3] == currency:
+        return "long_ccy" if long_side else "short_ccy"
+    if asset[3:] == currency:
+        return "short_ccy" if long_side else "long_ccy"
+    return None
+
+
 def first_in_window(sig: dict[str, Any], event: dict[str, Any], *, now: float | None = None) -> bool:
     """True once per (setup, event): the engine re-scans every minute, one tracked row is enough."""
     now = time.time() if now is None else now
@@ -132,17 +155,70 @@ async def refresh() -> dict[str, Any]:
     async with get_session(priority="background", label="news_evidence", timeout_seconds=15.0,
                            drop_if_busy=True) as session:
         rows = (await session.execute(text(
-            "SELECT asset, timeframe, meta->>'news_window_minutes', meta->>'shadow_r' FROM decision_log "
+            "SELECT asset, timeframe, meta->>'news_window_minutes', meta->>'shadow_r', "
+            "meta->'news_window'->>'title', meta->>'news_currency', meta->'news_window'->>'event_time', "
+            "meta->>'direction' FROM decision_log "
             "WHERE decision = 'rejected' AND meta->>'layer' = :layer AND meta->>'shadow_r' IS NOT NULL "
             "AND created_at >= (NOW() AT TIME ZONE 'utc') - make_interval(days => :days) "
             "ORDER BY id DESC LIMIT 200000"), {"layer": LAYER, "days": days})).all()
         await session.rollback()
-    cells = evaluate_cells((asset_class_of(a), tf, m, r) for a, tf, m, r in rows)
-    payload = {"computed_at": time.time(), "rows": len(rows), "mode": mode(), "cells": cells}
+    cells = evaluate_cells((asset_class_of(a), tf, m, r) for a, tf, m, r, *_ in rows)
+    payload = {"computed_at": time.time(), "rows": len(rows), "mode": mode(), "cells": cells,
+               "by_release": await _by_release(rows, days)}
     state.set_sync(REDIS_KEY, json.dumps(payload, separators=(",", ":")), ex=6 * 3600)
     approved = [k for k, v in cells.items() if v["verdict"] == "approved"]
     logger.info("[news_evidence] rows=%s cells=%s approved=%s", len(rows), len(cells), approved)
     return payload
+
+
+async def _released_surprises(days: int) -> dict[tuple[str, str, str], str]:
+    """(title, currency, minute) -> above/below/inline from released figures (migration 0064)."""
+    from sqlalchemy import text
+
+    from db.session import get_session
+    from services.economic_calendar import _surprise
+
+    out: dict[tuple[str, str, str], str] = {}
+    try:
+        async with get_session(priority="background", label="news_evidence_events", timeout_seconds=10.0,
+                               drop_if_busy=True) as session:
+            events = (await session.execute(text(
+                "SELECT title, currency, event_date, forecast, actual FROM economic_events "
+                "WHERE actual IS NOT NULL AND forecast IS NOT NULL "
+                "AND event_date >= (NOW() AT TIME ZONE 'utc') - make_interval(days => :days)"),
+                {"days": days + 1})).all()
+            await session.rollback()
+    except Exception:
+        logger.debug("[news_evidence] released figures unavailable", exc_info=True)
+        return out
+    for title, currency, when, forecast, actual in events:
+        verdict = _surprise({"forecast": forecast, "actual": actual})
+        if verdict and when is not None:
+            out[(str(title), str(currency).upper(), when.strftime("%Y-%m-%dT%H:%M"))] = verdict
+    return out
+
+
+async def _by_release(rows: list, days: int) -> dict[str, dict[str, Any]]:
+    """Report only (not used to approve trades yet): outcome by event family, released surprise
+    (known after the fact, also for setups taken before the release) and whether the setup was
+    long or short the released currency. Shows what a surprise does to which side, per family."""
+    surprises = await _released_surprises(days)
+    grouped: list[tuple[str, str, Any, float]] = []
+    for row in rows:
+        if len(row) < 8:
+            continue
+        asset, _tf, _minutes, r, title, currency, event_time, direction = row[:8]
+        relation = currency_relation(asset, currency, direction)
+        if relation is None or not event_time:
+            continue
+        minute = str(event_time).replace(" ", "T")[:16]
+        surprise = surprises.get((str(title), str(currency or "").upper(), minute))
+        if surprise is None:
+            continue
+        grouped.append((f"{event_family(title)}|{surprise}", relation, 1, r))
+    # Reuse the cell statistics: key "<family>|<surprise>", timeframe slot holds the relation.
+    cells = evaluate_cells(grouped)
+    return {key.rsplit("|", 1)[0]: value for key, value in cells.items()}
 
 
 def snapshot() -> dict[str, Any]:

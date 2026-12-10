@@ -127,3 +127,30 @@ def test_refresh_reads_tracked_news_rows_from_postgres(monkeypatch):
     cell = payload["cells"]["crypto|1h|post"]
     assert cell["n"] == 45 and cell["verdict"] in {"approved", "undecided"}
     assert ne.REDIS_KEY in stored
+
+
+def test_event_family_and_currency_relation():
+    assert ne.event_family("CPI m/m (Flash)") == ne.event_family("CPI y/y") == "cpi"
+    assert ne.currency_relation("EURUSD", "USD", "long") == "short_ccy"
+    assert ne.currency_relation("EURUSD", "EUR", "long") == "long_ccy"
+    assert ne.currency_relation("XAUUSD", "USD", "short") == "long_ccy"
+    assert ne.currency_relation("NAS100", "USD", "long") is None
+
+
+def test_by_release_groups_by_family_surprise_and_side(monkeypatch):
+    async def fake(days):
+        return {("CPI y/y", "USD", "2026-12-10T13:30"): "above"}
+
+    monkeypatch.setattr(ne, "_released_surprises", fake)
+    rows = [("EURUSD", "15m", -10, 1.0, "CPI y/y", "USD", "2026-12-10T13:30:00+00:00", "short")] * 3
+    rows += [("EURUSD", "15m", 5, -1.0, "CPI y/y", "USD", "2026-12-10T13:30:00+00:00", "long")] * 2
+    rows += [("NAS100", "15m", 5, 1.0, "CPI y/y", "USD", "2026-12-10T13:30:00+00:00", "long")]
+    out = asyncio.run(ne._by_release(rows, 30))
+    assert out["cpi|above|long_ccy"]["n"] == 3
+    assert out["cpi|above|short_ccy"]["n"] == 2
+    assert all(v["verdict"] == "insufficient" for v in out.values())
+
+
+def test_readyz_reports_news_learning():
+    src = (ROOT / "railway_main.py").read_text()
+    assert 'checks["news_learning"]' in src

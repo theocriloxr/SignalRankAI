@@ -50,7 +50,7 @@ def test_snapshot_never_blocks_and_warms_in_background(monkeypatch):
 
 def test_readyz_funnel_is_informational():
     source = (ROOT / "railway_main.py").read_text(encoding="utf-8")
-    block = source[source.index("# Signal funnel per asset class"):source.index("distinct_redis = bool(")]
+    block = source[source.index("# Signal funnel per asset class"):source.index("# News learning (10 Dec 2026)")]
     assert block.count('"ok": True, "required": False') == 2
 
 
