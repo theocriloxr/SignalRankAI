@@ -1,5 +1,5 @@
 {
-  "file_count": 2835,
+  "file_count": 2836,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13443,11 +13443,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 721,
+      "line_count": 736,
       "path": "ml/strategy_discovery.py",
       "reason": "production/build source",
-      "sha256": "6fea13f611c1f6647c49f0fb1fcc63fb94936e858d342cadf05a77a50c7ba483",
-      "size_bytes": 32223
+      "sha256": "43e78b44579635d22bb629529f39f653d8d15138b0e52f6c8bb77b03f4b39e4a",
+      "size_bytes": 33443
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13707,11 +13707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 150,
+      "line_count": 221,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "e293ca8886a924cbaef94e471b571b6d0f753e193c0dfed9b57186fd785c7f20",
-      "size_bytes": 6964
+      "sha256": "803ae374f8486ddfc040b3ee0ec83fb0a57a3b6ad583335d68c1af9a8fc34839",
+      "size_bytes": 10765
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16603,11 +16603,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 605,
+      "line_count": 606,
       "path": "services/strategy_scorecard.py",
       "reason": "production/build source",
-      "sha256": "28230875752804e0d84e6ff905cbac39cb7ed66c0c67ac3fd93d77ab892f95b1",
-      "size_bytes": 25283
+      "sha256": "4ee7bb6fb92af1a9b3d46e1b23ebcb7cdf2dcf807a0cfe1817d339f4cfb79aca",
+      "size_bytes": 25332
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19003,6 +19003,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 36,
+      "path": "tests/test_discovery_tightening_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "04c9b4da8be0af9293fa2d67c240975cebf196d577b02f336a153a98ec15703a",
+      "size_bytes": 1426
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 5,
       "path": "tests/test_dispatch_update_smoke.py",
       "reason": "automated test evidence",
@@ -21267,11 +21275,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 70,
+      "line_count": 98,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "3b33f1956634b35d21d37f00893bbd20eb6f1d87ea7fc97065bf06356210b647",
-      "size_bytes": 2881
+      "sha256": "5b955d040d19f92e779070b758bb43615d843d4d0b5fd1b210aecdccaf1a0abe",
+      "size_bytes": 4148
     },
     {
       "disposition": "TEST_ONLY",
@@ -22696,6 +22704,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
     "PRESERVE_BEHAVIOUR": 1443,
-    "TEST_ONLY": 508
+    "TEST_ONLY": 509
   }
 }

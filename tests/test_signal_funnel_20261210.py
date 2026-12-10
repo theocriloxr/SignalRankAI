@@ -66,5 +66,33 @@ def test_compute_runs_on_real_postgres():
             await dispose_engine_for_event_loop()
 
     out = asyncio.run(run())
-    assert set(out) == {"decision_rows", "decision_window_since", "by_class", "step_errors"}
+    assert set(out) == {"decision_rows", "decision_window_since", "by_class", "step_errors",
+                        "no_usable_candles_by_asset"}
     assert out["step_errors"] == {}
+
+
+def test_gate_outcomes_flags_gates_that_block_winners_or_protect():
+    win = [("EURUSD", "ml_filter", "tp3", "long", 1.0, 0.99, "1.02", None)] * 70
+    loss = [("EURUSD", "ml_filter", "sl", "long", 1.0, 0.99, "1.02", None)] * 30
+    bad = [("NAS100", "ultra:Score 70 < 80", "sl", "long", 100, 99, "102", None)] * 80
+    bad += [("NAS100", "ultra:Score 70 < 80", "tp3", "long", 100, 99, "102", None)] * 10
+    out = sf.gate_outcomes(win + loss + bad)
+    assert out["fx"]["ml_filter"]["verdict"] == "blocking_winners"
+    assert out["indices"]["ultra"]["verdict"] == "protecting"
+    assert sf.gate_outcomes(win[:5]) == {}
+
+
+def test_outcomes_and_no_candles_run_on_real_postgres():
+    if not os.getenv("DATABASE_URL", "").startswith("postgresql"):
+        pytest.skip("requires a PostgreSQL test database")
+    from db.session import dispose_engine_for_event_loop
+
+    async def run():
+        try:
+            return await sf._compute_outcomes(), await sf._compute()
+        finally:
+            await dispose_engine_for_event_loop()
+
+    outcomes, funnel = asyncio.run(run())
+    assert "by_class" in outcomes and funnel["step_errors"] == {}
+    assert isinstance(funnel["no_usable_candles_by_asset"], dict)

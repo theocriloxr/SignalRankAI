@@ -397,6 +397,14 @@ class Rules:
     min_positive_segments: float = 0.6
     oos_checks: int = 10
     keep_per_tf: int = 3
+    # Selection bias (10 Dec 2026, owner-approved tightening): the ten best in-sample candidates
+    # are all tried out of sample, so "positive out of sample" alone let noise through. Simulated
+    # (280 pure-noise and 60 planted-edge series, threshold chosen on half, checked on the other
+    # half): the old rule found a "strategy" in 9 of 120 held-out noise series and 13 of 30 edge
+    # series; out-of-sample t >= 1.5 finds 2 of 120 and 6 of 30. A Bonferroni z of 2.58 kept
+    # almost no real edges. Live trading is guarded separately by the forward check
+    # (DISCOVERY_FORWARD_APPROVAL_Z, 3.09).
+    min_oos_t: float = 1.5
 
     @classmethod
     def from_env(cls) -> "Rules":
@@ -407,6 +415,7 @@ class Rules:
             min_is_t=_env_float("DISCOVERY_MIN_IS_T", 2.0),
             oos_checks=_env_int("DISCOVERY_OOS_CHECKS", 10),
             keep_per_tf=_env_int("DISCOVERY_KEEP_PER_TIMEFRAME", 3),
+            min_oos_t=_env_float("DISCOVERY_MIN_OOS_T", 1.5),
         )
 
 
@@ -459,6 +468,7 @@ def research_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, rules: Rul
                                       "is": m_is})
     passed_is.sort(key=lambda c: c["is"]["t_stat"], reverse=True)
     survivors = []
+    min_oos_t = rules.min_oos_t
     for cand in passed_is[: rules.oos_checks]:
         bars, r = cand["bars"], cand["r"]
         r1 = r[(bars >= is_end) & (bars < oos1_end)]
@@ -469,7 +479,7 @@ def research_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, rules: Rul
         if m2["trades"] < rules.min_oos_trades or m2["expectancy_r"] <= 0:
             continue
         m_oos = metrics(np.concatenate([r1, r2]))
-        if m_oos["profit_factor"] < 1.15:
+        if m_oos["profit_factor"] < 1.15 or m_oos["t_stat"] < min_oos_t:
             continue
         survivors.append({
             "spec_id": spec_id(asset, tf, cand["family"], cand["params"], cand["direction"], cand["stop_atr"],
@@ -515,10 +525,15 @@ def _forward_verdict(spec: Mapping[str, Any]) -> str | None:
         raw = state.get_sync(SCORECARD_KEY)
         cells = (json.loads(raw) if raw else {}).get("cells") or {}
         key = f"{spec['asset'].upper()}|{spec['timeframe'].lower()}|{strategy_name(spec).lower()}"
-        multiplier, reason = adjustment_for_cell((cells.get("asset_tf") or {}).get(key))
-        if reason == "supported_edge":
+        cell = (cells.get("asset_tf") or {}).get(key)
+        # Approval is re-checked every week as outcomes accumulate. At the scorecard's z 2.576
+        # that repeated look approved 1.3 % of specs with no edge (simulated, 52 weekly looks);
+        # z 3.09 cuts it to 0.18 % and still approves 95 % of real 55 %-vs-40 % edges
+        # (10 Dec 2026). Retiring keeps the scorecard's own bar (the cautious direction).
+        approve_z = _env_float("DISCOVERY_FORWARD_APPROVAL_Z", 3.09)
+        if adjustment_for_cell(cell, z=approve_z)[1] == "supported_edge":
             return "approved"
-        if reason == "supported_negative_edge":
+        if adjustment_for_cell(cell)[1] == "supported_negative_edge":
             return "retired"
     except Exception:
         logger.debug("[discovery] forward verdict failed", exc_info=True)

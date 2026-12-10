@@ -101,6 +101,9 @@ async def _compute() -> dict[str, Any]:
     oldest = await step("window_start", "SELECT created_at FROM decision_log WHERE id > :f ORDER BY id LIMIT 1",
                         {"f": floor})
     oldest_at = oldest[0][0] if oldest else None
+    no_candles = await step("no_candles", (
+        "SELECT asset, COUNT(*) FROM decision_log WHERE id > :f AND reason LIKE :pat "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 20"), {"f": floor, "pat": "no_usable_candles%"})
     decisions = await step("decisions", (
         "SELECT COALESCE(asset,''), decision, "
         "LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90), COUNT(*) "
@@ -118,8 +121,68 @@ async def _compute() -> dict[str, Any]:
         "decision_rows": int(sum(int(r[3]) for r in decisions)),
         "decision_window_since": oldest_at.isoformat() if oldest_at is not None else None,
         "by_class": summarise(decisions, signals, deliveries),
+        "no_usable_candles_by_asset": {str(a): int(n) for a, n in no_candles},
         "step_errors": errors,
     }
+
+
+def gate_outcomes(rows: list[tuple], *, min_n: int = 20) -> dict[str, Any]:
+    """Pure. ``rows``: (asset, reason, outcome, direction, entry, stop, take_profit, shadow_r).
+
+    How setups refused by each gate actually turned out (tracked to stop or target). A gate whose
+    refused setups win clearly above break-even is blocking winners; one below is protecting.
+    Grouped per class and normalised reason; cells under ``min_n`` are omitted.
+    """
+    from engine.expectancy_shadow import realized_r
+    from services.strategy_scorecard import wilson_interval
+
+    grouped: dict[tuple[str, str], list[float]] = defaultdict(list)
+    for asset, reason, outcome, direction, entry, stop, take_profit, shadow_r in rows:
+        try:
+            r = float(shadow_r) if shadow_r not in (None, "") else realized_r(direction, entry, stop, take_profit,
+                                                                              str(outcome or ""))
+        except Exception:
+            r = None
+        if r is None or r != r:
+            continue
+        grouped[(asset_class(asset), normalise_reason(reason).split(":")[0][:40])].append(float(r))
+    out: dict[str, Any] = defaultdict(dict)
+    for (klass, reason), values in grouped.items():
+        n = len(values)
+        if n < min_n:
+            continue
+        wins = [v for v in values if v > 0]
+        avg_win = sum(wins) / len(wins) if wins else 0.0
+        lower, upper = wilson_interval(len(wins), n, 2.576)
+        breakeven = 1.0 / (1.0 + avg_win) if avg_win > 0 else 1.0
+        verdict = ("blocking_winners" if lower > breakeven + 0.02 and sum(values) > 0 else
+                   "protecting" if upper < breakeven - 0.02 and sum(values) < 0 else "undecided")
+        out[klass][reason] = {"n": n, "win_rate": round(len(wins) / n, 4), "mean_r": round(sum(values) / n, 4),
+                              "breakeven": round(breakeven, 4), "win_lower_99": round(lower, 4),
+                              "win_upper_99": round(upper, 4), "verdict": verdict}
+    return dict(out)
+
+
+async def _compute_outcomes() -> dict[str, Any]:
+    """Tracked outcomes of refused setups over the newest ``SIGNAL_FUNNEL_OUTCOME_IDS`` ids."""
+    span = int(os.getenv("SIGNAL_FUNNEL_OUTCOME_IDS", "600000") or 600000)
+    chunk = 50_000
+    head = await _query("outcomes_window", "SELECT MAX(id) FROM decision_log")
+    top = int((head[0][0] if head else 0) or 0)
+    low = max(0, top - span)
+    rows: list[tuple] = []
+    while low < top:
+        high = min(top, low + chunk)
+        rows += await _query("outcomes", (
+            "SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
+            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r' FROM decision_log "
+            "WHERE id > :lo AND id <= :hi AND meta->>'actual_outcome' IS NOT NULL"), {"lo": low, "hi": high})
+        low = high
+    return {"tracked_rows": len(rows), "ids_scanned": span, "by_class": gate_outcomes(rows)}
+
+
+_OUTCOMES: dict[str, Any] = {}
+_OUTCOMES_AT = 0.0
 
 
 async def _refresh() -> None:
@@ -127,6 +190,14 @@ async def _refresh() -> None:
     try:
         _CACHE = {**(await _compute()), "computed_at": time.time()}
         _CACHE.pop("error", None)
+        global _OUTCOMES, _OUTCOMES_AT
+        if time.monotonic() - _OUTCOMES_AT > float(os.getenv("SIGNAL_FUNNEL_OUTCOME_REFRESH_SECONDS", "1800") or 1800):
+            _OUTCOMES_AT = time.monotonic()
+            try:
+                _OUTCOMES = {**(await _compute_outcomes()), "computed_at": time.time()}
+            except Exception as exc:
+                _OUTCOMES = {**_OUTCOMES, "error": type(exc).__name__}
+        _CACHE["refused_setup_outcomes"] = _OUTCOMES
     except Exception as exc:
         _CACHE = {**_CACHE, "error": type(exc).__name__}
         logger.info("[signal_funnel] refresh failed: %s", type(exc).__name__)

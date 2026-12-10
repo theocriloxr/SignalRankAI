@@ -299,7 +299,7 @@ def build_scorecard(rows: Iterable[Mapping[str, Any]], *, issued_weight: int | N
     return {"rows_used": used, "duplicates_skipped": duplicates, "cells": published}
 
 
-def adjustment_for_cell(cell: Mapping[str, Any] | None) -> tuple[float, str]:
+def adjustment_for_cell(cell: Mapping[str, Any] | None, *, z: float | None = None) -> tuple[float, str]:
     """Bounded multiplier for one cell, 1.0 unless the evidence is decisive."""
     if not cell:
         return 1.0, "no_evidence"
@@ -314,7 +314,8 @@ def adjustment_for_cell(cell: Mapping[str, Any] | None) -> tuple[float, str]:
     upper = float(cell.get("win_upper_95") or 1.0)
     # Multiple comparisons (9 Nov 2026): ~1,180 cells tested at 95% leave ~5% of
     # them "decisive" by chance. Decide on a stricter interval (default 99%).
-    z = _env_float("STRATEGY_SCORECARD_DECISION_Z", 2.576, 1.96, 4.0)
+    if z is None:
+        z = _env_float("STRATEGY_SCORECARD_DECISION_Z", 2.576, 1.96, 4.0)
     wins = cell.get("wins")
     if wins is not None and n > 0:
         lower, upper = wilson_interval(int(wins), n, z=z)
