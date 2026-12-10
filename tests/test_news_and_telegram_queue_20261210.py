@@ -115,6 +115,6 @@ def test_stream_snapshot_never_raises():
 
 def test_readyz_exposes_the_queue_without_ever_failing_readiness():
     source = (ROOT / "railway_main.py").read_text(encoding="utf-8")
-    block = source[source.index("# Telegram update queue (10 Dec 2026)"):source.index("distinct_redis = bool(")]
+    block = source[source.index("# Telegram update queue (10 Dec 2026)"):source.index("# Signal funnel per asset class")]
     assert '"ok": True' in block and '"required": False' in block and "wait_for(_webhook_stream.snapshot()" in block
     assert block.count('"ok": True') == 2   # also on error

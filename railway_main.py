@@ -3227,6 +3227,15 @@ async def _readyz_endpoint(response: Response) -> dict[str, object]:
     except Exception as exc:
         checks["telegram_queue"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
 
+    # Signal funnel per asset class (10 Dec 2026): why candidates are not issued, and what was
+    # delivered in the last 24 h. Informational, cached, computed in the background.
+    try:
+        from observability.signal_funnel import cached_snapshot as _funnel_snapshot
+
+        checks["signal_funnel"] = {"ok": True, "required": False, **_funnel_snapshot()}
+    except Exception as exc:
+        checks["signal_funnel"] = {"ok": True, "required": False, "detail": f"unavailable:{type(exc).__name__}"}
+
     distinct_redis = bool(state_url and delivery_url and state_url != delivery_url)
     allow_shared_dev = (
         not production

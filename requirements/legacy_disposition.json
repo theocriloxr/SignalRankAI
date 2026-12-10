@@ -1,5 +1,5 @@
 {
-  "file_count": 2830,
+  "file_count": 2832,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13699,6 +13699,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 128,
+      "path": "observability/signal_funnel.py",
+      "reason": "production/build source",
+      "sha256": "5ca293296759724d5cf19b49668870e71c69942be2506ab1cf6b1c534b3398e5",
+      "size_bytes": 6055
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 157,
       "path": "observability/slo_operations.py",
       "reason": "production/build source",
@@ -14363,11 +14371,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3898,
+      "line_count": 3907,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "a87df7ec886590908ae0accfe3ba1e61055fe1ad532ce90f154fc0d048b31568",
-      "size_bytes": 174712
+      "sha256": "0a3b1aad4ee95c568a1486ceb0c54fa8806d7d1a5d4e43cf39f1160e57eb7e96",
+      "size_bytes": 175217
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14502,7 +14510,7 @@
       "line_count": 17034,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "e0c56f8963c05e4c03c36b6c0370566726f7b33aa1cead3cb1fc4df573fc03b3",
+      "sha256": "c7ff42abf6c2b7d431c73daf19def0628428e130365695eedeebdb3f42c9b255",
       "size_bytes": 496877
     },
     {
@@ -19990,8 +19998,8 @@
       "line_count": 120,
       "path": "tests/test_news_and_telegram_queue_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "8680723ddf5228f6c65177322cde7c2ffa30cc3586cb1a5c7bb40b968c8dd183",
-      "size_bytes": 4962
+      "sha256": "c9b4595f9f0d7f8dc9d08736724d82cb4e414bc1b21d74b5e9eb943301e86697",
+      "size_bytes": 4971
     },
     {
       "disposition": "TEST_ONLY",
@@ -21240,6 +21248,14 @@
       "reason": "automated test evidence",
       "sha256": "8745adc0a6bf5660ef3d53f6bd69608f081e632f8d6e9cc77abc1209e5852e33",
       "size_bytes": 748
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 69,
+      "path": "tests/test_signal_funnel_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "af8668b1f12e93b64b20d742fe7de45d9829dc27e0af1ec2a0ced89effbacb56",
+      "size_bytes": 2823
     },
     {
       "disposition": "TEST_ONLY",
@@ -22655,7 +22671,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
-    "PRESERVE_BEHAVIOUR": 1441,
-    "TEST_ONLY": 505
+    "PRESERVE_BEHAVIOUR": 1442,
+    "TEST_ONLY": 506
   }
 }
