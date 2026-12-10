@@ -2048,9 +2048,30 @@ def engineer_features(df):
     except Exception:
         pass
 
-    timestamps = pd.to_datetime(X["created_at"], errors="coerce")
+    timestamps = _availability_times(X)
 
     return X_train, y_train, feature_cols, sample_weights, timestamps
+
+
+FIT_ONLY_SOURCES = ("external_replay", "user_idea")
+
+
+def _availability_times(X):
+    """When each row may be used for training (10 Dec 2026, overfitting/leakage audit).
+
+    The bot's own rows keep ``created_at`` (they are split chronologically with an embargo).
+    Fit-only rows carry the time their *label* became known (``label_end_at``, replay rows):
+    a public-history setup opened two days before a validation window but resolved inside it
+    shares that window's price moves, so it must count as available only once resolved. The
+    split, the fit-only purge in ``train_model`` and every walk-forward fold read these times.
+    Fit-only rows without a known resolution time keep ``created_at``.
+    """
+    created = pd.to_datetime(X["created_at"], errors="coerce")
+    if "label_end_at" not in X.columns or "source_type" not in X.columns:
+        return created
+    ends = pd.to_datetime(X["label_end_at"], errors="coerce")
+    fit_only = X["source_type"].astype(str).isin(FIT_ONLY_SOURCES) & ends.notna()
+    return created.where(~fit_only, ends)
 
 
 async def load_training_data_sync(lookback_days: int = 90):
@@ -2592,6 +2613,24 @@ def train_model(X_train, y_train, feature_cols, sample_weights=None, timestamps=
             idx_tr, idx_cal, idx_te, timestamps, embargo_hours,
             minimum_fit=minimum_model_fit_rows, minimum_calibration=minimum_calibration_fit_rows,
         )
+    fit_only_purged = 0
+    if len(fit_only_idx) and timestamps is not None and (len(idx_cal) or len(idx_te)):
+        # Leakage purge (10 Dec 2026): a fit-only row joins the model fit only if its label was
+        # known at least the embargo before the first calibration/validation row. Before this the
+        # only guard was replay's own boundary (a fixed share of the bot's rows), which the
+        # embargoed calibration window can start before, and it ignored how long trades ran.
+        ts_avail = pd.to_datetime(pd.Series(np.asarray(timestamps)), errors="coerce")
+        held_out = np.concatenate([np.asarray(idx_cal, dtype=int), np.asarray(idx_te, dtype=int)])
+        first_held_out = ts_avail.iloc[held_out].min()
+        if pd.notna(first_held_out):
+            line = first_held_out - pd.Timedelta(hours=embargo_hours)
+            keep = (ts_avail.iloc[fit_only_idx] <= line).to_numpy()
+            fit_only_purged = int((~keep).sum())
+            fit_only_idx = fit_only_idx[keep]
+            if fit_only_purged:
+                logger.info("[ml_temporal_split] fit_only_purged=%s (label known after %s)",
+                            fit_only_purged, line)
+    own_tr = np.asarray(idx_tr, dtype=int)
     if len(fit_only_idx):
         idx_tr = np.concatenate([fit_only_idx, idx_tr])
     logger.info(
@@ -2762,10 +2801,20 @@ def train_model(X_train, y_train, feature_cols, sample_weights=None, timestamps=
         auc = roc_auc_score(y_te, y_proba)
     except Exception:
         auc = 0.5
+    # Overfitting gap, like for like (10 Dec 2026): validation holds only the bot's own rows, so
+    # the in-sample AUC is measured on the bot's own fit rows too. Measured on the fit window with
+    # replay rows mixed in, a different and harder population, it read train 0.61 < validation
+    # 0.70 (9 Dec run) and could hide a model memorising the bot's own data.
     try:
-        train_auc = float(roc_auc_score(y_tr, model.predict_proba(X_tr)[:, 1]))
+        train_auc = float(roc_auc_score(y_train.iloc[own_tr],
+                                        model.predict_proba(X_train.iloc[own_tr])[:, 1]))
     except Exception:
         train_auc = None
+    try:
+        train_auc_with_fit_only = (float(roc_auc_score(y_tr, model.predict_proba(X_tr)[:, 1]))
+                                   if len(fit_only_idx) else train_auc)
+    except Exception:
+        train_auc_with_fit_only = None
     overfit_gap = (train_auc - float(auc)) if train_auc is not None else None
     logger.info(
         "[ml_quality_overfit] train_auc=%s validation_auc=%.4f gap=%s trees=%s",
@@ -2907,6 +2956,10 @@ def train_model(X_train, y_train, feature_cols, sample_weights=None, timestamps=
         "accuracy": float(acc),
         "auc": float(auc),
         "train_auc": train_auc,
+        "train_auc_basis": "own_fit_rows",
+        "train_auc_with_fit_only": train_auc_with_fit_only,
+        "fit_only_rows_used": int(len(fit_only_idx)),
+        "fit_only_purged_for_leakage": int(fit_only_purged),
         "overfit_gap": overfit_gap,
         "trees_used": None if best_iteration is None else int(best_iteration) + 1,
         "classification_threshold": float(classification_threshold),

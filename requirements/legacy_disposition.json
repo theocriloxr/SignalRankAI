@@ -1,5 +1,5 @@
 {
-  "file_count": 2827,
+  "file_count": 2828,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13275,11 +13275,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 457,
+      "line_count": 464,
       "path": "ml/external_replay.py",
       "reason": "production/build source",
-      "sha256": "d2df5488e2e5bfc11915c6c91781862ccb5075236d552d217abccbcdb577d2ea",
-      "size_bytes": 22413
+      "sha256": "f26fd17882c6790704b1005d1ebc7279e268f1bdc16e6470c87231254b73d4c0",
+      "size_bytes": 22986
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13443,11 +13443,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3619,
+      "line_count": 3672,
       "path": "ml/train_model.py",
       "reason": "production/build source",
-      "sha256": "349505c5ffd5473fa31703ce5f5e3aca1d92977dd8beabc690b9b76b3b22d54b",
-      "size_bytes": 171069
+      "sha256": "0ec3b58a867c0b4696f64a3c3a5ae7cc653faf5c3fe391915541d35861a221d4",
+      "size_bytes": 174221
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19787,6 +19787,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 81,
+      "path": "tests/test_ml_overfitting_guards_20261210.py",
+      "reason": "automated test evidence",
+      "sha256": "6586751c2d9ac17e3d1e57d635b0ac4cdb504d331f83051dbc4818d0293e74c3",
+      "size_bytes": 4131
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 202,
       "path": "tests/test_ml_point_in_time_and_payoff_20261110.py",
       "reason": "automated test evidence",
@@ -22632,6 +22640,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
     "PRESERVE_BEHAVIOUR": 1440,
-    "TEST_ONLY": 503
+    "TEST_ONLY": 504
   }
 }

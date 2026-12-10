@@ -106,8 +106,13 @@ def _cached_history(symbol: str, klass: str, client: Any) -> dict[str, pd.DataFr
 # --------------------------------------------------------------------------- labelling
 
 def label_entries(ind: pd.DataFrame, bars: np.ndarray, direction: str, stop_atr: float, tp1_r: float,
-                  hold: int) -> list[tuple[int, float, float, float, str]]:
-    """(signal bar, entry, stop, tp1, barrier) for each entry; barrier is upper|lower|time."""
+                  hold: int) -> list[tuple[int, float, float, float, str, int]]:
+    """(signal bar, entry, stop, tp1, barrier, resolving bar) per entry; barrier is upper|lower|time.
+
+    The resolving bar is where the label became known (10 Dec 2026): training purges use it so a
+    replay row never trains a model whose calibration, validation or walk-forward test window
+    starts before that row's outcome was decided (label-overlap leakage).
+    """
     o, h, lo, atr = (ind[k].to_numpy(float) for k in ("open", "high", "low", "atr"))
     n, long, out = len(ind), direction == "long", []
     for i in bars:
@@ -118,20 +123,20 @@ def label_entries(ind: pd.DataFrame, bars: np.ndarray, direction: str, stop_atr:
         risk = stop_atr * atr[i]
         stop = entry - risk if long else entry + risk
         tp1 = entry + tp1_r * risk if long else entry - tp1_r * risk
-        barrier = "time"
+        barrier, resolved = "time", min(n, j + hold) - 1
         for k in range(j, min(n, j + hold)):
             hit_stop = lo[k] <= stop if long else h[k] >= stop
             hit_tp = h[k] >= tp1 if long else lo[k] <= tp1
             if hit_stop:  # both in one bar counts as a loss (conservative)
-                barrier = "lower"
+                barrier, resolved = "lower", k
                 break
             if hit_tp:
-                barrier = "upper"
+                barrier, resolved = "upper", k
                 break
         else:
             if j + hold > n:
                 continue  # not yet resolved at the end of the data
-        out.append((int(i), float(entry), float(stop), float(tp1), barrier))
+        out.append((int(i), float(entry), float(stop), float(tp1), barrier, int(resolved)))
     return out
 
 
@@ -195,11 +200,12 @@ def replay_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, frames: Mapp
         by_direction[direction].append(i)
     weight = _env_float("ML_EXTERNAL_REPLAY_WEIGHT", 0.25, 0.0, 1.0)
     for direction, bars in by_direction.items():
-        for i, entry, stop, tp1, barrier in label_entries(ind, np.array(sorted(bars), dtype=int), direction,
+        for i, entry, stop, tp1, barrier, resolved in label_entries(ind, np.array(sorted(bars), dtype=int), direction,
                                                           1.0, tp1_r, hold):
             adx = float(ind["adx"].iloc[i]) if np.isfinite(ind["adx"].iloc[i]) else 0.0
             a14, a50, c = float(atr14.iloc[i] or 0.0), float(atr50.iloc[i] or 0.0), float(close.iloc[i])
             ts = ind.index[i]
+            known = ind.index[resolved] + pd.Timedelta(seconds=_TF_SECONDS.get(tf, 3600))  # bar close
             rows.append({
                 "signal_id": f"replay:{asset}:{tf}:{direction}:{int(ts.timestamp())}",
                 "asset": asset, "timeframe": tf, "direction": direction,
@@ -221,6 +227,7 @@ def replay_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, frames: Mapp
                 "partial_tp_progress": 0.0, "false_breakout": 0, "barrier_type": barrier,
                 "sample_weight": weight, "source_type": SOURCE_TYPE, "source_weight": weight,
                 "created_at": (ts.tz_convert(None) if ts.tzinfo else ts).to_pydatetime(),
+                "label_end_at": (known.tz_convert(None) if known.tzinfo else known).to_pydatetime(),
                 "target": 1 if barrier == "upper" else 0,
             })
     return _balanced_newest(rows, max_rows)
