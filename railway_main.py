@@ -1180,21 +1180,27 @@ async def _notify_admin_bot_ready() -> None:
         if not OWNER_IDS:
             return
 
-        # Railway rolling deploys can briefly run the retiring and replacement
-        # containers together. Claim a shared short-lived notification key so
-        # owners receive one ready message instead of one from each container.
+        # One ready message per release, not per container start.  The owner's
+        # chat held 200 "bot is alive" messages by Dec 2026: every restart of
+        # the bot container sent one because the key only lived 180 s.  Now
+        # the key is the deployed commit and lives 30 days, so a restart of
+        # the same release is silent and a new release is announced once.
         try:
-            ttl_seconds = max(30, int(os.getenv("BOT_READY_NOTIFICATION_DEDUPE_SECONDS", "180") or 180))
+            ttl_seconds = max(30, int(os.getenv("BOT_READY_NOTIFICATION_DEDUPE_SECONDS", str(30 * 86400)) or 30 * 86400))
         except (TypeError, ValueError):
-            ttl_seconds = 180
+            ttl_seconds = 30 * 86400
         environment = str(
             os.getenv("RAILWAY_ENVIRONMENT_NAME")
             or os.getenv("RAILWAY_ENVIRONMENT")
             or os.getenv("APP_ENV")
             or "unknown"
         ).strip().lower()
-        deployment_id = str(os.getenv("RAILWAY_DEPLOYMENT_ID") or "unknown").strip()
-        dedupe_key = f"startup:bot_ready:{environment}"
+        release = str(os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GIT_COMMIT_SHA") or "").strip()[:12]
+        deployment_id = str(os.getenv("RAILWAY_DEPLOYMENT_ID") or release or "unknown").strip()
+        if not release:
+            # Unknown release: fall back to a one-hour window rather than every start.
+            ttl_seconds = min(ttl_seconds, 3600)
+        dedupe_key = f"startup:bot_ready:{environment}:{release or 'unknown'}"
 
         async def _claim_ready_notification() -> bool:
             try:
@@ -1224,7 +1230,11 @@ async def _notify_admin_bot_ready() -> None:
             logger.info("[bot_ready_notification] duplicate suppressed key=%s ttl=%ss", dedupe_key, ttl_seconds)
             return
 
-        msg = "✅ SignalRankAI bot is alive, webhook-ready, and core functions are running."
+        msg = (
+            "✅ SignalRankAI is live\n"
+            f"Release {release or 'unknown'} is running: bot, webhook and engine are up.\n"
+            "You get this once per release."
+        )
         for owner_id in OWNER_IDS:
             try:
                 await _bot_application.bot.send_message(chat_id=int(owner_id), text=msg)

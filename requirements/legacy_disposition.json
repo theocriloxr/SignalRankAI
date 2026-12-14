@@ -1,5 +1,5 @@
 {
-  "file_count": 2844,
+  "file_count": 2849,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3339,11 +3339,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 2988,
+      "line_count": 3017,
       "path": "core/paper_trading_service.py",
       "reason": "production/build source",
-      "sha256": "9e91cc8ebf41cb59a1f323b8ede2228e085c7f9f405674ec39d400f51191988c",
-      "size_bytes": 138589
+      "sha256": "358fc2c3117be6b671fe337cfb41e8e6d101fb75fc77521b482e28b9c43c4f60",
+      "size_bytes": 140890
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3563,11 +3563,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 750,
+      "line_count": 751,
       "path": "core/trade_tracker.py",
       "reason": "production/build source",
-      "sha256": "a6482b82e6b94f0f9e0b788db25111d977ee67a5484cbf61bd34a36706134be3",
-      "size_bytes": 25504
+      "sha256": "af48bef3881096240a178b5b4a423ad700970303b1faf386c845a25fd9cf7200",
+      "size_bytes": 25562
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3627,11 +3627,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 381,
+      "line_count": 384,
       "path": "data/connector_registry.py",
       "reason": "production/build source",
-      "sha256": "a8410ef6aade05d102d7547538c5cc9bd3d286c7cc642318c3548e466ae776d7",
-      "size_bytes": 17645
+      "sha256": "de2661976e835ab396d1cfdb78a2b57b5389663c30485c2f6f358d5bb69a860a",
+      "size_bytes": 17895
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3675,11 +3675,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 158,
+      "line_count": 159,
       "path": "data/connectors/binance_adapter.py",
       "reason": "production/build source",
-      "sha256": "72a333f240833d4e28b981c8862b8bb04f507891a2fbc417c4d501b799a035b4",
-      "size_bytes": 5453
+      "sha256": "d13c681d5cbb209510e05a90a428399b443cde74341ace2cfbce767a3e21563b",
+      "size_bytes": 5512
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3691,11 +3691,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 111,
+      "line_count": 154,
       "path": "data/connectors/coinbase_adapter.py",
       "reason": "production/build source",
-      "sha256": "460c7d1c574997714d7d748fd41423b00011bd58fab7e82bcc619255c4328593",
-      "size_bytes": 4014
+      "sha256": "90c9bc9cb2e9efb79e748a4ef0573dd99c6fc6f533357b0fbb3d4cabc6c7fb87",
+      "size_bytes": 5808
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3875,11 +3875,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 98,
+      "line_count": 101,
       "path": "data/connectors/okx_adapter.py",
       "reason": "production/build source",
-      "sha256": "9c3bcfd2133380e07b6577eb9baa9172578090baede7ae93cb39154bda1a1304",
-      "size_bytes": 3193
+      "sha256": "d43931301ce19729cc7e801f37b006a2013560c513483cad3f4ca5ed64e2c444",
+      "size_bytes": 3431
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3891,11 +3891,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 90,
+      "line_count": 114,
       "path": "data/connectors/sdk_adapters.py",
       "reason": "production/build source",
-      "sha256": "10ce046924d654884c189160bf000e0d286ceb96d23927fffd576f1afb6dbeb0",
-      "size_bytes": 4249
+      "sha256": "4aa6c5dcff0f2a330093a7b8eb5dc0426bd23252972b70981480e6656a79b2f1",
+      "size_bytes": 5238
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3939,11 +3939,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 183,
+      "line_count": 219,
       "path": "data/connectors/yfinance_adapter.py",
       "reason": "production/build source",
-      "sha256": "f3942db09b113a2446696a42fdddcc40825b234224b734d159eb60835e409094",
-      "size_bytes": 6838
+      "sha256": "036787a44fddeac923bffaed8d78e86c4b7b8205cd265cf38dc7e6b075317899",
+      "size_bytes": 8448
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3971,11 +3971,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 2950,
+      "line_count": 2951,
       "path": "data/fetcher.py",
       "reason": "production/build source",
-      "sha256": "6bc427b6e18eebae12b3e8395adfcc467f518708c71b7996d5bc748def1532d5",
-      "size_bytes": 113587
+      "sha256": "0b05b83eda99fec0c9e9e6d5f0e3d7d3c7033997aab2708d2437ec867c28692d",
+      "size_bytes": 113647
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3987,11 +3987,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1650,
+      "line_count": 1775,
       "path": "data/get_live_price.py",
       "reason": "production/build source",
-      "sha256": "20371a9dbb5e2072b752ad2063f372b4b619c7172c9dcd5f822dabe11a7a1c7c",
-      "size_bytes": 64300
+      "sha256": "cd3144250e7b463e564595d5301a430d89ca4eeaa4f6470c1213d94391fb66dc",
+      "size_bytes": 70400
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4019,11 +4019,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1580,
+      "line_count": 1581,
       "path": "data/market_data.py",
       "reason": "production/build source",
-      "sha256": "a80ed4c7bb076f2c88fc665f7592fc254e11b5c40a625080ca2da08e48ef2b33",
-      "size_bytes": 62767
+      "sha256": "3ba7e7ed659b1918b211e3d4a7ae6fcf2a01110aee1d90b542399e9ae99a3d18",
+      "size_bytes": 62826
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4043,11 +4043,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1292,
+      "line_count": 1293,
       "path": "data/pair_discovery.py",
       "reason": "production/build source",
-      "sha256": "ec5acc35dc6c218c8b5e679d9e13d9dcd6a9201fbc26a3948d2d412328995813",
-      "size_bytes": 52905
+      "sha256": "30692b78230b21f69c8a87ec7c116b1e3611c5d1e8dbeba00038f950e8a81d33",
+      "size_bytes": 52964
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4062,8 +4062,8 @@
       "line_count": 864,
       "path": "data/provider_catalog.py",
       "reason": "production/build source",
-      "sha256": "a5ae7eeb1cfd884ae3a1062dd67c644637c6ad3a6adce7338f4f0970c01bb913",
-      "size_bytes": 34722
+      "sha256": "623cb5fdfaf7ba15e6641c8ca93d9a4c4819de87840198ccca251a20c2bfe5af",
+      "size_bytes": 34768
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4115,11 +4115,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 235,
+      "line_count": 236,
       "path": "data/startup_selfcheck.py",
       "reason": "production/build source",
-      "sha256": "d814c24a3bf2a85e815e1bfac1b38865828301c4d2125ec1eaccbb257bb8b91f",
-      "size_bytes": 7892
+      "sha256": "b86b9ac7f347b930cc30e1e4c9a4fd204e7fe6b1b63c9fd3b348832408a1a53f",
+      "size_bytes": 7951
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -10667,6 +10667,14 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
+      "line_count": 83,
+      "path": "docs/research/2026-12-14-signal-channel-evidence.md",
+      "reason": "documentation/specification/evidence",
+      "sha256": "7ecf30101e0715017a0262167622bdacdd8475cf11fe3e6513e801bff2948a51",
+      "size_bytes": 4236
+    },
+    {
+      "disposition": "DOCUMENTATION_ONLY",
       "line_count": 68,
       "path": "docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md",
       "reason": "documentation/specification/evidence",
@@ -11203,11 +11211,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1240,
+      "line_count": 1283,
       "path": "engine/admin_pulse.py",
       "reason": "production/build source",
-      "sha256": "d633ffc4971191d00c7c2d754545ac22b7096217d2c8629eeb30d9b0dbc3dab0",
-      "size_bytes": 55548
+      "sha256": "4b7808c86ea51451511691b0fb11214bda817346d4b4cc16ac426f384911b25a",
+      "size_bytes": 57647
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11363,11 +11371,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 263,
+      "line_count": 264,
       "path": "engine/derivatives.py",
       "reason": "production/build source",
-      "sha256": "9245aba1d3c9176777bd91a6bdb7fdbd97919fc3737ddea1875ce73d11701dec",
-      "size_bytes": 9872
+      "sha256": "72295080c90b5af479187f20db38956f7e29ca13f05dfed1bceb51eca10dad9f",
+      "size_bytes": 9931
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11443,11 +11451,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 309,
+      "line_count": 310,
       "path": "engine/market_circuit_breaker.py",
       "reason": "production/build source",
-      "sha256": "6fb344143efa0103e405ec829e35a3b4fc90abb19c90e82bdac4980ad383b5a2",
-      "size_bytes": 11101
+      "sha256": "6ef5eaadfd702c9d702747d2c06a204acb7108daa621369cdf755593ef65413a",
+      "size_bytes": 11160
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11459,11 +11467,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 244,
+      "line_count": 245,
       "path": "engine/microstructure.py",
       "reason": "production/build source",
-      "sha256": "9f5c809b40619b923a9d747f1794c861c4e74fcf396ac5cd40851bf432942be9",
-      "size_bytes": 9078
+      "sha256": "e9314638983a0902164aa2a683ddf9bcfe2e8c796875caa941c8ffc7e7d2c403",
+      "size_bytes": 9137
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11563,19 +11571,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 531,
+      "line_count": 532,
       "path": "engine/price_fetcher.py",
       "reason": "production/build source",
-      "sha256": "31b68f9da15b54ab061858bd8983216730586a61941b7daf1e5aa47b8fcd05c6",
-      "size_bytes": 17077
+      "sha256": "7a838c9842ae49dd532673819562b608cc5c23fa7ef976f495dd3732cf6e05f1",
+      "size_bytes": 17137
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 423,
+      "line_count": 424,
       "path": "engine/price_validator.py",
       "reason": "production/build source",
-      "sha256": "d9b8b8e0af216f0f5768704dd622747f1e4db5451ae415fc487b0359339595de",
-      "size_bytes": 14734
+      "sha256": "0a005754f1e6edafed2fe99baf82c9ec66d448b2e7dd61fa0ef73f7a05690aa8",
+      "size_bytes": 14793
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11843,11 +11851,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 630,
+      "line_count": 631,
       "path": "engine/stale_signal_validator.py",
       "reason": "production/build source",
-      "sha256": "5a0d9ca04d33e404c8b0e56c1294ef324917bd97e236d56e16dc57ff31255898",
-      "size_bytes": 24166
+      "sha256": "90aa892fc6f9efb4b8a7e9c14f6aa461d1f6313fb07dd528d6f619ce6aca5921",
+      "size_bytes": 24224
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13774,7 +13782,7 @@
       "line_count": 356,
       "path": "payments/invoice_service.py",
       "reason": "production/build source",
-      "sha256": "55980ffebae803b04b82825419e64ef8cc36d24245db0ba05a822110052a7890",
+      "sha256": "0d2c7e7803b0374ad7dd50127eca77a62e903a29cf00bc01b0c633a157f75a04",
       "size_bytes": 12871
     },
     {
@@ -14395,11 +14403,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3950,
+      "line_count": 3960,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "ba62824f2ae4ee032bc529ccd4a20fc5d0be7a1d428cb4a034dae9a639eb6bc8",
-      "size_bytes": 178388
+      "sha256": "2557529f527646067321247b6682818888a31006ed830197202abd3c0881eb04",
+      "size_bytes": 178972
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14502,7 +14510,7 @@
       "line_count": 300,
       "path": "requirements/callback_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "79d472b1864fadef7ebe1bf2510243f087ecf9729f623da8257ce1c231e4780d",
+      "sha256": "25bd459f2e0080cbc5f88659167fad6df719e613740d8cbb0eabfd9c3d73da44",
       "size_bytes": 10320
     },
     {
@@ -14510,7 +14518,7 @@
       "line_count": 3321,
       "path": "requirements/command_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "b73d7b212d87130001fc469072d5a5ccfaaff52a653063bac371697c16284d0f",
+      "sha256": "2f2346b53bd69617df89242ea64e04237eb326fcc49f72c7b38c7f1f52fca9fe",
       "size_bytes": 101341
     },
     {
@@ -14531,11 +14539,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17144,
+      "line_count": 17157,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "a3127cb20b620a381696289e32116a88db6a4fb957b5fba7c14e1c7fdf0afeef",
-      "size_bytes": 499673
+      "sha256": "10ca0033f4c9d755fd0bfada6bcfb60048f39e8cacb9a5a7ce1c0f36074d7878",
+      "size_bytes": 500048
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14555,11 +14563,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 1366,
+      "line_count": 1374,
       "path": "requirements/feature_flags.yaml",
       "reason": "machine-readable governance",
-      "sha256": "193e1074957db45671a994e53b8006900184ea25e94746704a2b802540a15d4f",
-      "size_bytes": 45834
+      "sha256": "f3a7013e18064ba93179f8e6f46eaa7a5095d0a8ef6b1b977259b30183f19c50",
+      "size_bytes": 46102
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14582,8 +14590,8 @@
       "line_count": 1593,
       "path": "requirements/provider_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "146819a9925dd4415c0f8f8966b2b4c05ed953f7dfe50d49371e480f75c1b68b",
-      "size_bytes": 46432
+      "sha256": "2bf7b313f099fca7e8d73320af56f710aeff87683d8ae35f28f7e0a2f90393de",
+      "size_bytes": 46478
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -15027,11 +15035,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1596,
+      "line_count": 1602,
       "path": "scripts/deployment_diagnostics.py",
       "reason": "production/build source",
-      "sha256": "a4f41c834e905077f96339590c20e2c0cce114a2a582433a8d876251fbd559b6",
-      "size_bytes": 66907
+      "sha256": "e9a827228baf9938c998ca76264de4ba1414042582449757eb5d6edb8110d049",
+      "size_bytes": 67294
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16387,11 +16395,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 310,
+      "line_count": 326,
       "path": "services/notification_channels.py",
       "reason": "production/build source",
-      "sha256": "7053bcdf6832f5c8d5115f3efd7dd719eef474391f8e1febfb108c3bf85e7013",
-      "size_bytes": 15571
+      "sha256": "139295d5e7f03343d452bfe564e5f46c36fd0c2c3626436d6a28f6ee61d8a525",
+      "size_bytes": 15750
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16451,11 +16459,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 253,
+      "line_count": 328,
       "path": "services/platform/email_delivery.py",
       "reason": "production/build source",
-      "sha256": "59383933cb003030811d92633b0dce24ad34cd765d40cc51a61127b6c9dae260",
-      "size_bytes": 11229
+      "sha256": "dc3e43c698a9f53e5eb12f4238362d17f31b92366889dbec33619ba0dde2ad9f",
+      "size_bytes": 15104
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 168,
+      "path": "services/platform/email_layout.py",
+      "reason": "production/build source",
+      "sha256": "fdd96c3c9d7bc050829ade42b0767cd366e9fa84914c61683024a717007ed7e0",
+      "size_bytes": 7867
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16819,11 +16835,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 10828,
+      "line_count": 10845,
       "path": "signalrank_telegram/bot.py",
       "reason": "production/build source",
-      "sha256": "66659a834efee2dfc0816715f1eebaae552b72b4a427ffd60c4c366a40cebdae",
-      "size_bytes": 519665
+      "sha256": "65040ab60dc66186ffe14c0aa870fa1c87ba330e57a63518fc62b53f57fa123f",
+      "size_bytes": 520578
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16875,11 +16891,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 8765,
+      "line_count": 8776,
       "path": "signalrank_telegram/commands.py",
       "reason": "production/build source",
-      "sha256": "b4d01dd7d5ffd70ac7cb97339172e98fd08eaaee71a365473a659815c31d7b16",
-      "size_bytes": 337653
+      "sha256": "b69dff920bbb1f59deca2d03710b90bf3b47f2c8d6b1b3e04001974e21d91f8f",
+      "size_bytes": 338181
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -17075,11 +17091,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1344,
+      "line_count": 1380,
       "path": "signalrank_telegram/tier_signal_formatter.py",
       "reason": "production/build source",
-      "sha256": "e7a4590d534fe71e992b32d37281a6dfbd348f0b7a135d9762eaee617288a91a",
-      "size_bytes": 53503
+      "sha256": "e8ab034d05050d01ac8c9f491000dde6c9595687b17e33132fb3c7a2f5fb416e",
+      "size_bytes": 55285
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18790,8 +18806,8 @@
       "line_count": 140,
       "path": "tests/test_connectors.py",
       "reason": "automated test evidence",
-      "sha256": "8aa2b205bb6bf24c5b82e3a9e3780d9c868f23aae0ace58d1aac5597c10b33d6",
-      "size_bytes": 4957
+      "sha256": "6a5120d68ae4cd573f2f8a4a5da8b01014c9c1174e28fc8456af82dbc4ab2c1b",
+      "size_bytes": 4956
     },
     {
       "disposition": "TEST_ONLY",
@@ -19318,8 +19334,8 @@
       "line_count": 244,
       "path": "tests/test_fetcher_async.py",
       "reason": "automated test evidence",
-      "sha256": "0a399563aca71c7c1cc25ed74f34695b872f8d7bc3ef1c7f2bb9d708a4278bb0",
-      "size_bytes": 9634
+      "sha256": "f6714d56611911317870610153fe10e950a506091ca6f7191444a9d4a9103bf8",
+      "size_bytes": 9618
     },
     {
       "disposition": "TEST_ONLY",
@@ -19704,6 +19720,14 @@
       "reason": "automated test evidence",
       "sha256": "cda2abe13c53a85c31c9b60fbf51eaee1cb5bffc75e2f099afad83360562610f",
       "size_bytes": 784
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 82,
+      "path": "tests/test_message_templates_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "585c99c445d7c68dcc7750622b670e8769098dada19d3d76a07542a66fb4e23d",
+      "size_bytes": 4097
     },
     {
       "disposition": "TEST_ONLY",
@@ -20350,16 +20374,16 @@
       "line_count": 152,
       "path": "tests/test_phase4_pass1_live_validation.py",
       "reason": "automated test evidence",
-      "sha256": "26ca8a62246953f526f0ba419c77dbf46e7f9da3242c5fd673e9cdc460dd8552",
-      "size_bytes": 5604
+      "sha256": "01a4169dbc94a0f2539a5b98a77c42f939f094a7374929c8cd5c8bcc92d835c2",
+      "size_bytes": 5634
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 728,
+      "line_count": 730,
       "path": "tests/test_phase4_pass1_quote_contract.py",
       "reason": "automated test evidence",
-      "sha256": "a7b59520a60b3d6029e280cadcb67dd76157fcd8a5be3f845b3eddccb2957f43",
-      "size_bytes": 24291
+      "sha256": "176ac710bd4e0660160b3c34f2170e14c856b437df3a14dbd214573da54bfee9",
+      "size_bytes": 24459
     },
     {
       "disposition": "TEST_ONLY",
@@ -20686,8 +20710,8 @@
       "line_count": 96,
       "path": "tests/test_provider_diagnostics_20261028.py",
       "reason": "automated test evidence",
-      "sha256": "c1a1154f11758a545568926b45a15ba8ef61d0ca4ff5f9f67b6857b11c7de99f",
-      "size_bytes": 4359
+      "sha256": "ff65b9d992eb9b270a537e4a2f9d1dff9e31dad78de8c72227e51b01f75b6d75",
+      "size_bytes": 4374
     },
     {
       "disposition": "TEST_ONLY",
@@ -21867,6 +21891,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 180,
+      "path": "tests/test_usdt_pricing_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "db12b1bddbfaf7adec80b922d9138dc7e165b5441a2c0242eaa0156660ed3ba4",
+      "size_bytes": 7374
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 61,
       "path": "tests/test_userdash_template_contract.py",
       "reason": "automated test evidence",
@@ -22046,8 +22078,8 @@
       "line_count": 198,
       "path": "tests/test_v1364_runtime_stability_hotfix.py",
       "reason": "automated test evidence",
-      "sha256": "f41bb41bf02c9ef9134eecd2f6e5f19eb50c9e5999d84394e6eccb0418648733",
-      "size_bytes": 7594
+      "sha256": "34f1659473991ffed65f72eab16854e57b748d2637ff71f2417be964fb89f770",
+      "size_bytes": 7624
     },
     {
       "disposition": "TEST_ONLY",
@@ -22411,6 +22443,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 18,
+      "path": "utils/binance_endpoints.py",
+      "reason": "production/build source",
+      "sha256": "c9d8e53b6cb188d8ac8b4b20c093925680909826e601069c5fcc7d34bcd4e0a4",
+      "size_bytes": 643
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 590,
       "path": "utils/command_registry.py",
       "reason": "production/build source",
@@ -22731,11 +22771,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 197,
+      "line_count": 198,
       "path": "worker/proxy_worker.py",
       "reason": "production/build source",
-      "sha256": "30cc05250997a645132cbd105f3d5802d262bd0a1eadab4fde404a48d38c16a5",
-      "size_bytes": 6442
+      "sha256": "e1e0c86d750d01ab5662e4d98446d4202908ec3f5cf3514d1a0938c08823c6ae",
+      "size_bytes": 6501
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -22766,8 +22806,8 @@
   },
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
-    "DOCUMENTATION_ONLY": 883,
-    "PRESERVE_BEHAVIOUR": 1445,
-    "TEST_ONLY": 515
+    "DOCUMENTATION_ONLY": 884,
+    "PRESERVE_BEHAVIOUR": 1447,
+    "TEST_ONLY": 517
   }
 }

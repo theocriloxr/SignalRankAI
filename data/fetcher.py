@@ -1,3 +1,4 @@
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import asyncio
 import threading
 import time
@@ -1917,7 +1918,7 @@ def validate_price_multi_source(asset: str, primary_price: float) -> tuple[bool,
     if asset_type == "crypto":
         try:
             resp = requests.get(
-                "https://api.binance.com/api/v3/ticker/price",
+                BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price",
                 params={"symbol": symbol},
                 timeout=3,
             )
@@ -2381,7 +2382,7 @@ def get_crypto_candles(asset, timeframe):
             _cc_breaker.record_failure()
         return candles or []
 
-    url = "https://api.binance.com/api/v3/klines"
+    url = BINANCE_SPOT_DATA_URL + "/api/v3/klines"
     params = {"symbol": sym, "interval": interval, "limit": 200}
     max_retries = 2
     for attempt in range(1, max_retries + 1):

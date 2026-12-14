@@ -248,6 +248,32 @@ def canonical_asset_class(asset: str, value: Any = None) -> str:
         return "unknown"
 
 
+#: Plain explanation and next step for each paper-trade refusal (14 Dec 2026:
+#: the owner received 48 refusals that only said e.g. "entry deviation too large").
+_PAPER_SKIP_EXPLANATIONS = {
+    "entry_deviation_too_large": "Price had already moved away from the planned entry, so a fill now would change "
+                                 "the risk/reward. Nothing to do: the plan stays tracked.",
+    "signal_stale": "The signal was too old by the time the paper account checked it.",
+    "generated_at_missing": "The signal had no creation time, so its freshness could not be checked.",
+    "paper_entry_no_longer_valid": "Price reached the stop or the first target before an entry was possible.",
+    "paper_entry_retry_deadline_expired": "The entry could not be filled before its retry deadline.",
+    "duplicate_open_asset": "You already hold a paper position on this asset.",
+    "max_open_positions": "You are at your maximum number of open paper positions (/paper_settings).",
+    "max_open_positions_asset_class": "You are at your limit of open positions for this market (/paper_settings).",
+    "max_total_exposure": "Opening it would exceed your total exposure limit (/paper_settings).",
+    "max_open_risk": "Opening it would exceed your open-risk limit (/paper_settings).",
+    "paper_daily_loss_limit": "Today's paper loss limit is reached; new trades resume tomorrow.",
+    "direction_not_allowed": "Your paper settings exclude this direction (/paper_settings).",
+    "asset_class_not_allowed": "Your paper settings exclude this market (/paper_settings).",
+    "incomplete_signal_levels": "The signal was missing an entry, stop or target.",
+    "uncalibrated_signal": "The model behind this signal is not calibrated, so it is not paper-traded.",
+    "profile_preference_mismatch": "The signal does not match your trading profile preferences (/profile).",
+    "profile_trading_mode_excludes_paper": "Your profile's trading mode does not include paper trading (/profile).",
+    "profile_daily_trade_limit": "Your profile's daily trade limit is reached (/profile).",
+    "profile_unavailable": "Your trading profile could not be loaded; try /profile.",
+}
+
+
 @dataclass(frozen=True)
 class PaperSnapshot:
     telegram_user_id: int | None
@@ -1486,12 +1512,15 @@ class PaperTradingService:
                 "This uses virtual funds only."
             )
         else:
+            explanation = _PAPER_SKIP_EXPLANATIONS.get(
+                reason, "Review your paper settings (/paper_settings) and the signal status."
+            )
             message_text = (
                 "⚠️ Paper Trade Not Opened\n\n"
                 f"Asset: {candidate.get('asset')}\n"
                 f"📌 Signal ID: {signal_ref}\n\n"
-                f"Reason: {reason.replace('_', ' ')}\n\n"
-                "Review your paper settings and signal status."
+                f"Reason: {reason.replace('_', ' ')}\n"
+                f"{explanation}"
             )
 
         canonical_user_id = int(candidate.get("user_id") or 0)

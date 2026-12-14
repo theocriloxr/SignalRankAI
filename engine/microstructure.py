@@ -8,6 +8,7 @@ Technical analysis might indicate a "BUY" signal, but if there's a massive
 This module provides a leading indicator check before trade execution.
 """
 
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import os
 import logging
 from typing import Optional, Dict, Any
@@ -71,7 +72,7 @@ class OrderBookAnalyzer:
                     base = normalized_symbol[:-4] if normalized_symbol.endswith("USDT") else normalized_symbol
                     params = {"instId": f"{base}-USDT", "sz": 50}
                 elif provider == "binance":
-                    url = "https://api.binance.com/api/v3/depth"
+                    url = BINANCE_SPOT_DATA_URL + "/api/v3/depth"
                     params = {"symbol": normalized_symbol, "limit": 50}
                 else:
                     continue

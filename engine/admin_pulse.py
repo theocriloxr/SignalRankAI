@@ -791,6 +791,47 @@ def _source_note(source: Any) -> str:
     }.get(str(source or ""), "")
 
 
+_PULSE_REASON_LABELS = {
+    "ml_filter": "ML filter",
+    "candidate_shadow_observation": "challenger shadow log",
+    "structure_setup_shadow": "structure shadow log",
+    "no_usable_candles": "no usable candles",
+}
+
+
+def _pulse_headline(stats: dict[str, Any], window_hours: int) -> str:
+    """Three plain lines on top of the hourly pulse (14 Dec 2026).
+
+    The owner received 117 pulses that opened with raw counters; this says
+    first whether the engine is healthy, whether anything was sent and the most
+    frequent refusal reasons, and only then the detail.
+    """
+    scanned = int(stats.get("scanned") or 0)
+    unaccounted = int(stats.get("unaccounted") or 0)
+    delivered = int(stats.get("delivered") or 0)
+    generated = int((stats.get("sources") or {}).get("db_signals") or 0)
+    span = "hour" if int(window_hours) == 1 else f"{window_hours} h"
+    lines = []
+    if unaccounted:
+        lines.append(f"⚠️ {unaccounted:,} of {scanned:,} decisions are unaccounted for: check the engine.")
+    else:
+        lines.append(f"✅ Healthy: {scanned:,} setups checked this {span}, all accounted for.")
+    if generated or delivered:
+        lines.append(f"📨 {generated:,} signal(s) issued, {delivered:,} delivery(ies) confirmed.")
+    else:
+        reasons = []
+        for item in (stats.get("top_rejection_reasons") or [])[:3]:
+            raw = str(item.get("reason") or "").strip()
+            label = _PULSE_REASON_LABELS.get(raw, raw[:40] or str(item.get("bucket") or "other"))
+            reasons.append(f"{label} {int(item.get('count') or 0):,}")
+        lines.append("📭 No signal sent." + (f" Most frequent refusals: {' · '.join(reasons)}." if reasons else ""))
+    shadow = stats.get("shadow") or {}
+    reached, stopped = int(shadow.get("false_negative") or 0), int(shadow.get("correct_block") or 0)
+    if reached + stopped:
+        lines.append(f"🛡️ Refused setups tracked: {reached} reached TP1, {stopped} hit the stop first.")
+    return "\n".join(lines) + "\n"
+
+
 async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
     try:
         # Engine health is an accounting/integrity signal. Telegram is only one
@@ -822,7 +863,9 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             return False
 
         txt = (
-            f"Engine Pulse ({window_hours}h)\n\n"
+            f"🫀 Engine Pulse ({window_hours}h)\n"
+            + _pulse_headline(stats, window_hours)
+            + "\n— Details —\n"
             f"Scope: global | Window: trailing {window_hours}h\n\n"
             f"Decision rows evaluated: {stats.get('scanned', 0)}\n"
             f"Signals generated: {(stats.get('sources') or {}).get('db_signals', 0)}\n"

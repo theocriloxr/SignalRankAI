@@ -20,6 +20,7 @@ Usage:
 """
 
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import os
 import time
@@ -114,7 +115,7 @@ class MarketCircuitBreaker:
                         price = float((rows[0] if rows else {}).get("last") or 0)
                 elif provider == "binance":
                     async with session.get(
-                        "https://api.binance.com/api/v3/ticker/price",
+                        BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price",
                         params={"symbol": "BTCUSDT"},
                     ) as response:
                         if response.status != 200:

@@ -1,3 +1,4 @@
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import logging
 from datetime import datetime, timezone
 
@@ -419,7 +420,7 @@ def _get_current_price(symbol):
     if symbol.endswith("USDT") or symbol.endswith("USD"):
         try:
             binance_symbol = symbol if symbol.endswith("USDT") else f"{symbol}T"
-            url = f"https://api.binance.com/api/v3/ticker/price?symbol={binance_symbol}"
+            url = f"{BINANCE_SPOT_DATA_URL}/api/v3/ticker/price?symbol={binance_symbol}"
             response = requests.get(url, timeout=5)
             if response.status_code == 200:
                 data = response.json()

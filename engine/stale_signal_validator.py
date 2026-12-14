@@ -20,6 +20,7 @@ Environment variables:
 """
 
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import asyncio
 import logging
@@ -311,7 +312,7 @@ async def _get_live_price_async(symbol: str) -> Optional[float]:
     try:
         import httpx
 
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={symbol.upper()}"
+        url = f"{BINANCE_SPOT_DATA_URL}/api/v3/ticker/price?symbol={symbol.upper()}"
         async with httpx.AsyncClient(timeout=3.0) as c:
             r = await c.get(url)
             if r.status_code == 200:

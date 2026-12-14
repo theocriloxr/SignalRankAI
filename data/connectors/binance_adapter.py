@@ -1,4 +1,5 @@
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 from typing import List, Dict, Any
 import logging
@@ -80,7 +81,7 @@ async def _async_get_candles(
     if not sym or len(sym) < 6:
         return []
 
-    url = "https://api.binance.com/api/v3/klines"
+    url = BINANCE_SPOT_DATA_URL + "/api/v3/klines"
     params = {"symbol": sym, "interval": interval, "limit": limit}
 
     request_timeout = min(2.5, max(0.1, float(timeout)))

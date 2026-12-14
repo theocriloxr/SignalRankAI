@@ -78,11 +78,17 @@ def _signal_payload(row: Any) -> dict[str, Any]:
 
 
 def render_signal_email(signal: dict[str, Any], tier: str) -> tuple[str, str, str] | None:
-    """Subject, plain and HTML for one signal at the user's tier (same formatter as Telegram)."""
+    """Subject, plain and HTML for one signal at the user's tier (same formatter as Telegram).
+
+    The card body comes from the Telegram formatter (so Free users get the same
+    locked teaser) and is wrapped in the shared branded email layout.
+    """
     try:
         from signalrank_telegram.formatter import format_signal, format_signal_free_limited
     except Exception:
         return None
+    from services.platform.email_layout import EmailContent, render_email
+
     tier_l = str(tier or "free").lower()
     display = "vip" if tier_l in {"professional", "institutional", "admin", "owner"} else tier_l
     text = None
@@ -99,26 +105,36 @@ def render_signal_email(signal: dict[str, Any], tier: str) -> tuple[str, str, st
         return None
     asset = str(signal.get("asset") or "Signal")
     direction = str(signal.get("direction") or "").upper()
-    subject = f"SignalRankAI: {asset} {direction} {signal.get('timeframe') or ''} signal".strip()
-    plain, html_body = telegram_html_to_email(text)
+    timeframe = str(signal.get("timeframe") or "").strip()
+    plain_card, html_card = telegram_html_to_email(text)
     link = _app_url(f"/app/signals/{signal.get('signal_id')}") if signal.get("signal_id") else _app_url("/app")
-    footer_plain = f"\n\nOpen in SignalRankAI: {link}\nYou receive this because email alerts are on in your notification settings."
-    footer_html = (f"<p><a href='{html.escape(link)}'>Open in SignalRankAI</a></p>"
-                   "<p style='color:#777;font-size:12px'>You receive this because email alerts are on in your "
-                   "notification settings. Trading carries risk; signals are not advice.</p>")
-    wrapped = (f"<div style='font-family:system-ui,sans-serif;max-width:620px;margin:auto;line-height:1.5'>"
-               f"<h2 style='margin:0 0 12px'>SignalRankAI</h2><div>{html_body}</div>{footer_html}</div>")
-    return subject[:240], plain + footer_plain, wrapped
+    card = (f"<div style='font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;line-height:1.6;"
+            f"background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px;margin:0 0 18px'>{html_card}</div>")
+    subject, plain, wrapped = render_email(EmailContent(
+        subject=f"{asset} {direction} {timeframe} signal".replace("  ", " ").strip(),
+        preheader=f"New {direction.lower()} signal on {asset} {timeframe}".strip(),
+        heading=f"New signal: {asset} {direction} {timeframe}".strip(),
+        html_blocks=(card,),
+        plain_blocks=(plain_card,),
+        button_label="Open signal",
+        button_link=link,
+        footer_reason="You receive this because email alerts are on in your notification settings.",
+    ))
+    return subject, plain, wrapped
 
 
 def render_event_email(title: str, body: str, link: str) -> tuple[str, str, str]:
-    plain = f"{body}\n\nOpen in SignalRankAI: {link}\nYou receive this because email alerts are on in your notification settings."
-    wrapped = (f"<div style='font-family:system-ui,sans-serif;max-width:620px;margin:auto;line-height:1.5'>"
-               f"<h2 style='margin:0 0 12px'>SignalRankAI</h2><p><b>{html.escape(title)}</b></p>"
-               f"<p>{html.escape(body)}</p><p><a href='{html.escape(link)}'>Open in SignalRankAI</a></p>"
-               "<p style='color:#777;font-size:12px'>You receive this because email alerts are on in your "
-               "notification settings.</p></div>")
-    return f"SignalRankAI: {title}"[:240], plain, wrapped
+    from services.platform.email_layout import EmailContent, render_email
+
+    return render_email(EmailContent(
+        subject=str(title or "Update")[:200],
+        preheader=str(body or "")[:140],
+        heading=str(title or "Update"),
+        intro=tuple(part for part in str(body or "").split("\n") if part.strip()),
+        button_label="Open SignalRankAI" if link else "",
+        button_link=str(link or ""),
+        footer_reason="You receive this because email alerts are on in your notification settings.",
+    ))
 
 
 # A "transactional" event answers something the user asked for (the outcome of a trade

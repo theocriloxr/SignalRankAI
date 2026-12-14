@@ -222,7 +222,7 @@ class InvoiceService:
 
         receipt = f"""
 ╔════════════════════════════════════════╗
-║         SIGNALRANDAI RECEIPT          ║
+║         SIGNALRANKAI RECEIPT          ║
 ╠════════════════════════════════════════╣
 ║ Invoice: {invoice.get("invoice_id"):<24} ║
 ║ Date: {invoice.get("created_at", "")[:10]:<24} ║

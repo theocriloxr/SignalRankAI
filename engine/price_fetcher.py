@@ -7,6 +7,7 @@ This module fixes "Ghost Prices" and asset routing by:
 3. Providing get_live_price() function with automatic failover
 """
 
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import asyncio
 import logging
 import os
@@ -187,7 +188,7 @@ def get_routing_providers(asset: str) -> List[Tuple[str, str]]:
 
     if asset_class == "crypto":
         return [
-            ("binance", "https://api.binance.com/api/v3/ticker/price"),
+            ("binance", BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price"),
             ("bybit", "https://api.bybit.com/v5/market/tickers"),
             ("cryptocompare", "https://min-api.cryptocompare.com/data/pricemulti"),
         ]
@@ -230,7 +231,7 @@ async def _fetch_price_binance(symbol: str) -> Optional[float]:
         return None
 
     try:
-        url = "https://api.binance.com/api/v3/ticker/price"
+        url = BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price"
         params = {"symbol": symbol.replace("/", "").upper()}
         resp = requests.get(url, params=params, timeout=5)
 

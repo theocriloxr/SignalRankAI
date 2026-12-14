@@ -1,3 +1,4 @@
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import os
 
 
@@ -155,7 +156,7 @@ import requests
 from utils import proxy_manager
 from core.env import runtime_environment_name
 
-BINANCE_API = "https://api.binance.com/api/v3/ticker/24hr"
+BINANCE_API = BINANCE_SPOT_DATA_URL + "/api/v3/ticker/24hr"
 BYBIT_API = "https://api.bybit.com/v5/market/tickers"
 BYBIT_CATEGORY = "linear"
 OKX_TICKERS_API = "https://www.okx.com/api/v5/market/tickers"

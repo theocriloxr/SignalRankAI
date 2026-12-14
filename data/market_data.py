@@ -1,4 +1,5 @@
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import asyncio
 import logging
@@ -470,7 +471,7 @@ async def fetch_candles_with_circuit_breaker(
 
     async def _try_binance() -> list:
         url = (
-            f"https://api.binance.com/api/v3/klines"
+            f"{BINANCE_SPOT_DATA_URL}/api/v3/klines"
             f"?symbol={format_ticker(symbol, 'binance')}"
             f"&interval={timeframe}&limit={min(limit, 1000)}"
         )
@@ -750,7 +751,7 @@ def get_realtime_price(symbol: str) -> float | None:
     # Fallback to Binance public API for symbols like BTCUSDT
     try:
         resp = requests.get(
-            "https://api.binance.com/api/v3/ticker/price",
+            BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price",
             params={"symbol": str(symbol).upper()},
             timeout=10,
         )

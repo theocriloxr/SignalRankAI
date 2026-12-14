@@ -85,12 +85,12 @@ def test_yfinance_builds_4h_from_utc_aligned_1h_bars(monkeypatch):
         def history(self, period, interval):
             requested["interval"] = interval
             index = pd.date_range("2026-10-27 00:00", periods=8, freq="1h", tz="UTC")
-            return pd.DataFrame({"Open": range(1, 9), "High": range(2, 10), "Low": range(0, 8),
+            return pd.DataFrame({"Open": range(1, 9), "High": range(2, 10), "Low": [0.5, 1, 2, 3, 4, 5, 6, 7],
                                  "Close": range(1, 9), "Volume": [1.0] * 8}, index=index)
 
     monkeypatch.setattr(yfinance_adapter, "yf", type("YF", (), {"Ticker": Ticker}))
     bars = yfinance_adapter._sync_get_candles_impl("BRENT", "4h", limit=10)
     assert requested == {"symbol": "BZ=F", "interval": "1h"}
     assert [(b["open"], b["high"], b["low"], b["close"], b["volume"]) for b in bars] == [
-        (1.0, 5.0, 0.0, 4.0, 4.0), (5.0, 9.0, 4.0, 8.0, 4.0)]
+        (1.0, 5.0, 0.5, 4.0, 4.0), (5.0, 9.0, 4.0, 8.0, 4.0)]
     assert bars[1]["timestamp"] - bars[0]["timestamp"] == 4 * 3600 * 1000

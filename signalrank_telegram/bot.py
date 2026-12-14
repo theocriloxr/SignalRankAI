@@ -15,6 +15,19 @@ async def _handle_unknown_command(update, context):
         pass
 
 
+
+def _human_utc(value) -> str:
+    """'07 Dec 15:38 UTC' from an ISO timestamp; the raw text when it does not parse."""
+    try:
+        from datetime import datetime as _dt, timezone as _tz
+
+        parsed = _dt.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=_tz.utc)
+        return parsed.astimezone(_tz.utc).strftime("%d %b %H:%M UTC")
+    except Exception:
+        return str(value)
+
 def _increment_successful_delivery_stat() -> None:
     try:
         from engine.stats_manager import stats as _global_stats
@@ -8227,10 +8240,12 @@ def run_bot() -> None:
                             f"Entry: <b>{entry_v:g}</b> | Invalidation: <b>{sl_v:g}</b>\n"
                             f"Provider: <b>{provider}</b>\n"
                         )
+                        # One readable time line; the late-report flag only when it applies
+                        # (14 Dec 2026: every close carried three ISO timestamps/flags).
                         timing = (
-                            f"Outcome time: <code>{event_time}</code>\n"
-                            f"Notification time: <code>{notification_time}</code>\n"
-                            f"Historical reconciliation: <b>{'Yes' if historical else 'No'}</b>"
+                            f"🕒 Outcome time: <code>{_human_utc(event_time)}</code> · "
+                            f"Notification time: <code>{_human_utc(notification_time)}</code>"
+                            + ("\nHistorical reconciliation: <b>Yes</b> (reported after the fact)" if historical else "")
                         )
                         if protected_stage > 0:
                             realized_r = getattr(oc, "r_multiple", None)
@@ -8262,10 +8277,12 @@ def run_bot() -> None:
                         extra = ""
                         if abs(actual_pct) > 0 and risk_pct > 0 and abs(actual_pct) > (risk_pct + 0.25):
                             extra = f"Market move at close: <b>{actual_pct:+.2f}%</b>\n"
+                        stop_r = getattr(oc, "r_multiple", None)
+                        stop_r_text = f" ({float(stop_r):+.2f}R)" if stop_r is not None else ""
                         return (
                             "❌ <b>Trade Closed</b>\n"
                             + identity
-                            + "Final outcome: <b>Stop Loss before TP1</b>\n"
+                            + "Final outcome: <b>Stop Loss before TP1</b>" + stop_r_text + "\n"
                             + f"Planned risk: <b>-{risk_pct:.2f}%</b>\n"
                             + extra
                             + evidence
@@ -8316,8 +8333,8 @@ def run_bot() -> None:
                             f"Highest TP reached: <b>{highest_tp_text}</b>\n"
                             + result_line
                             + price_line
-                            + f"Outcome time: <code>{event_time}</code>\n"
-                            + f"Notification time: <code>{notification_time}</code>"
+                            + f"🕒 Outcome time: <code>{_human_utc(event_time)}</code> · "
+                            + f"Notification time: <code>{_human_utc(notification_time)}</code>"
                         )
 
 

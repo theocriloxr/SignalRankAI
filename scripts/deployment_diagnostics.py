@@ -1207,7 +1207,13 @@ async def telegram_check(report: Report) -> None:
                     msg = await asyncio.wait_for(
                         bot.send_message(
                             chat_id=chat_id,
-                            text=f"SignalRankAI deployment diagnostic {datetime.now(timezone.utc).isoformat()}",
+                            text=(
+                                "🔧 Deployment check: Telegram delivery works\n"
+                                f"Checked {datetime.now(timezone.utc).strftime('%d %b %Y %H:%M UTC')}. "
+                                "No action needed. Unset DEPLOYMENT_TELEGRAM_SEND_TEST to stop these."
+                            ),
+                            # A delivery probe, not news: never buzz the owner's phone.
+                            disable_notification=True,
                         ),
                         timeout=20,
                     )

@@ -165,14 +165,19 @@ def _provider_configured(name: str) -> bool:
 def _default_provider_order(kind: str, c, *, async_mode: bool = False) -> List[Tuple[str, Callable]]:
     """Return production provider hierarchy by asset class.
 
-    Binance is intentionally opt-in/demoted because Railway regions are often
-    geo-blocked. Keep CoinGecko as last-resort crypto metadata/candle fallback.
+    Binance public market data is read from data-api.binance.vision (see
+    utils.binance_endpoints), which is not region-blocked the way api.binance.com
+    is; a 451 still trips the adapter's cooldown.  It runs second, after OKX,
+    because together they hold the deepest USDT books.  Set
+    BINANCE_MARKET_DATA_ENABLED=false to remove it.  CoinGecko stays the
+    last-resort crypto metadata/candle fallback.
     """
     kind = str(kind or "").lower().strip()
-    binance_enabled = _env_enabled("BINANCE_MARKET_DATA_ENABLED", False)
+    binance_enabled = _env_enabled("BINANCE_MARKET_DATA_ENABLED", True)
     hyperliquid_enabled = _env_enabled("HYPERLIQUID_MARKET_DATA_ENABLED", False)
     crypto: List[Tuple[str, Callable]] = [
         ("okx_connector", getattr(c, "okx_get_candles", None)),
+        *([("binance_connector", getattr(c, "binance_get_candles", None))] if binance_enabled else []),
         ("bybit_connector", getattr(c, "bybit_get_candles", None)),
         ("coinbase_connector", getattr(c, "coinbase_get_candles", None)),
         ("kraken_connector", getattr(c, "kraken_get_candles", None)),
@@ -190,8 +195,6 @@ def _default_provider_order(kind: str, c, *, async_mode: bool = False) -> List[T
         ("coingecko_connector", getattr(c, "coingecko_get_candles", None)),
         ("coinmetrics_connector", getattr(c, "coinmetrics_get_candles", None)),
     ]
-    if binance_enabled:
-        crypto.append(("binance_connector", getattr(c, "binance_get_candles", None)))
     if hyperliquid_enabled:
         # Venue, not an asset class: public market data only, fail-closed.
         crypto.append(("hyperliquid_connector", getattr(c, "hyperliquid_get_candles", None)))

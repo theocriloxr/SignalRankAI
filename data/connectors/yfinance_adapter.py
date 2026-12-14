@@ -129,6 +129,32 @@ def _history_with_meta(symbol_norm: str, interval: str, period: str):
     return df, meta
 
 
+#: Largest open/close-outside-range gap treated as Yahoo's FX daily artifact
+#: (its daily FX open/close come from a different snapshot than high/low).
+#: Measured 14 Dec 2026 over 516 daily bars: 9-14 opens and 23-29 closes per
+#: FX pair sat outside the bar's range, median 0.01 %, worst 0.3 % (GBPJPY).
+#: Gold futures (GC=F) had none.  Validation rejected the whole series.
+_MAX_REPAIR_FRACTION = 0.005
+
+
+def _repair_open_outside_range(bar: Dict[str, Any]) -> Dict[str, Any] | None:
+    """Widen high/low to include open and close when Yahoo puts them just outside.
+
+    Bars that are far outside (> 0.5 %) or otherwise impossible are dropped:
+    those are bad data, not the known snapshot artifact.
+    """
+    o, h, l, c = bar["open"], bar["high"], bar["low"], bar["close"]
+    if min(o, h, l, c) <= 0 or h < l:
+        return None
+    top, bottom = max(o, c), min(o, c)
+    if bottom >= l and top <= h:
+        return bar
+    gap = max(top - h, l - bottom, 0.0)
+    if gap / c > _MAX_REPAIR_FRACTION:
+        return None
+    return {**bar, "high": max(h, top), "low": min(l, bottom), "_repaired": True}
+
+
 def _sync_get_candles_impl(symbol: str, timeframe: str, limit: int = 200) -> List[Dict[str, Any]]:
     """Original synchronous implementation kept as helper for thread execution."""
     if yf is None:
@@ -138,7 +164,12 @@ def _sync_get_candles_impl(symbol: str, timeframe: str, limit: int = 200) -> Lis
     # Yahoo has no portable 4h interval: build 4h bars from 1h, aligned to UTC.
     resample_4h = str(timeframe).lower() == "4h"
     interval = "1h" if resample_4h else timeframe
-    period = "60d" if "d" in timeframe or "h" in timeframe else "7d"
+    # 14 Dec 2026: "60d" for daily bars gave 41-60 bars, below the 200 the engine asks
+    # for, so every FX/metal 1d request ended as invalid/insufficient candles.
+    if str(timeframe).lower() == "1d":
+        period = "2y"
+    else:
+        period = "60d" if "d" in timeframe or "h" in timeframe else "7d"
 
     try:
         df = _history(symbol_norm, interval, period)
@@ -151,22 +182,27 @@ def _sync_get_candles_impl(symbol: str, timeframe: str, limit: int = 200) -> Lis
                 {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
             ).dropna(subset=["Open", "High", "Low", "Close"])
         out: List[Dict[str, Any]] = []
+        repaired = 0
         for idx, row in df.iterrows():
             try:
                 ts_ms = _idx_to_epoch_ms(idx)
-                out.append(
-                    {
-                        "time": ts_ms,
-                        "timestamp": ts_ms,
-                        "open": float(row.get("Open", 0.0)),
-                        "high": float(row.get("High", 0.0)),
-                        "low": float(row.get("Low", 0.0)),
-                        "close": float(row.get("Close", 0.0)),
-                        "volume": float(row.get("Volume", 0.0)),
-                    }
-                )
+                bar = _repair_open_outside_range({
+                    "time": ts_ms,
+                    "timestamp": ts_ms,
+                    "open": float(row.get("Open", 0.0)),
+                    "high": float(row.get("High", 0.0)),
+                    "low": float(row.get("Low", 0.0)),
+                    "close": float(row.get("Close", 0.0)),
+                    "volume": float(row.get("Volume", 0.0)),
+                })
+                if bar is None:
+                    continue
+                repaired += bool(bar.pop("_repaired", False))
+                out.append(bar)
             except Exception:
                 continue
+        if repaired:
+            provider_diagnostics.note("yfinance", f"repaired_open_outside_range:{symbol_norm}:{repaired}")
         return out[-limit:]
     except Exception as exc:
         provider_diagnostics.note("yfinance", f"error:{type(exc).__name__}")

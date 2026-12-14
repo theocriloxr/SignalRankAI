@@ -25,6 +25,30 @@ def crypto_pair(symbol: str) -> str | None:
     return value if re.fullmatch(r"[A-Z0-9]{2,12}/[A-Z0-9]{2,8}", value) else None
 
 
+#: Coinbase lists USDT books for many assets, but outside BTC/ETH they are thin
+#: and stale.  Measured 14 Dec 2026: DOGE-USDT last trade 817 s old,
+#: AVAX-USDT 5,128 s old with a 42 bp spread and 13 bp off OKX; LTC-USDT does
+#: not exist.  The same assets' USD books were 1-8 s old and, divided by
+#: Coinbase's own USDT-USD rate, within 3 bp of OKX's USDT book.
+COINBASE_USDT_RATE_PRODUCT = "USDT-USD"
+
+
+def coinbase_product(symbol: str) -> tuple[str, bool] | None:
+    """Return ``(product_id, convert_usd_to_usdt)`` for a Coinbase request.
+
+    A USDT-quoted request is served from the liquid USD book; the caller must
+    divide every USD price by the USDT-USD rate so the answer stays in USDT
+    (the requested quote currency is never silently replaced).
+    """
+    pair = crypto_pair(symbol)
+    if not pair:
+        return None
+    base, quote = pair.split("/")
+    if quote == "USDT" and base != "USDT":
+        return f"{base}-USD", True
+    return f"{base}-{quote}", False
+
+
 def _bars(operation: str, symbol: str, timeframe: str, limit: int, timeout: float,
           **payload: Any) -> list[dict[str, Any]]:
     if timeframe not in INTERVALS or type(limit) is not int or not 1 <= limit <= 1000:

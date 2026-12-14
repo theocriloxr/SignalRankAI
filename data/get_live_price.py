@@ -8,6 +8,7 @@ This module:
 - Prevents "Ghost Price" from wrong provider
 """
 
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import os
 import logging
 import asyncio
@@ -133,6 +134,8 @@ def _provider_is_configured(provider: str) -> bool:
         return bool((os.getenv("FCS_API_KEY") or os.getenv("FCS_API_SECRET") or "").strip())
     if provider == "fmp":
         return bool((os.getenv("FMP_API_KEY") or "").strip())
+    if provider == "tradingview":
+        return str(os.getenv("TRADINGVIEW_QUOTES_ENABLED", "1")).strip().lower() in {"1", "true", "yes", "on"}
     return True
 
 
@@ -150,12 +153,15 @@ def _get_providers_for_asset(asset: str) -> List[str]:
     except Exception:
         cls = "crypto" if _is_crypto(asset) else "stock"
     if cls == "crypto":
-        providers = ["coinbase", "okx", "binance", "bybit", "cryptocompare", "yahoo"]
+        # Deep USDT books first (14 Dec 2026: OKX spreads 0.02-2.8 bp on the
+        # majors).  Coinbase answers USDT requests from its USD book converted
+        # at USDT-USD, so it stays a sound fallback rather than the lead.
+        providers = ["okx", "binance", "bybit", "coinbase", "cryptocompare", "yahoo"]
     elif cls in {"forex", "commodity"}:
-        providers = ["metaapi", "oanda", "fmp", "twelvedata", "fcs", "yahoo"]
+        providers = ["metaapi", "oanda", "fmp", "twelvedata", "fcs", "tradingview", "yahoo"]
     elif cls == "index":
         # 26 Nov 2026: OANDA (free practice API) quotes index CFDs in real time.
-        providers = ["metaapi", "oanda", "fmp", "twelvedata", "polygon", "yahoo"]
+        providers = ["metaapi", "oanda", "fmp", "twelvedata", "polygon", "tradingview", "yahoo"]
     else:
         providers = ["fmp", "twelvedata", "polygon", "yahoo"]
     return [provider for provider in providers if _provider_is_configured(provider)]
@@ -179,7 +185,7 @@ async def _fetch_binance_price(symbol: str) -> Optional[float]:
         if not sym.endswith("USDT") and not sym.endswith("USDC"):
             sym += "USDT"
 
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={sym}"
+        url = f"{BINANCE_SPOT_DATA_URL}/api/v3/ticker/price?symbol={sym}"
         resp = await asyncio.to_thread(requests.get, url, timeout=5)
 
         if resp.ok:
@@ -492,7 +498,7 @@ async def _fetch_binance_quote(symbol: str) -> LivePriceQuote | LivePriceFailure
             sym += "USDT"
         response = await asyncio.to_thread(
             requests.get,
-            "https://api.binance.com/api/v3/ticker/24hr",
+            BINANCE_SPOT_DATA_URL + "/api/v3/ticker/24hr",
             params={"symbol": sym},
             timeout=5,
         )
@@ -1171,7 +1177,12 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
         return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
     started = time.perf_counter()
     try:
-        from data.connectors.sdk_adapters import crypto_pair, coinbase_stream_quote
+        from data.connectors.sdk_adapters import (
+            COINBASE_USDT_RATE_PRODUCT,
+            coinbase_product,
+            coinbase_stream_quote,
+            crypto_pair,
+        )
 
         canonical, provider_symbol, _ = _provider_identity(symbol, provider)
         pair = crypto_pair(canonical)
@@ -1194,25 +1205,51 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
             return quote
         if os.getenv("COINBASE_QUOTE_TRANSPORT", "rest").strip().lower() != "rest":
             return _typed_failure(symbol, provider, "invalid_quote_transport", retryable=False)
-        response = await asyncio.to_thread(
-            requests.get,
-            f"https://api.exchange.coinbase.com/products/{product_id}/ticker",
-            timeout=5,
-        )
+        resolved = coinbase_product(canonical)
+        book_id, convert = resolved if resolved else (product_id, False)
+        products = [book_id] + ([COINBASE_USDT_RATE_PRODUCT] if convert else [])
+        responses = await asyncio.gather(*(
+            asyncio.to_thread(requests.get, f"https://api.exchange.coinbase.com/products/{product}/ticker", timeout=5)
+            for product in products
+        ))
         received_at = time.time()
-        if not response.ok:
-            reason = f"http_status:{response.status_code}"
-            if response.status_code == 429:
-                reason = "rate_limit:coinbase"
-            elif response.status_code in (401, 403):
-                reason = "auth_or_permission_denied"
-            breaker.record_failure()
-            return _typed_failure(symbol, provider, reason)
-        payload = response.json() or {}
+        for response in responses:
+            if not response.ok:
+                reason = f"http_status:{response.status_code}"
+                if response.status_code == 429:
+                    reason = "rate_limit:coinbase"
+                elif response.status_code in (401, 403):
+                    reason = "auth_or_permission_denied"
+                breaker.record_failure()
+                return _typed_failure(symbol, provider, reason)
+        payload = responses[0].json() or {}
         price = payload.get("price") or payload.get("last")
         bid = payload.get("bid")
         ask = payload.get("ask")
         source_time = payload.get("time")
+        if convert:
+            # USDT request served from the liquid USD book, divided by Coinbase's
+            # own USDT-USD mid.  The quote is only as fresh as the older leg.
+            rate_payload = responses[1].json() or {}
+            try:
+                rate_bid, rate_ask = float(rate_payload["bid"]), float(rate_payload["ask"])
+            except (KeyError, TypeError, ValueError):
+                breaker.record_failure()
+                return _typed_failure(symbol, provider, "usdt_rate_unavailable")
+            rate = (rate_bid + rate_ask) / 2.0
+            if rate <= 0:
+                breaker.record_failure()
+                return _typed_failure(symbol, provider, "usdt_rate_unavailable")
+            try:
+                price = float(price) / rate
+                bid = float(bid) / rate if bid not in (None, "") else None
+                ask = float(ask) / rate if ask not in (None, "") else None
+            except (TypeError, ValueError):
+                breaker.record_failure()
+                return _typed_failure(symbol, provider, "invalid_price_payload")
+            legs = [_epoch_seconds(source_time), _epoch_seconds(rate_payload.get("time"))]
+            source_time = None if None in legs else min(legs)
+            product_id = f"{book_id}/{COINBASE_USDT_RATE_PRODUCT}"
         quote = _typed_quote(
             symbol=symbol,
             provider=provider,
@@ -1243,6 +1280,93 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
     except Exception as exc:
         breaker.record_failure()
         logger.debug("[price] Coinbase quote error for %s: %s", symbol, exc)
+        return _typed_failure(symbol, provider, f"provider_error:{type(exc).__name__}")
+
+
+#: TradingView scanner tickers for assets our keyed providers often miss.
+#: Verified 14 Dec 2026 against scanner.tradingview.com (bid, ask,
+#: update_mode=streaming, last_bar_update_time).  S&P 500, UK100 and Nikkei had
+#: no streaming CFD ticker there, so they are deliberately absent.
+_TRADINGVIEW_TICKERS = {
+    "XAUUSD": "OANDA:XAUUSD",
+    "XAGUSD": "OANDA:XAGUSD",
+    "GER40": "OANDA:DE30EUR",
+    "DE40": "OANDA:DE30EUR",
+    "US30": "OANDA:US30USD",
+    "WTI": "TVC:USOIL",
+    "USOIL": "TVC:USOIL",
+    "BRENT": "TVC:UKOIL",
+    "UKOIL": "TVC:UKOIL",
+}
+_FX_CODES = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "SEK", "NOK", "SGD", "HKD", "ZAR", "MXN", "TRY", "PLN"}
+
+
+def _tradingview_ticker(canonical: str) -> str | None:
+    value = str(canonical or "").upper().replace("/", "").replace("-", "")
+    if value in _TRADINGVIEW_TICKERS:
+        return _TRADINGVIEW_TICKERS[value]
+    if len(value) == 6 and value[:3] in _FX_CODES and value[3:] in _FX_CODES:
+        return f"OANDA:{value}"
+    return None
+
+
+async def _fetch_tradingview_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
+    """Bid/ask from TradingView's public scanner (the endpoint tradingview-ta uses).
+
+    The source time is the scanner's ``last_bar_update_time``: it can trail the
+    market by up to a minute, so the normal freshness gate decides whether the
+    quote is usable.  Unofficial endpoint: TRADINGVIEW_QUOTES_ENABLED=0 removes it.
+    """
+    import requests
+
+    provider = "tradingview"
+    breaker = _get_breaker(provider)
+    if not breaker.allow():
+        return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
+    started = time.perf_counter()
+    try:
+        canonical, _, _ = _provider_identity(symbol, provider)
+        ticker = _tradingview_ticker(canonical)
+        if not ticker:
+            return _typed_failure(symbol, provider, "unsupported_symbol", retryable=False)
+        response = await asyncio.to_thread(
+            requests.post,
+            "https://scanner.tradingview.com/global/scan",
+            json={"symbols": {"tickers": [ticker]},
+                  "columns": ["bid", "ask", "close", "update_mode", "last_bar_update_time"]},
+            timeout=5,
+        )
+        received_at = time.time()
+        if not response.ok:
+            breaker.record_failure()
+            reason = "rate_limit:tradingview" if response.status_code == 429 else f"invalid_response:{response.status_code}"
+            return _typed_failure(symbol, provider, reason)
+        rows = (response.json() or {}).get("data") or []
+        if not rows:
+            breaker.record_failure()
+            return _typed_failure(symbol, provider, "no_ticker_data")
+        bid, ask, close, mode, bar_time = (list(rows[0].get("d") or []) + [None] * 5)[:5]
+        if str(mode or "").lower() != "streaming":
+            breaker.record_failure()
+            return _typed_failure(symbol, provider, f"not_streaming:{mode}")
+        try:
+            mid = (float(bid) + float(ask)) / 2.0
+        except (TypeError, ValueError):
+            mid, bid, ask = close, None, None
+        quote = _typed_quote(
+            symbol=symbol, provider=provider, price=mid, bid=bid, ask=ask,
+            source_timestamp=bar_time, started=started, received_at=received_at,
+            quote_kind=QuoteKind.BID_ASK.value if bid and ask else QuoteKind.TICKER.value,
+            market_status="open",
+        )
+        if isinstance(quote, LivePriceQuote):
+            breaker.record_success()
+            return replace(quote, provider_symbol=ticker)
+        breaker.record_failure()
+        return quote
+    except Exception as exc:
+        breaker.record_failure()
+        logger.debug("[price] TradingView quote error for %s: %s", symbol, exc)
         return _typed_failure(symbol, provider, f"provider_error:{type(exc).__name__}")
 
 
@@ -1381,6 +1505,7 @@ async def _fetch_structured_quote(
     adapter = {
         "coinbase": _fetch_coinbase_quote,
         "okx": _fetch_okx_quote,
+        "tradingview": _fetch_tradingview_quote,
         "binance": _fetch_binance_quote,
         "bybit": _fetch_bybit_quote,
         "cryptocompare": _fetch_cryptocompare_quote,

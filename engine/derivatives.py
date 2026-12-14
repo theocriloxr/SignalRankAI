@@ -17,6 +17,7 @@ Usage:
 """
 
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import os
 import logging
@@ -187,7 +188,7 @@ class SqueezeDetector:
             return cached
 
         try:
-            url = "https://api.binance.com/api/v3/ticker/price"
+            url = BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price"
             params = {"symbol": "BTCUSDT"}
 
             session = await self._get_session()

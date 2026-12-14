@@ -137,24 +137,24 @@ class TestAsyncFetcher(unittest.TestCase):
         names = [name for name, _ in get_async_providers_for_asset("crypto")]
 
         self.assertGreaterEqual(len(names), 5)
-        self.assertEqual(names[:5], [
+        self.assertEqual(names[:6], [
             "okx_connector",
+            "binance_connector",
             "bybit_connector",
             "coinbase_connector",
             "kraken_connector",
             "cryptocompare_connector",
         ])
         self.assertTrue(names.index("coingecko_legacy") > names.index("cryptocompare_connector"))
-        self.assertNotIn("binance_connector", names)
 
-    def test_binance_market_data_is_opt_in(self):
+    def test_binance_market_data_can_be_switched_off(self):
+        """Binance public data (data-api.binance.vision) is on by default since 14 Dec 2026."""
         from data.connector_registry import get_async_providers_for_asset
 
         async def run_test():
-            with patch.dict(os.environ, {"BINANCE_MARKET_DATA_ENABLED": "1"}, clear=False):
+            with patch.dict(os.environ, {"BINANCE_MARKET_DATA_ENABLED": "0"}, clear=False):
                 names = [name for name, _ in get_async_providers_for_asset("crypto")]
-            self.assertIn("binance_connector", names)
-            self.assertGreater(names.index("binance_connector"), names.index("cryptocompare_connector"))
+            self.assertNotIn("binance_connector", names)
 
         asyncio.run(run_test())
 

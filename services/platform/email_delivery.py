@@ -45,47 +45,122 @@ def _smtp_configured() -> bool:
 
 
 def render_account_email(template: str, context: Mapping[str, Any]) -> tuple[str, str, str]:
-    """Return subject, plain body and simple HTML for supported templates."""
-    app_name = str(os.getenv("APP_NAME") or "SignalRankAI")
+    """Return subject, plain body and branded HTML for an account email.
+
+    All templates share ``services.platform.email_layout``: one heading, a short
+    explanation, a single button with the raw link repeated, an expiry/safety
+    note and the standard footer.  ``context["message"]`` (security alerts,
+    receipts) is treated as plain text and escaped.
+    """
+    from services.platform.email_layout import EmailContent, app_name, minutes_phrase, render_email
+
+    name = app_name()
     link = str(context.get("link") or "")
-    expires_minutes = int(context.get("expires_minutes") or 15)
-    templates: dict[str, tuple[str, str]] = {
-        "verify_email": (
-            f"Verify your {app_name} email",
-            f"Verify your email by opening this single-use link within {expires_minutes} minutes:\n\n{link}\n\nIf you did not request this, ignore this message.",
+    expires = minutes_phrase(int(context.get("expires_minutes") or 15))
+    message = str(context.get("message") or "").strip()
+    builders = {
+        "verify_email": lambda: EmailContent(
+            subject=f"Confirm your email for {name}",
+            preheader=f"One click to confirm your email. The link works for {expires}.",
+            heading="Confirm your email address",
+            intro=(f"Welcome to {name}. Confirm this is your email address so we can send you "
+                   "sign-in links, receipts and the alerts you choose.",),
+            button_label="Confirm email",
+            button_link=link,
+            notice=f"This link works once and expires in {expires}. If you did not create an account, ignore this email.",
+            footer_reason=f"You receive this email because someone signed up to {name} with this address.",
         ),
-        "magic_login": (
-            f"Your {app_name} sign-in link",
-            f"Open this single-use sign-in link within {expires_minutes} minutes:\n\n{link}\n\nIf you did not request it, secure your account and ignore this message.",
+        "magic_login": lambda: EmailContent(
+            subject=f"Your {name} sign-in link",
+            preheader=f"Sign in with one click. The link expires in {expires}.",
+            heading="Sign in to your account",
+            intro=("Use the button below to sign in. No password needed.",),
+            button_label="Sign in",
+            button_link=link,
+            notice=(f"This link works once and expires in {expires}. If you did not ask to sign in, "
+                    "ignore this email and consider changing your password."),
         ),
-        "password_reset": (
-            f"Reset your {app_name} password",
-            f"Reset your password using this single-use link within {expires_minutes} minutes:\n\n{link}\n\nIf you did not request this, do not open the link.",
+        "password_reset": lambda: EmailContent(
+            subject=f"Reset your {name} password",
+            preheader=f"Choose a new password. The link expires in {expires}.",
+            heading="Reset your password",
+            intro=("We received a request to reset the password on your account. "
+                   "Choose a new one with the button below.",),
+            button_label="Choose a new password",
+            button_link=link,
+            notice=(f"This link works once and expires in {expires}. If you did not request a reset, "
+                    "do not open the link: your current password stays as it is."),
         ),
-        "organization_invite": (
-            f"You were invited to a {app_name} workspace",
-            f"Accept the workspace invitation within {expires_minutes} minutes:\n\n{link}",
+        "organization_invite": lambda: EmailContent(
+            subject=f"You are invited to a {name} workspace",
+            preheader="Accept the invitation to join your team's workspace.",
+            heading="You have been invited to a workspace",
+            intro=(f"A team on {name} invited you to join their workspace and share its signals, "
+                   "watchlists and reports.",),
+            button_label="Accept invitation",
+            button_link=link,
+            notice=f"The invitation expires in {expires}. If you were not expecting it, you can ignore this email.",
+            footer_reason="You receive this email because a workspace admin invited this address.",
         ),
-        "security_alert": (
-            f"{app_name} security alert",
-            str(context.get("message") or "A security-sensitive change occurred on your account."),
+        "security_alert": lambda: EmailContent(
+            subject=f"Security alert for your {name} account",
+            preheader="A security-sensitive change was made to your account.",
+            heading="Security alert",
+            intro=(message or "A security-sensitive change was made to your account.",),
+            after=("If this was you, no action is needed. If it was not, reset your password now "
+                   "and review your active sessions in account settings.",),
+            button_label="Review account security" if link else "",
+            button_link=link,
+            footer_reason=f"You receive this email to keep your {name} account safe. Security alerts cannot be turned off.",
         ),
-        "payment_receipt": (
-            f"Your {app_name} payment receipt {context.get('receipt_number') or ''}".strip(),
-            str(
-                context.get("message")
-                or (
-                    f"Payment confirmed for {context.get('plan') or 'subscription'}.\n"
-                    f"Amount: {context.get('currency') or 'NGN'} {context.get('amount') or 0}\n"
-                    f"Reference: {context.get('payment_reference') or 'N/A'}"
-                )
-            ),
-        ),
+        "payment_receipt": lambda: _receipt_content(name, context, message),
     }
-    subject, body = templates.get(str(template), (f"{app_name} notification", str(context.get("message") or "")))
-    escaped = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
-    html = f"<div style='font-family:system-ui,sans-serif;max-width:620px;margin:auto'><h2>{app_name}</h2><p>{escaped}</p><hr><small>Never share passwords, recovery codes, API keys, or trading credentials.</small></div>"
-    return subject, body, html
+    builder = builders.get(str(template))
+    if builder is None:
+        content = EmailContent(
+            subject=f"{name} notification",
+            heading=f"{name} notification",
+            intro=(message,) if message else (),
+            button_label="Open SignalRankAI" if link else "",
+            button_link=link,
+        )
+    else:
+        content = builder()
+    return render_email(content)
+
+
+def _receipt_content(name: str, context: Mapping[str, Any], message: str):
+    from services.platform.email_layout import EmailContent
+
+    receipt = str(context.get("receipt_number") or "").strip()
+    plan = str(context.get("plan") or "subscription").replace("_", " ").title()
+    currency = str(context.get("currency") or "NGN").upper()
+    try:
+        amount = f"{currency} {float(context.get('amount') or 0):,.2f}"
+    except (TypeError, ValueError):
+        amount = f"{currency} {context.get('amount')}"
+    details = [("Plan", plan), ("Amount paid", amount)]
+    if receipt:
+        details.insert(0, ("Receipt", receipt))
+    if context.get("payment_reference"):
+        details.append(("Payment reference", str(context.get("payment_reference"))))
+    if context.get("subscription_end"):
+        details.append(("Active until", str(context.get("subscription_end"))[:10]))
+    # Older callers pass a box-drawn plain-text receipt; the details table already
+    # carries those facts, so only a one-line message is shown as the intro.
+    if "\n" in message:
+        message = ""
+    return EmailContent(
+        subject=f"Your {name} receipt {receipt}".strip(),
+        preheader=f"Payment received: {amount} for {plan}.",
+        heading="Payment received, thank you",
+        intro=(message or f"Your payment for {plan} went through and your plan is active.",),
+        details=details,
+        after=("Keep this email for your records. You can see every invoice under Billing in your account.",),
+        button_label="View billing" if context.get("link") else "",
+        button_link=str(context.get("link") or ""),
+        footer_reason=f"You receive this receipt because a payment was made on your {name} account.",
+    )
 
 
 async def queue_account_email(

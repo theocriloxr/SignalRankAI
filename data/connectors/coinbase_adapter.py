@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 
 from utils.async_runner import run_sync
 from utils import httpx_client
-from data.connectors.sdk_adapters import crypto_pair
+from data.connectors.sdk_adapters import COINBASE_USDT_RATE_PRODUCT, coinbase_product, crypto_pair
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,36 @@ logger = logging.getLogger(__name__)
 def _normalize_product(symbol: str) -> str:
     pair = crypto_pair(symbol)
     return pair.replace("/", "-") if pair else ""
+
+
+def _convert_usd_to_usdt(usd_bars: List[Dict[str, Any]], rate_bars: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Divide USD-book OHLC by the USDT-USD close of the same bar.
+
+    A bar with no USDT-USD bar uses the newest earlier rate; bars older than the
+    first rate are dropped rather than converted with a guessed rate.
+    """
+    rates = sorted((int(b["timestamp"]), float(b["close"])) for b in rate_bars if float(b.get("close") or 0) > 0)
+    if not rates:
+        return []
+    out: List[Dict[str, Any]] = []
+    index = 0
+    current = None
+    for bar in sorted(usd_bars, key=lambda b: int(b["timestamp"])):
+        ts = int(bar["timestamp"])
+        while index < len(rates) and rates[index][0] <= ts:
+            current = rates[index][1]
+            index += 1
+        if current is None:
+            continue
+        out.append({
+            "timestamp": ts,
+            "open": float(bar["open"]) / current,
+            "high": float(bar["high"]) / current,
+            "low": float(bar["low"]) / current,
+            "close": float(bar["close"]) / current,
+            "volume": float(bar.get("volume") or 0.0),
+        })
+    return out
 
 
 def _granularity_seconds(timeframe: str) -> int:
@@ -59,12 +89,25 @@ async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, time
     if (timeframe or "").strip().lower() == "4h":
         hourly = await _async_get_candles(symbol, "1h", limit=300, timeout=timeout)
         return _aggregate_4h(hourly)[-int(limit or 200):]
+    resolved = coinbase_product(symbol)
+    if resolved is None:
+        return []
+    product, convert = resolved
+    if convert:
+        usd_bars, rate_bars = await asyncio.gather(
+            _async_get_product_candles(product, timeframe, limit, timeout),
+            _async_get_product_candles(COINBASE_USDT_RATE_PRODUCT, timeframe, limit, timeout),
+        )
+        return _convert_usd_to_usdt(usd_bars, rate_bars)
+    return await _async_get_product_candles(product, timeframe, limit, timeout)
+
+
+async def _async_get_product_candles(product: str, timeframe: str, limit: int, timeout: float) -> List[Dict[str, Any]]:
     client = httpx_client.get_client("coinbase")
     if client is None:
         return []
 
     request_timeout = min(2.5, max(0.1, float(timeout)))
-    product = _normalize_product(symbol)
     params = {"granularity": _granularity_seconds(timeframe)}
     if not product or not params["granularity"]:
         return []

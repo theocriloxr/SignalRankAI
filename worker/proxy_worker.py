@@ -1,4 +1,5 @@
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import asyncio
 import logging
@@ -20,7 +21,7 @@ from utils.async_runner import run_sync
 
 logger = logging.getLogger(__name__)
 
-_BINANCE_PING_URL = "https://api.binance.com/api/v3/ping"
+_BINANCE_PING_URL = BINANCE_SPOT_DATA_URL + "/api/v3/ping"
 _DEFAULT_PROVIDER_URL = ""
 _VALIDATION_TIMEOUT_S = 2.0
 

@@ -3844,7 +3844,18 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 		if not rows:
 			asset_txt = f" for {asset_filter}" if asset_filter else ""
-			empty_text = f"No {status_filter} delivered signals{asset_txt} in the last {lookback_days} day(s)."
+			# 14 Dec 2026: the owner got the bare one-liner 20 times. Say why it
+			# is empty and what to try instead of a dead end.
+			days_txt = "day" if int(lookback_days) == 1 else f"{lookback_days} days"
+			empty_text = (
+				f"📭 No {status_filter} signals{asset_txt} in the last {days_txt}.\n\n"
+				"The engine only sends setups that pass every risk check, so quiet "
+				"stretches are normal and nothing is wrong with your account.\n\n"
+				"Try:\n"
+				"• /why_no_signals – what the engine refused and why\n"
+				"• /history – your past signals and their outcomes\n"
+				"• /performance – the tracked record"
+			)
 			command_response_cache.set(cache_key, {"text": empty_text, "buttons": []})
 			await message.reply_text(empty_text)
 			return

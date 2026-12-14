@@ -3,6 +3,7 @@ Price validation and freshness checks for signal delivery.
 Ensures signals are delivered with current market prices.
 """
 
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Optional, Tuple
@@ -202,7 +203,7 @@ def get_current_price(asset: str) -> Optional[float]:
         if symbol.endswith(("USDT", "USDC", "BUSD")):
             try:
                 resp = requests.get(
-                    "https://api.binance.com/api/v3/ticker/price",
+                    BINANCE_SPOT_DATA_URL + "/api/v3/ticker/price",
                     params={"symbol": symbol},
                     timeout=4,
                 )

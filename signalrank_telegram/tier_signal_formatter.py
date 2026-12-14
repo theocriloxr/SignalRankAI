@@ -819,10 +819,9 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
 
     Returns HTML string — send with parse_mode='HTML'.
 
-    Layout:
-        🚨 PREMIUM SIGNAL DETECTED 🚨
-        Asset: XAUUSD (Gold)
-        Direction: BUY 🟢
+    Layout (levels first, see _levels_first):
+        BUY 🟢 · XAUUSD (Gold) · 1h
+        Premium signal
 
         📊 AI Analysis:
         🤖 Conviction Score: 89.2%
@@ -863,11 +862,7 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
     generated_time = _signal_generated_time(signal)
     delivered_time = _signal_delivery_time(signal)
 
-    lines = [
-        "🚨 <b>PREMIUM SIGNAL DETECTED</b> 🚨",
-        f"Asset: <b>{asset_disp}</b>",
-        f"Direction: <b>{direction_disp}</b>",
-    ]
+    lines = _card_title(signal, asset_disp, direction_disp, "Premium")
 
     if generated_time:
         lines.append(f"🕐 Generated: {_h(generated_time)}")
@@ -973,7 +968,45 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
         "No outcome is guaranteed. /upgrade</i>",
     ]
 
-    return "\n".join(lines)
+    return "\n".join(_levels_first(lines))
+
+
+
+# ---------------------------------------------------------------------------
+# Card layout (14 Dec 2026): title line, then the levels a trader acts on,
+# then the analysis, then the plan arithmetic and reference details.
+# ---------------------------------------------------------------------------
+
+_LEVEL_PREFIXES = ("Entry", "🛑", "✅ TP", "⚖️", "💰", "🛡️")
+
+
+def _card_title(signal: DictType[str, Any], asset_disp: str, direction_disp: str, tier_label: str) -> list:
+    """'BUY 🟢 · BTCUSDT (Bitcoin) · 1h' in bold, then the tier on its own line."""
+    timeframe = str(signal.get("timeframe") or "").strip()
+    parts = [direction_disp, asset_disp] + ([_h(timeframe)] if timeframe else [])
+    return [f"<b>{' · '.join(parts)}</b>", f"<i>{_h(tier_label)} signal</i>"]
+
+
+def _levels_first(lines: list) -> list:
+    """Move the Entry/Stop/Targets block above the analysis; push the rest into 'Plan & details'."""
+    try:
+        analysis_at = lines.index("📊 <b>AI Analysis:</b>")
+        targets_at = lines.index("🎯 <b>Targets &amp; Invalidation:</b>")
+    except ValueError:
+        return lines
+    if targets_at < analysis_at:
+        return lines
+    head = [line for line in lines[:analysis_at] if line != ""]
+    analysis = [line for line in lines[analysis_at:targets_at] if line != ""]
+    targets = lines[targets_at:]
+    cut = 1
+    while cut < len(targets) and str(targets[cut]).startswith(_LEVEL_PREFIXES):
+        cut += 1
+    levels, rest = targets[:cut], [line for line in targets[cut:] if line != ""]
+    out = head + [""] + levels + [""] + analysis
+    if rest:
+        out += ["", "📋 <b>Plan &amp; details:</b>"] + rest
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -985,10 +1018,9 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
 
     Returns HTML string — send with parse_mode='HTML'.
 
-    Layout:
-        🚨 VIP SIGNAL DETECTED 🚨
-        Asset: XAUUSD (Gold)
-        Direction: BUY 🟢
+    Layout (levels first, see _levels_first):
+        BUY 🟢 · XAUUSD (Gold) · 1h
+        Vip signal
 
         📊 AI Analysis:
         🤖 Conviction Score: 89.2%
@@ -1038,11 +1070,7 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
     rr_tp1 = _compute_rr(entry, sl, tp_levels[0] if tp_levels else None, signal.get("direction", "long"))
     rr_tp_last = _compute_rr(entry, sl, tp_levels[-1] if tp_levels else None, signal.get("direction", "long"))
 
-    lines = [
-        "🚨 <b>VIP SIGNAL DETECTED</b> 🚨",
-        f"Asset: <b>{asset_disp}</b>",
-        f"Direction: <b>{direction_disp}</b>",
-    ]
+    lines = _card_title(signal, asset_disp, direction_disp, "VIP")
 
     if generated_time:
         lines.append(f"🕐 Generated: {_h(generated_time)}")
@@ -1216,12 +1244,20 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
     if cornix:
         lines.append(cornix)
 
-    return "\n".join(lines)
+    return "\n".join(_levels_first(lines))
 
 
 def _plain(value: float) -> str:
-    """Plain decimal (no exponent) with every significant digit kept, as bots expect."""
-    text = f"{float(value):.12f}".rstrip("0").rstrip(".")
+    """Plain decimal (no exponent) with every significant digit kept, as bots expect.
+
+    Uses the shortest round-trip form so 76543.21 stays '76543.21' (the 12-place
+    format printed binary noise such as '76543.210000000006').
+    """
+    from decimal import Decimal
+
+    text = format(Decimal(repr(float(value))), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
     return text or "0"
 
 
