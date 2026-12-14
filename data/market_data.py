@@ -1280,7 +1280,11 @@ async def fetch_market_data_cached(
 
             # Attach lightweight alternative-market signals once per asset, not once
             # for every timeframe returned by the provider waterfall.
-            if tf != next(iter(rest), None) or not _env_bool("MARKET_ALTERNATIVE_SIGNALS_ENABLED", True):
+            if (
+                tf != next(iter(rest), None)
+                or str(diagnostic_scope or "").lower() == "optional"  # the required phase already attached them
+                or not _env_bool("MARKET_ALTERNATIVE_SIGNALS_ENABLED", True)
+            ):
                 continue
             try:
 

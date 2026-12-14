@@ -457,6 +457,12 @@ async def platform_csrf_middleware(request: Request, call_next):
     # Authorization header is present. Header presence is not proof that the
     # request is independent of ambient cookie authority.
     if unsafe and platform_path and has_auth_cookie:
+        # Defence in depth (14 Dec 2026 persona tests): a browser always sends
+        # Origin on these writes, so one naming another site is refused even
+        # with a valid token (which a sibling subdomain could plant).
+        origin = str(request.headers.get("origin") or "").strip().rstrip("/")
+        if origin and not (_same_site_request(request) or origin in _app_origins):
+            return JSONResponse(status_code=403, content={"detail": "CSRF validation failed: cross-site request"})
         supplied = str(request.headers.get("x-csrf-token") or "")
         expected = str(request.cookies.get("sr_csrf") or "")
         if not supplied or not expected or not hmac.compare_digest(supplied, expected):

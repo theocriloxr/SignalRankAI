@@ -51,3 +51,16 @@ def test_sign_up_links_and_form_tell_the_real_rules():
     assert "email_already_registered" in entry and "authErrorMessage(response.response.status, response.error)" in entry
     assert 'aria-label={visible ? "Hide password" : "Show password"}' in field
     assert "Three of: lowercase, uppercase, number, symbol" in field
+
+
+def test_a_valid_token_from_a_foreign_origin_is_still_refused():
+    """14 Dec 2026 persona tests: the Origin check backs up the double-submit token."""
+    client = TestClient(app, base_url=HOST, raise_server_exceptions=False)
+    client.cookies.set("sr_access", "x")
+    client.cookies.set("sr_csrf", "token-value")
+    foreign = client.post("/api/v1/platform/watchlists", json={"name": "x"},
+                          headers={"origin": "https://evil.example", "x-csrf-token": "token-value"})
+    assert foreign.status_code == 403 and "cross-site" in foreign.text
+    same = client.post("/api/v1/platform/watchlists", json={"name": "x"},
+                       headers={"origin": HOST, "x-csrf-token": "token-value"})
+    assert "cross-site" not in same.text

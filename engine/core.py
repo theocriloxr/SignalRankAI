@@ -2221,7 +2221,7 @@ async def _fetch_market_data_for_assets(asset_to_timeframes: Dict[str, List[str]
             _env_float("MARKET_FETCH_TIMEOUT_SECONDS", per_asset_timeout_default),
         )
     )
-    optional_timeout = float(_env_float("OHLC_OPTIONAL_ASSET_TIMEOUT_SECONDS", 12.0))
+    optional_timeout = float(_env_float("OHLC_OPTIONAL_ASSET_TIMEOUT_SECONDS", 18.0))
     sem = asyncio.Semaphore(concurrency)
     logger.info(
         "[ohlc_runtime_config] configured_asset_concurrency=%s effective_asset_concurrency=%s "
@@ -2300,17 +2300,26 @@ async def _fetch_market_data_for_assets(asset_to_timeframes: Dict[str, List[str]
                     return asset, (data or {})
 
                 if optional:
-                    try:
-                        optional_data = await _fetch_phase(
-                            asset, optional, optional_timeout, diagnostic_scope="optional"
-                        )
-                        data = {**(data or {}), **(optional_data or {})}
-                    except asyncio.TimeoutError:
-                        logger.warning(
-                            "[ohlc_asset_timeout] asset=%s phase=optional children_cancelled=true timeout=%.2fs",
-                            asset,
-                            optional_timeout,
-                        )
+                    # Each optional timeframe completes on its own (14 Dec 2026). They
+                    # were fetched as one group under one 12 s limit while every
+                    # provider call may take 15 s, so one slow timeframe (often 1m)
+                    # cancelled the group and 4h/1d never arrived: production
+                    # recorded 0 candles on 4h and 1d for every crypto and FX market.
+                    async def _optional_one(tf: str):
+                        try:
+                            return await _fetch_phase(asset, [tf], optional_timeout, diagnostic_scope="optional")
+                        except asyncio.TimeoutError:
+                            logger.warning(
+                                "[ohlc_asset_timeout] asset=%s phase=optional tf=%s timeout=%.2fs",
+                                asset,
+                                tf,
+                                optional_timeout,
+                            )
+                            return {}
+
+                    for optional_data in await asyncio.gather(*[_optional_one(tf) for tf in optional]):
+                        if isinstance(optional_data, dict):
+                            data = {**(data or {}), **optional_data}
 
                 elapsed = time.time() - started
                 for tf, tf_data in (data or {}).items():
