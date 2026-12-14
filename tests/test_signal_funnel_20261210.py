@@ -67,7 +67,8 @@ def test_compute_runs_on_real_postgres():
 
     out = asyncio.run(run())
     assert set(out) == {"decision_rows", "decision_window_since", "by_class", "step_errors",
-                        "no_usable_candles_by_asset", "no_candles_provider_errors", "discovered_strategies"}
+                        "no_usable_candles_by_asset", "no_candles_provider_errors", "discovered_strategies",
+                        "candles_by_class_tf"}
     assert out["step_errors"] == {}
 
 
@@ -133,3 +134,9 @@ def test_funnel_command_is_owner_only_and_registered():
     assert "_is_strict_owner" in body
     bot = (root / "signalrank_telegram" / "bot.py").read_text()
     assert 'CommandHandler("funnel"' in bot and 'CommandHandler("why_no_signals"' in bot
+
+
+def test_candles_by_class_flags_assets_below_the_discovered_minimum():
+    out = sf.candles_by_class([("AAPL", "1h", 120, 150, 10), ("MSFT", "1h", 200, 200, 5), ("BTCUSDT", "1h", 200, 200, 7)])
+    assert out["stocks"]["1h"]["assets_below_200"] == ["AAPL"] and out["stocks"]["1h"]["scans"] == 15
+    assert out["crypto"]["1h"]["assets_below_200"] == []

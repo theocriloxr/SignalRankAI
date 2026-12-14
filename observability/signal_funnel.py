@@ -109,6 +109,11 @@ async def _compute() -> dict[str, Any]:
         "WHERE id > :f AND reason = 'no_usable_candles' AND meta->'provider_errors' IS NOT NULL "
         "AND jsonb_typeof(meta->'provider_errors') = 'array' GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 25"),
         {"f": floor})
+    candle_counts = await step("candle_counts", (
+        "SELECT asset, timeframe, MIN(CAST(meta->>'candle_count' AS INTEGER)), "
+        "MAX(CAST(meta->>'candle_count' AS INTEGER)), COUNT(*) FROM decision_log "
+        "WHERE id > :f AND decision = 'observed' AND meta->>'candle_count' ~ '^[0-9]+$' "
+        "GROUP BY 1, 2"), {"f": floor})
     decisions = await step("decisions", (
         "SELECT COALESCE(asset,''), decision, "
         "LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90), COUNT(*) "
@@ -130,6 +135,7 @@ async def _compute() -> dict[str, Any]:
         "no_candles_provider_errors": [{"asset": a, "timeframe": tf, "errors": str(e)[:300], "n": int(n)}
                                        for a, tf, e, n in provider_errors],
         "discovered_strategies": discovered_state(),
+        "candles_by_class_tf": candles_by_class(candle_counts),
         "step_errors": errors,
     }
 
@@ -230,6 +236,21 @@ def discovered_forward(rows: list[tuple]) -> dict[str, Any]:
                     "win_rate": round(len(wins) / n, 4), "mean_r": round(sum(values) / n, 4),
                     "breakeven": round(breakeven, 4), "win_lower_z309": round(lower, 4)}
     return dict(sorted(out.items(), key=lambda kv: -kv[1]["n"])[:40])
+
+
+def candles_by_class(rows: list[tuple]) -> dict[str, Any]:
+    """Pure. Candles the engine received per class and timeframe (observed scans): discovered
+    strategies need 200 (strategies/discovered.py MIN_BARS) and stay silent below that."""
+    out: dict[str, dict[str, Any]] = defaultdict(dict)
+    for asset, timeframe, low, high, n in rows:
+        cell = out[asset_class(asset)].setdefault(str(timeframe), {"min": None, "max": None, "scans": 0,
+                                                                     "assets_below_200": []})
+        cell["min"] = low if cell["min"] is None else min(cell["min"], low)
+        cell["max"] = high if cell["max"] is None else max(cell["max"], high)
+        cell["scans"] += int(n)
+        if high is not None and int(high) < 200:
+            cell["assets_below_200"].append(str(asset))
+    return {k: dict(v) for k, v in out.items()}
 
 
 def discovered_state() -> dict[str, Any]:
