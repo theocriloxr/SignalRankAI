@@ -18,6 +18,10 @@ synthetic indices on 5m/15m, with MT5 position lists). The recurring setups:
 4. **SMC order block** (owner checklist, 15 Nov 2026): swing high/low, break of
    structure, inducement, POI (order block), confirmation close, entry. See
    ``smc_order_block``.
+5. **ICC** (owner's ICC desk, 14 Dec 2026): indication (close through a
+   10-bar swing), correction (back to within 0.5 ATR of the broken level),
+   continuation (close through the pullback's 3-bar swing). Rules ported
+   unchanged in ``strategies/icc.py``; see ``icc_continuation``.
 
 Everything here is additive and does not change any existing strategy. The
 family runs in ``STRUCTURE_SETUPS_MODE=auto`` by default: every setup is
@@ -350,10 +354,45 @@ def smc_order_block(bars, s: int, atr: float) -> dict[str, Any] | None:
 
 
 # ---------------------------------------------------------------------------
+# 5. ICC: indication, correction, continuation (owner's ICC desk, 14 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def icc_continuation(bars, s: int, atr: float) -> dict[str, Any] | None:
+    """The owner's ICC desk rules (``strategies/icc.py``), firing on the last closed bar.
+
+    Exactly as the desk trades it: entry at the continuation close, stop 0.2 ATR beyond
+    the pullback's extreme, one take profit at 2R. Which side may be offered is decided by
+    the desk's daily call in ``structure_setup_candidates``.
+    """
+    from strategies.icc import run_icc
+
+    window = bars[max(0, s - 2 * LOOKBACK):s + 1]
+    offset = s + 1 - len(window)
+    fired = [x for x in run_icc(window) if x["bar"] + offset == s]
+    if not fired:
+        return None
+    sig = fired[-1]
+    is_long = sig["side"] == "long"
+    entry, stop = float(sig["price"]), float(sig["stop"])
+    risk = abs(entry - stop)
+    if risk < 0.3 * atr:
+        return None
+    leg = float(sig["leg"])
+    target = float(sig["target"])  # the desk's exit: 2R, the same every time
+    level, corr, trig = float(sig["level"]), float(sig["corr"]), float(sig["trigger"])
+    return _setup("ICC Continuation", "long" if is_long else "short", entry, stop, [target],
+                  f"Indication: close through the swing {'high' if is_long else 'low'} {level:.6g}; correction "
+                  f"back to the broken level (extreme {corr:.6g}); continuation: close through the pullback swing "
+                  f"{trig:.6g}. Stop beyond the pullback's extreme, take profit at 2R.",
+                  indication_level=level, indication_extreme=leg, correction_extreme=corr,
+                  continuation_trigger=trig)
+
+
+# ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
 
-DETECTORS = (zone_flip_retest, trendline_break_retest, channel_break, smc_order_block)
+DETECTORS = (zone_flip_retest, trendline_break_retest, channel_break, smc_order_block, icc_continuation)
 
 
 def detect_setups(candles: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -398,6 +437,8 @@ def _record_shadow(candidate: dict[str, Any]) -> None:
             "strategy_group": GROUP,
             "rr_ratio": candidate.get("rr_ratio"),
             "source": "structure_setup_shadow",
+            "desk_call": candidate.get("desk_call"),
+            "desk_gate": candidate.get("desk_gate"),
         }
         coro = get_ml_rejection_tracker().persist_rejection(
             asset=candidate["asset"], timeframe=candidate["timeframe"], direction=candidate["direction"].lower(),
@@ -410,6 +451,42 @@ def _record_shadow(candidate: dict[str, Any]) -> None:
         logger.debug("[structure_setups] shadow record failed", exc_info=True)
 
 
+ICC_NAME = "ICC Continuation"
+ICC_DESK_NAME = "ICC + Desk Call"  # its own evidence segment: only setups the desk's call agreed with
+ICC_TIMEFRAMES = {"5m"}  # the desk runs ICC on the 5-minute chart
+
+
+def _icc_desk_gate(setup: dict[str, Any]) -> bool:
+    """The owner's rule: the desk picks the side, ICC picks the moment.
+
+    An ICC setup may be offered only when the desk's call for the market is the
+    setup's direction (``long`` -> buys only, ``short`` -> sells only), the call is
+    fresh, and it is not the desk's weekend window. Stand-down, missing or stale
+    calls keep the setup in shadow. ``ICC_REQUIRE_DESK_CALL=0`` drops the call
+    requirement (the setup is still filtered by its own measured record).
+    """
+    from strategies.icc_desk_calls import desk_call, weekend_block
+
+    call = desk_call(setup["asset"])
+    setup["desk_call"] = call.get("bias")
+    setup["desk_code"] = call.get("code")
+    if call.get("score") is not None:
+        setup["desk_score"] = call.get("score")
+    if weekend_block():
+        setup["desk_gate"] = "weekend"
+        return False
+    if str(os.getenv("ICC_REQUIRE_DESK_CALL", "1")).strip().lower() in {"0", "false", "no", "off"}:
+        setup["desk_gate"] = "call_not_required"
+        return True
+    agrees = call.get("bias") == setup["direction"].lower()
+    setup["desk_gate"] = "agrees" if agrees else f"desk_{call.get('bias')}"
+    if agrees:
+        setup["strategy_name"] = ICC_DESK_NAME
+        setup["reasoning"] = f"{setup['reasoning']} The desk's daily call for {call.get('code')} is " \
+                             f"{'BUY ONLY' if setup['direction'] == 'LONG' else 'SELL ONLY'}."
+    return agrees
+
+
 def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, Any]) -> list[dict[str, Any]]:
     current = mode()
     tf = str(timeframe or "").lower()
@@ -419,6 +496,15 @@ def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, An
     out = []
     for setup in detect_setups(candles):
         setup.update(asset=str(asset).upper(), symbol=str(asset).upper(), timeframe=tf, strength=0.6)
+        if setup["strategy_name"] == ICC_NAME:
+            if tf not in ICC_TIMEFRAMES:
+                continue
+            allowed = _icc_desk_gate(setup)
+            if not allowed:
+                key = f"{asset}|{tf}|{ICC_NAME}|{setup['direction']}|{len(candles)}|{setup['entry']:.10g}"
+                if _claim(key) and current != "live":
+                    _record_shadow(setup)  # measured either way: the desk-filtered vs every-signal record
+                continue
         key = f"{asset}|{tf}|{setup['strategy_name']}|{setup['direction']}|{len(candles)}|{setup['entry']:.10g}"
         if not _claim(key):
             continue
@@ -436,4 +522,4 @@ def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, An
 
 
 __all__ = ["GROUP", "detect_setups", "structure_setup_candidates", "zone_flip_retest", "trendline_break_retest",
-           "channel_break", "smc_order_block", "mode"]
+           "channel_break", "smc_order_block", "icc_continuation", "mode"]

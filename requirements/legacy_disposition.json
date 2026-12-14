@@ -1,5 +1,5 @@
 {
-  "file_count": 2849,
+  "file_count": 2852,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13355,11 +13355,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 259,
+      "line_count": 262,
       "path": "ml/lifecycle_status.py",
       "reason": "production/build source",
-      "sha256": "a4fac6747d00811d57ebf212bf96caf43201dcfc12d330f8496c530fde6b168f",
-      "size_bytes": 10971
+      "sha256": "30596b1c10eba1a2bdfd0bad24cfded545419534ee802fc89727ccce06c3aa4b",
+      "size_bytes": 11280
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18123,6 +18123,22 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 162,
+      "path": "strategies/icc.py",
+      "reason": "production/build source",
+      "sha256": "d4fedb95d9fd05ff793507fa142959293dedae1f208cfe3a5730fecb7fb2bde9",
+      "size_bytes": 7500
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 152,
+      "path": "strategies/icc_desk_calls.py",
+      "reason": "production/build source",
+      "sha256": "d7c1507ff123584c25cc1ffb860482534856c2a41b39c937d0467de06b044a4d",
+      "size_bytes": 6252
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 435,
       "path": "strategies/imp.py",
       "reason": "production/build source",
@@ -18171,11 +18187,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 439,
+      "line_count": 525,
       "path": "strategies/structure_setups.py",
       "reason": "production/build source",
-      "sha256": "2c6a4bca2c100ef52b5e08ae343fe4ea335722eb95a3e0ef007d37e6d2ebdc2a",
-      "size_bytes": 21507
+      "sha256": "9dfe2f0338ff07c08cc62ae9823bc0de29d1e01a0f79edce7ffbdbbe9cbd3032",
+      "size_bytes": 25897
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19496,6 +19512,14 @@
       "reason": "automated test evidence",
       "sha256": "4d29fa5d10f9ad0178522c0ebb4b85f64f36879ff856006a80c36d8e6c70d4ed",
       "size_bytes": 642
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 164,
+      "path": "tests/test_icc_strategy_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "5e22637b02a4d2582c8ba192db4bf6de76d1a0f9e89afbf1e6db41b32892fa64",
+      "size_bytes": 6659
     },
     {
       "disposition": "TEST_ONLY",
@@ -22807,7 +22831,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 884,
-    "PRESERVE_BEHAVIOUR": 1447,
-    "TEST_ONLY": 517
+    "PRESERVE_BEHAVIOUR": 1449,
+    "TEST_ONLY": 518
   }
 }

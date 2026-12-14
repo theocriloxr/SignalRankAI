@@ -254,6 +254,9 @@ def _dataset_summary(last_run: dict[str, Any]) -> dict[str, Any] | None:
         if line.startswith("[ml_specialists]"):
             # Per asset class: rows, passed, AUC, overfit gap, expected R (10 Nov 2026).
             out["specialists"] = line.split(" ", 2)[-1][:900]
-        if line.startswith("[ml_quality_overfit]"):
+        if line.startswith("[ml_quality_overfit]") and "overfit" not in out:
+            # The serving model trains first; the asset-class specialists log the same line after
+            # it (14 Dec 2026: the smallest specialist's constant model read as "train_auc=0.5000
+            # validation_auc=0.5000" for the whole run). Keep the serving model's line.
             out["overfit"] = line[len("[ml_quality_overfit] "):][:160]
     return out or None
