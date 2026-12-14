@@ -1044,6 +1044,7 @@ from .owner_commands import (
     performance_rebuild_command,
     stale_tick_relabel_command,
     delivery_latency_command,
+    funnel_command,
     verify_email_campaign_command,
     ml_status_command,
     performance_audit_command,
@@ -6763,6 +6764,8 @@ def run_bot() -> None:
     application.add_handler(CommandHandler("performance_rebuild", _audit_handler("performance_rebuild", performance_rebuild_command)))
     application.add_handler(CommandHandler("stale_tick_relabel", _audit_handler("stale_tick_relabel", stale_tick_relabel_command)))
     application.add_handler(CommandHandler("delivery_latency", _audit_handler("delivery_latency", delivery_latency_command)))
+    application.add_handler(CommandHandler("funnel", _audit_handler("funnel", funnel_command)))
+    application.add_handler(CommandHandler("why_no_signals", _audit_handler("why_no_signals", funnel_command)))
     application.add_handler(CommandHandler("verify_email_campaign", _audit_handler("verify_email_campaign", verify_email_campaign_command)))
     application.add_handler(CommandHandler("ml_status", _audit_handler("ml_status", ml_status_command)))
     from signalrank_telegram.owner_commands import ml_retrain_command

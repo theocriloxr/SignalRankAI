@@ -857,6 +857,15 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
             drought_lines = _cycle_signal_drought_summary(stats)
             if drought_lines:
                 txt += "\n" + "\n".join(drought_lines) + "\n"
+        if window_hours >= 24 and os.getenv("PULSE_FUNNEL_ENABLED", "1").strip().lower() not in {"0", "false", "off"}:
+            # Daily: per market, what refused the setups and how those refused setups turned out
+            # (owner, 14 Dec 2026: "no fx, stocks or commodities signals in over a month").
+            try:
+                from observability.signal_funnel import format_report, fresh_snapshot
+
+                txt += "\n" + "\n".join(format_report(await fresh_snapshot(), per_class=2))[:2500] + "\n"
+            except Exception:
+                logger.debug("[admin_pulse] funnel summary skipped", exc_info=True)
         quality = stats.get("signal_quality") or {}
         if quality and not float(quality.get("max_score") or 0.0):
             # No signal issued in the window: show the real candidate scores instead of zeros (10 Nov 2026).
@@ -946,12 +955,19 @@ async def send_admin_pulse_via_telegram(window_hours: int = 1) -> bool:
         sent = 0
         for rid in recipients:
             try:
-                response = requests.post(
-                    f"https://api.telegram.org/bot{token}/sendMessage",
-                    json={"chat_id": int(rid), "text": txt},
-                    timeout=6,
-                )
-                if bool(getattr(response, "ok", False)):
+                # Telegram caps a message at 4,096 characters; the daily pulse with the funnel can
+                # exceed that, so it goes out in parts. A recipient counts as reached on part one.
+                parts = [txt[i:i + 3900] for i in range(0, len(txt), 3900)] or [txt]
+                ok_first = False
+                for index, part in enumerate(parts):
+                    response = requests.post(
+                        f"https://api.telegram.org/bot{token}/sendMessage",
+                        json={"chat_id": int(rid), "text": part},
+                        timeout=6,
+                    )
+                    if index == 0:
+                        ok_first = bool(getattr(response, "ok", False))
+                if ok_first:
                     sent += 1
             except Exception:
                 continue

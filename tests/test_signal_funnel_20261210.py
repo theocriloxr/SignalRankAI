@@ -106,3 +106,30 @@ def test_discovered_forward_counts_distinct_days_and_strategy():
     assert list(out) == ["EURUSD|disc_a"]
     assert out["EURUSD|disc_a"]["n"] == 4 and out["EURUSD|disc_a"]["distinct_days"] == 2
     assert sf.discovered_state()["mode"] in {"off", "shadow", "live"} or "error" in sf.discovered_state()
+
+
+def test_format_report_explains_each_market_in_plain_words():
+    snap = {"decision_rows": 100, "decision_window_since": "2026-12-14T00:00:00",
+            "by_class": {"fx": {"candidates": 90, "issued": 0, "deliveries_ok_24h": 0,
+                                "top_rejections": [{"reason": "ml_filter", "n": 50}]}},
+            "refused_setup_outcomes": {"tracked_rows": 500, "by_class": {"fx": {
+                "ml_filter": {"n": 400, "win_rate": 0.196, "breakeven": 0.266, "mean_r": -0.26, "verdict": "protecting"},
+                "discovered_strategy_shadow": {"n": 155, "win_rate": 0.70, "breakeven": 0.49, "mean_r": 0.43,
+                                               "verdict": "blocking_winners"}}}},
+            "discovered_strategies": {"mode": "shadow", "states": {"shadow": 3}}}
+    text = "\n".join(sf.format_report(snap))
+    assert "fx: 90 decisions, 0 issued" in text
+    assert "protecting you" in text and "refusing WINNERS" in text
+    assert "blocked winners" in text and "mode shadow" in text
+    assert "Still computing" in "\n".join(sf.format_report({"detail": "warming"}))
+
+
+def test_funnel_command_is_owner_only_and_registered():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "signalrank_telegram" / "owner_commands.py").read_text()
+    body = src[src.index("async def funnel_command"):src.index("async def ml_status_command")]
+    assert "_is_strict_owner" in body
+    bot = (root / "signalrank_telegram" / "bot.py").read_text()
+    assert 'CommandHandler("funnel"' in bot and 'CommandHandler("why_no_signals"' in bot

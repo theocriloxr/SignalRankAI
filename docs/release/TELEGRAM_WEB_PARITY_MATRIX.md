@@ -140,6 +140,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | `/performance_rebuild` | OWNER | Owner | — (Telegram-only) |
 | `/stale_tick_relabel` | OWNER | Owner | — (Telegram-only) |
 | `/delivery_latency` | OWNER | Owner | — (Telegram-only) |
+| `/funnel` | OWNER | Owner | — (Telegram-only) |
 | `/verify_email_campaign` | OWNER | Owner | — (Telegram-only) |
 | `/ml_status` | OWNER | Owner | — (Telegram-only) |
 | `/ml_retrain` | OWNER | Owner | `/app/operations` |
@@ -326,4 +327,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 133 commands (51 without a web section), 17 web sections, 155 routes (96 without a name-matched command).
+Summary: 134 commands (52 without a web section), 17 web sections, 155 routes (96 without a name-matched command).

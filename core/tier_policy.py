@@ -656,6 +656,8 @@ COMMAND_MINIMUM_TIER: Mapping[str, Tier] = MappingProxyType(
         "performance_rebuild": Tier.OWNER,
         "stale_tick_relabel": Tier.OWNER,
         "delivery_latency": Tier.OWNER,
+        "funnel": Tier.OWNER,
+        "why_no_signals": Tier.OWNER,
         "verify_email_campaign": Tier.OWNER,
         "ml_status": Tier.OWNER,
         "ml_retrain": Tier.OWNER,

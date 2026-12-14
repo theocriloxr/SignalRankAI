@@ -1412,6 +1412,21 @@ async def delivery_latency_command(update: Update, context: ContextTypes.DEFAULT
     await update.message.reply_text("\n".join(format_latency_lines(report, limit=20))[:3900])
 
 
+async def funnel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: why signals are or are not sent, per market, with how refused setups turned out
+    (observability/signal_funnel.py, 14 Dec 2026)."""
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from observability.signal_funnel import cached_snapshot, format_report
+
+    text = "\n".join(format_report(cached_snapshot()))
+    for start in range(0, len(text), 3900):
+        await update.message.reply_text(text[start:start + 3900])
+
+
 async def ml_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Owner-only: the ML model's lifecycle (9 Nov 2026; the stale-model alert points here)."""
     if update.effective_user is None or update.message is None:

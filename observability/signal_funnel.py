@@ -252,8 +252,49 @@ def discovered_state() -> dict[str, Any]:
         return {"error": type(exc).__name__}
 
 
+
+
 _OUTCOMES: dict[str, Any] = {}
 _OUTCOMES_AT = 0.0
+
+_VERDICT_TEXT = {"blocking_winners": "refusing WINNERS", "protecting": "protecting you (refused setups lose)",
+                 "undecided": "no clear edge either way"}
+
+
+def format_report(snapshot: dict[str, Any], *, per_class: int = 3) -> list[str]:
+    """Plain-language 'why no signals' report for the owner (Telegram /funnel and daily pulse)."""
+    lines = ["Why signals are or are not sent, per market"]
+    if not snapshot or snapshot.get("detail") == "warming":
+        return lines + ["Still computing; try again in a few minutes."]
+    since = str(snapshot.get("decision_window_since") or "")[:16].replace("T", " ")
+    lines.append(f"Recent window: {snapshot.get('decision_rows', 0)} engine decisions since {since} UTC")
+    for klass, row in sorted((snapshot.get("by_class") or {}).items()):
+        top = ", ".join(f"{r['reason'][:32]} {r['n']}" for r in (row.get("top_rejections") or [])[:3])
+        lines.append(f"- {klass}: {row.get('candidates', 0)} decisions, {row.get('issued', 0)} issued, "
+                     f"{row.get('deliveries_ok_24h', 0)} delivered 24h. Top refusals: {top or 'none'}")
+    outcomes = snapshot.get("refused_setup_outcomes") or {}
+    by_class = outcomes.get("by_class") or {}
+    if by_class:
+        lines.append("")
+        lines.append(f"How refused setups actually turned out ({outcomes.get('tracked_rows', 0)} tracked to stop/target):")
+        for klass, gates in sorted(by_class.items()):
+            ranked = sorted(gates.items(), key=lambda kv: -int(kv[1].get("n") or 0))[:per_class]
+            for gate, cell in ranked:
+                lines.append(f"- {klass} / {gate[:34]}: {cell['n']} setups, win {cell['win_rate'] * 100:.1f}% "
+                             f"(break-even {cell['breakeven'] * 100:.1f}%), {cell['mean_r']:+.2f}R each: "
+                             f"{_VERDICT_TEXT.get(cell.get('verdict'), cell.get('verdict'))}")
+        winners = [(k, g, c) for k, gates in by_class.items() for g, c in gates.items()
+                   if c.get("verdict") == "blocking_winners"]
+        if winners:
+            lines.append("")
+            lines.append("Refusals that blocked winners (candidates to change, with your approval):")
+            for klass, gate, cell in sorted(winners, key=lambda w: -w[2]["mean_r"])[:6]:
+                lines.append(f"- {klass} / {gate[:40]}: {cell['n']} setups, {cell['mean_r']:+.2f}R each")
+    disc = snapshot.get("discovered_strategies") or {}
+    if disc.get("mode"):
+        lines.append("")
+        lines.append(f"Discovered strategies: mode {disc['mode']}, states {disc.get('states') or {}}")
+    return lines
 
 
 async def _refresh() -> None:
@@ -290,3 +331,12 @@ def cached_snapshot() -> dict[str, Any]:
         return {"detail": "warming"}
     age = time.time() - float(_CACHE.get("computed_at") or time.time())
     return {**_CACHE, "age_seconds": round(age, 1)}
+
+
+async def fresh_snapshot(timeout: float = 90.0) -> dict[str, Any]:
+    """Refresh now (bounded) and return the snapshot; for the daily pulse in any process."""
+    try:
+        await asyncio.wait_for(_refresh(), timeout=timeout)
+    except Exception:
+        pass
+    return cached_snapshot()

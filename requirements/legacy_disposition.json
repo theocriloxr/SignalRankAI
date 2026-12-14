@@ -3555,11 +3555,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 803,
+      "line_count": 805,
       "path": "core/tier_policy.py",
       "reason": "production/build source",
-      "sha256": "5394fd57e686b7fce71315928746fe7ce43e2e139b3636de0e6aa2a6d9b948d1",
-      "size_bytes": 27258
+      "sha256": "b644128223c071ee255d1979d9cfc9ed670392a688ab5a53ea44f43bbde97b67",
+      "size_bytes": 27326
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -7707,11 +7707,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 329,
+      "line_count": 330,
       "path": "docs/release/TELEGRAM_WEB_PARITY_MATRIX.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "b76f858815c4adf899f7293c5ab432fb221056b09572e2a7efdbe2c6727d3793",
-      "size_bytes": 17177
+      "sha256": "390886868197bfd1750cb81f22da355381fcac5fdb0c32e5f00548b23b0502c5",
+      "size_bytes": 17229
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -11203,11 +11203,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1224,
+      "line_count": 1240,
       "path": "engine/admin_pulse.py",
       "reason": "production/build source",
-      "sha256": "6dd42e2a7ac3d90ed6b66cc87d4d6974ca0073eb77ceef161d6d5011e0afad77",
-      "size_bytes": 54447
+      "sha256": "d633ffc4971191d00c7c2d754545ac22b7096217d2c8629eeb30d9b0dbc3dab0",
+      "size_bytes": 55548
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13707,11 +13707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 292,
+      "line_count": 342,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "6f6eca7921a1906571416ae114608bce704f4bd02f7b8b64b04e3293b47fa3b8",
-      "size_bytes": 14420
+      "sha256": "914b5f07ed940426cc6272571e25a5d35fa125fddd2a4882c6a1289ec0738072",
+      "size_bytes": 17331
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14486,16 +14486,16 @@
       "line_count": 300,
       "path": "requirements/callback_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "d915fef5910b0f2cc78aa27d00be3722bf0f5d0756dc48e5e24c22ec11ec432a",
+      "sha256": "e395d0b3812be91d6a56da4b50531ceedaf9c53875578a1c7e9d3959f9f6ea2f",
       "size_bytes": 10320
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 3287,
+      "line_count": 3321,
       "path": "requirements/command_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "3cd36f6245555b3f5656c11b9cbdde8c539639cf0362df0c1670523e75ba1666",
-      "size_bytes": 100367
+      "sha256": "bcf591b630dd7c36d81ae0c1dc6736e09c565887bf5f2479649b607b88603ea1",
+      "size_bytes": 101341
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14515,11 +14515,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17114,
+      "line_count": 17124,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "e7fda86498571b0054b4c15ffe958eb8288a0e9df8be3fabfce15d55c5825321",
-      "size_bytes": 498926
+      "sha256": "b49927eece40a6ce46b532ef9c7c19082d16c13bcc7f64f7f6cdfa43faa51dc2",
+      "size_bytes": 499179
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14539,11 +14539,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 1358,
+      "line_count": 1366,
       "path": "requirements/feature_flags.yaml",
       "reason": "machine-readable governance",
-      "sha256": "c882114cead663fc6a1f8c1b0a21040dc0c76e9a1703be65acc4cc3b3632678b",
-      "size_bytes": 45572
+      "sha256": "193e1074957db45671a994e53b8006900184ea25e94746704a2b802540a15d4f",
+      "size_bytes": 45834
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -16803,11 +16803,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 10814,
+      "line_count": 10817,
       "path": "signalrank_telegram/bot.py",
       "reason": "production/build source",
-      "sha256": "095b5b5c1b8621ea61f173117a8121dfd47ecbc58c702a10ce1916ee836d6cc0",
-      "size_bytes": 518776
+      "sha256": "247140151557935073456f7764477f34a8afce0a45a766662f2c4b66ebc7017b",
+      "size_bytes": 519004
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16843,11 +16843,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 233,
+      "line_count": 235,
       "path": "signalrank_telegram/command_catalog.py",
       "reason": "production/build source",
-      "sha256": "d5045c124b3d20e89b36788d484decd599d4ca788b4414710c884ad3cc42d745",
-      "size_bytes": 16451
+      "sha256": "00c6954e93d56a8c6fc839b098003416101d400a915b2121563a88317f7018f7",
+      "size_bytes": 16673
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16955,11 +16955,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 2379,
+      "line_count": 2394,
       "path": "signalrank_telegram/owner_commands.py",
       "reason": "production/build source",
-      "sha256": "8603555fdb95cdb1f275bd3ddadee354c64cc513808fdc78c401ce679eb00ee4",
-      "size_bytes": 96506
+      "sha256": "14d64d73896faa6bee022fd84da9dc3b75352754ef60050a47a88c850d906e27",
+      "size_bytes": 97225
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21275,11 +21275,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 108,
+      "line_count": 135,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "8e8904f12097f79ff03d597ff770690c1b7fc5e7e4c5235e3f455102be3b6817",
-      "size_bytes": 4797
+      "sha256": "50a0328690ed436801d6f7da93d83985fc7a04064162a54b8f03d67020ef2907",
+      "size_bytes": 6397
     },
     {
       "disposition": "TEST_ONLY",

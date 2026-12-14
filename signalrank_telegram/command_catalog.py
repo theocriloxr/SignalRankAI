@@ -135,6 +135,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("performance_rebuild", "Run bounded performance projection rebuild", "OWNER", "Owner"),
     CommandSpec("stale_tick_relabel", "Review and apply the stale-tick shadow label correction", "OWNER", "Owner"),
     CommandSpec("delivery_latency", "Where signal delivery time goes, by class and timeframe", "OWNER", "Owner"),
+    CommandSpec("funnel", "Why signals are or are not sent, per market, and how refused setups turned out", "OWNER", "Owner"),
     CommandSpec("verify_email_campaign", "Ask unverified users to verify their email (send to confirm)", "OWNER", "Owner"),
     CommandSpec("ml_status", "ML model age, last training run and why it was not replaced", "OWNER", "Owner"),
     CommandSpec("ml_retrain", "Start an ML training run now (same gates)", "OWNER", "Owner"),
@@ -178,6 +179,7 @@ OPERATOR_MENU_OMIT = frozenset({
     "invite", "referral_leaderboard", "referral_rewards", "referral", "faq", "disclaimer", "language",
     "cancel", "paper_reset", "paper_close_all", "profile", "connect_broker", "mt5_link", "setlot", "early",
     "report", "track_record", "elite", "my_ideas", "setrisk", "simulate", "apikey", "mystats",  # 9-10 Nov 2026: room for new owner commands; /help still lists them
+    "verifybroker",  # 14 Dec 2026: room for /funnel in the owner menu; customers still see it
 })
 
 
