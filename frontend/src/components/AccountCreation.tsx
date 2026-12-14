@@ -57,7 +57,7 @@ export function AccountCreation({ kind, onCreated }: {
   return <section className="ui-card">
     <h2>{title}</h2>
     <p>Saved to your account.</p>
-    <form onSubmit={submit} className="ui-form">
+    <form method="post" onSubmit={submit} className="ui-form">
       {kind==="watchlists" ? <label className="ui-field">Watchlist name
         <input className="ui-input" name="name" required minLength={2} maxLength={90} placeholder="e.g. FX session watch" />
       </label> :kind==="support"?<>

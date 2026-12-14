@@ -161,7 +161,7 @@ export function DeveloperAccess(){
             {k.active===true&&id&&confirmRow("key",id,`key “${name}”`)}
           </article>;})}</div>:
         <div className="ui-empty"><strong>No API keys yet.</strong><p>Create one below. The full key is shown only once.</p></div>}
-      {data.keys!==null&&<form className="ui-form" onSubmit={createKey}>
+      {data.keys!==null&&<form method="post" className="ui-form" onSubmit={createKey}>
         <div className="ui-form-grid">
           <label className="ui-field">Key name
             <input className="ui-input" type="text" required maxLength={120} autoComplete="off" value={keyName} onChange={e=>setKeyName(e.target.value)} placeholder="Spreadsheet sync"/>
@@ -193,7 +193,7 @@ export function DeveloperAccess(){
             {h.active===true&&id&&confirmRow("hook",id,"this webhook")}
           </article>;})}</div>:
         <div className="ui-empty"><strong>No webhooks registered.</strong><p>Deliveries are signed with a secret shown once at creation.</p></div>}
-      {data.hooks!==null&&<form className="ui-form" onSubmit={createHook}>
+      {data.hooks!==null&&<form method="post" className="ui-form" onSubmit={createHook}>
         <label className="ui-field">Endpoint URL (public https only)
           <input className="ui-input" type="url" required maxLength={2048} inputMode="url" autoComplete="off" value={hookUrl} onChange={e=>setHookUrl(e.target.value)} placeholder="https://example.com/hooks/signalrank"/>
         </label>

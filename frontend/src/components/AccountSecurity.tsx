@@ -123,7 +123,7 @@ export function AccountSecurity({onChanged}:{onChanged:()=>void}){
         <div className="ui-kv-row"><dt>Plan</dt><dd>{display(data.user.tier)}</dd></div>
         <div className="ui-kv-row"><dt>Verification</dt><dd>{data.user.email_verified_at?"Verified":"Not verified"}</dd></div>
         <div className="ui-kv-row"><dt>Timezone</dt><dd>{display(data.user.timezone)}</dd></div></dl>}
-      {data.user&&<form className="ui-form" onSubmit={saveProfile}>
+      {data.user&&<form method="post" className="ui-form" onSubmit={saveProfile}>
         <div className="ui-form-grid">
           <label className="ui-field">Update display name<input className="ui-input" value={name} onChange={e=>setName(e.target.value)} maxLength={160} placeholder={display(data.user.display_name,"Display name")}/></label>
           <label className="ui-field">Timezone (for example Africa/Lagos)<input className="ui-input" value={timezone} onChange={e=>setTimezone(e.target.value)} maxLength={64} placeholder={display(data.user.timezone,"e.g. Africa/Lagos")}/></label>
@@ -144,7 +144,7 @@ export function AccountSecurity({onChanged}:{onChanged:()=>void}){
         <p>Ask for a code from an authenticator app when you sign in.</p>
         <dl className="ui-kv"><div className="ui-kv-row"><dt>Status</dt><dd>{data.mfa?.enabled===true?"Enabled":data.mfa?.enabled===false?"Not enabled":"Unavailable"}</dd></div></dl>
         {data.mfa?.enabled===false&&!enrollment&&!recoveryCodes&&<button className="ui-btn" type="button" disabled={busy} onClick={startMfa}>Set up an authenticator</button>}
-        {enrollment&&<form className="ui-confirm" onSubmit={finishMfa}>
+        {enrollment&&<form method="post" className="ui-confirm" onSubmit={finishMfa}>
           <p className="ui-notice ui-notice--neutral">Type this key into your authenticator app. Keep it private; it disappears when you leave this page.</p>
           <code className="ui-secret">{enrollment.secret}</code><small>Expires: {timeLabel(enrollment.expires)}</small>
           <label className="ui-field">Code from the app<input className="ui-input" value={code} onChange={e=>setCode(e.target.value)} autoComplete="one-time-code" minLength={6} maxLength={32} required inputMode="numeric"/></label>

@@ -1,5 +1,5 @@
 {
-  "file_count": 2852,
+  "file_count": 2853,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -10667,11 +10667,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 83,
+      "line_count": 108,
       "path": "docs/research/2026-12-14-signal-channel-evidence.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "7ecf30101e0715017a0262167622bdacdd8475cf11fe3e6513e801bff2948a51",
-      "size_bytes": 4236
+      "sha256": "525991e6d38b8afa994d7e296d43f74e8d84763b995deead41c72ab090efc3e8",
+      "size_bytes": 5481
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -12534,40 +12534,40 @@
       "line_count": 77,
       "path": "frontend/src/components/AccountCreation.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "37d2024302de9e87d5e0351fb36ce55150c291bb92d2c8a92fa7e1ab94a1d1fe",
-      "size_bytes": 4114
+      "sha256": "63f9684056826cd5f6f2ef1217ef1c50135af585043b09d03ebe5da2b040a9db",
+      "size_bytes": 4128
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 96,
       "path": "frontend/src/components/AccountEmailLink.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "ec0b90fe7b27d0b529735cff17a9fc0c9a0b0c7d53364acc21a2ec7c015cecbc",
-      "size_bytes": 4774
+      "sha256": "f16af9281acd70c429da95c8dc662f4f45ca94930f53407812efe5de5b7da35b",
+      "size_bytes": 4788
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 181,
       "path": "frontend/src/components/AccountEntry.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "4b0006d979224610e0487f8c92c153aab72777e8965c16ec6861e26f8a1d7487",
-      "size_bytes": 11689
+      "sha256": "73b50b1d730c585e9a1d08f9d2a93b9b20b0086c0ec3efe3522216e3638667b3",
+      "size_bytes": 11703
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 191,
       "path": "frontend/src/components/AccountSecurity.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "adc0c20a0704345695b8f97e6ef3d40c82300867a0df777ed365547957f0c348",
-      "size_bytes": 12910
+      "sha256": "0b83ee196a66f101bf42ab414dc9f056755b9e6514af6633c82505d1ed947c95",
+      "size_bytes": 12938
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 122,
       "path": "frontend/src/components/AlertRules.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "679c5d258e5c30f18fd885baa7c07c6241c20496966efea7dcc6256b84e26773",
-      "size_bytes": 7181
+      "sha256": "22ecbedae343a4cb36051e00a711e20661b9c5aeef894e6a16eb5a22d4b46d01",
+      "size_bytes": 7195
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12590,32 +12590,32 @@
       "line_count": 181,
       "path": "frontend/src/components/BillingCenter.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "f327a98036130b53fbbc7a03de56c8a21403cba9b03cde1ce99602a86f85b1b7",
-      "size_bytes": 12830
+      "sha256": "7fb923c93824b10cea5e916bff75207d6757d3612cd877a9c4b33136605f2772",
+      "size_bytes": 12844
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 188,
       "path": "frontend/src/components/BrokerAccounts.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "8675aef64706eaa1815d11ed17cfb319c529583951a07397915ccaff8624cb15",
-      "size_bytes": 12275
+      "sha256": "c26cdc1c02d76aef457765f402d74f5fb201afaa7c6f20ae44b0b7d219d54187",
+      "size_bytes": 12289
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 129,
       "path": "frontend/src/components/DemoBrokerConnection.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "989ed9794e04ffe0166d73d3a72077d7e9e8cb2d21e4d7c7566a2e52adddf5e0",
-      "size_bytes": 8095
+      "sha256": "cbf5923fcc24a0bb42ca6996434c5a219e59b77997a05caf7e5097e2ac5d2997",
+      "size_bytes": 8109
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 207,
       "path": "frontend/src/components/DeveloperAccess.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "645cdf15e3d7d602f5ea48f332117637104b8d586abee841dfc729e3630f805d",
-      "size_bytes": 12589
+      "sha256": "8b984c919ab040dda4081260139c0ea85c94fbae0195ed004976eb3ff53fc9e8",
+      "size_bytes": 12617
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12646,8 +12646,8 @@
       "line_count": 42,
       "path": "frontend/src/components/MagicSignIn.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "139ab0f83b27207d5aacfac02bb53fb41eeaa856164056dc240d4cdc70db1e2a",
-      "size_bytes": 2399
+      "sha256": "8a9df42dcf2089506ace19f6b8519171f1405a9124cdea691858e0ae9d0e1ce2",
+      "size_bytes": 2413
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12670,8 +12670,8 @@
       "line_count": 77,
       "path": "frontend/src/components/NotificationPreferences.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "f289d1db9ea243382a03c535a812d4bc37b227389f202d560df4f36801275eac",
-      "size_bytes": 3725
+      "sha256": "1bc9fb83213d0b4ab3ef5326040eafb9c7fdf7758e99ffc8677d6007f06bfc63",
+      "size_bytes": 3739
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12686,16 +12686,16 @@
       "line_count": 314,
       "path": "frontend/src/components/OwnerControls.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "4a55fd268b0e192961e7349a32791bb75b9baf4f08ab98f213f1c237017ed16e",
-      "size_bytes": 20946
+      "sha256": "37b26eb1085c8a17e80a24d0242ff56a4fe21d38ddbda1a8d3496b26599fb162",
+      "size_bytes": 20974
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 214,
       "path": "frontend/src/components/PaperDesk.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "826076f371a62eeec839e15c0322fd1a8aeab66a385abb78e1268a4e59f4906d",
-      "size_bytes": 15519
+      "sha256": "11745c3034fd7dba61fe63be030ba54bc7a8df405b9973e2fc87d20a720eb7cc",
+      "size_bytes": 15547
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12710,8 +12710,8 @@
       "line_count": 64,
       "path": "frontend/src/components/PasswordRecovery.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "bbc67c1754197b6788c72f5ba787c3cee8dadb7d106a6b9e1be37c5940987dc9",
-      "size_bytes": 3816
+      "sha256": "2cfbedc62b7e7a1a89b77cd5975abd090721eed6b3e740a74bb9af9e321c12b2",
+      "size_bytes": 3830
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12726,16 +12726,16 @@
       "line_count": 77,
       "path": "frontend/src/components/PrivacyCenter.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "85baa81d6f6f5547b22dba252a75c9b5d430dd7663fd51ec2e481c6f4e28d1ff",
-      "size_bytes": 4778
+      "sha256": "bf667495471d27011de4098be75d79b0f22ddc68d29ca3b158a1e1587c1ce478",
+      "size_bytes": 4792
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 137,
       "path": "frontend/src/components/PropDashboard.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "99b088d9df18a04eeb91ede8222522332eee2001f97352153e7c88c10e133cdb",
-      "size_bytes": 9585
+      "sha256": "554b77342e57f29762f465ac566d15cd7c429ff7f9a8815ec1f8d7ec1a10d385",
+      "size_bytes": 9599
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12806,16 +12806,16 @@
       "line_count": 61,
       "path": "frontend/src/components/SignalFeedback.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "d8ca07c65278cc25ed3ac882aeaeca6f96da702289ee3ba1651f8f9e83cc5f74",
-      "size_bytes": 3577
+      "sha256": "1a1e86b2731a901648a375194244cfc14028c936339ee42ad0da9260de8ad68e",
+      "size_bytes": 3591
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 58,
       "path": "frontend/src/components/SignalFilters.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "719ccaaf54bdc02d449761bcac205cba16cff8c7b441e4bf6a0bb95583678b94",
-      "size_bytes": 3068
+      "sha256": "08ebeb79e28b349edfd5ed454c9ee42393914414dd2db027c07839ee5c5640f7",
+      "size_bytes": 3082
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12838,8 +12838,8 @@
       "line_count": 106,
       "path": "frontend/src/components/SupportCenter.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "5e61b9ca8699b0a1027b10f61bb59fa43252fd0b3dbc88581dd3b6107b75fa13",
-      "size_bytes": 5694
+      "sha256": "426146ce52789658a16e04fe24910bada0fb5966ec7826d25fab16a4a2b1ff91",
+      "size_bytes": 5708
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12878,8 +12878,8 @@
       "line_count": 169,
       "path": "frontend/src/components/TradeCheck.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "146969e6530e62e301b9085a5863ee425c20ee37ef11b95c59ea86606e76c6c5",
-      "size_bytes": 13425
+      "sha256": "12bd1aa3f1e93bf804d98561bc3f7224647de5d56cfedcb14099fd786697668a",
+      "size_bytes": 13439
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12894,8 +12894,8 @@
       "line_count": 124,
       "path": "frontend/src/components/TradingPreferences.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "ee62e827637d616ca967f0fe4c991cb0fc3782900fd50535ebf8508f48818f6e",
-      "size_bytes": 6646
+      "sha256": "cb8583823aaae4b464ebe4001b46a59bd93cf866f85d41782dad67bd4bec5633",
+      "size_bytes": 6660
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13054,8 +13054,8 @@
       "line_count": 236,
       "path": "frontend/src/styles/marketing.css",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "87bf191b69b3eac7b00bb35c443ae3637bec6876b1451535814674cc56221444",
-      "size_bytes": 18713
+      "sha256": "17f8ab1303324a7c232215eb6b63adb841a13f674542481926e5928217a17bd0",
+      "size_bytes": 18728
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19435,6 +19435,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 32,
+      "path": "tests/test_frontend_forms_post_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "16d1baef45bd408742f2fa0088315e2d5bd723aea68e3408c7ebdfbbf5b57555",
+      "size_bytes": 1208
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 83,
       "path": "tests/test_full_market_score_learning.py",
       "reason": "automated test evidence",
@@ -22832,6 +22840,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 884,
     "PRESERVE_BEHAVIOUR": 1449,
-    "TEST_ONLY": 518
+    "TEST_ONLY": 519
   }
 }

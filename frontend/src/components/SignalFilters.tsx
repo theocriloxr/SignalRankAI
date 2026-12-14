@@ -36,7 +36,7 @@ export function SignalFilters({ onApply }: { onApply: (next: SignalQuery)=>void 
         <Icon name="filter"/>{expanded?"Hide filters":"Filter signals"}{active>0&&<span className="ui-badge ui-badge--brand ui-badge--plain">{active}</span>}
       </button>
     </div>
-    {expanded&&<form id="ws-signal-filters" onSubmit={apply} className="ui-card">
+    {expanded&&<form method="post" id="ws-signal-filters" onSubmit={apply} className="ui-card">
       <div className="ui-form-grid">
         <label className="ui-field">Instrument<input className="ui-input mono" name="asset" maxLength={32} placeholder="e.g. XAUUSD, BTCUSDT" autoComplete="off"/></label>
         <label className="ui-field">Asset class<select className="ui-select" name="asset_class" defaultValue="">

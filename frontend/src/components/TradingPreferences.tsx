@@ -90,7 +90,7 @@ export function TradingPreferences({ data, onSaved }: { data: Row; onSaved: () =
       <div className="ui-stat"><span>Most signals a day</span><strong>{numberLabel(ceiling,0)}</strong><small>The most your plan allows</small></div>
     </div>
     {!supported&&<p className="ui-feedback ui-feedback--error" role="alert">We couldn&rsquo;t load your plan&rsquo;s limits, so changes are switched off for now. Refresh to try again.</p>}
-    <form className="ui-form" onSubmit={save}>
+    <form method="post" className="ui-form" onSubmit={save}>
       <div className="ui-form-grid">
         <label className="ui-field">Trading style
           <select className="ui-select" value={profile} onChange={event=>setProfile(event.target.value)} disabled={!supported||saving}>

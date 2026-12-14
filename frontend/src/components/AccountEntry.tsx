@@ -147,7 +147,7 @@ export function AccountEntry() {
           : mode === "register" ? "Start your research and paper trading workspace."
           : mode === "telegram" ? "In the SignalRankAI bot send /app or /login_code, then enter the one-time code (or open the link) and choose your web sign-in details."
           : "Sign in to continue where you left off."}</p>
-        <form onSubmit={submit} className="ui-form">
+        <form method="post" onSubmit={submit} className="ui-form">
           {stage==="mfa"?<label className="ui-field">Authenticator code<input className="ui-input mono" name="code" inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={8} required autoFocus /></label>:
           <>
             {mode==="telegram"&&<label className="ui-field">One-time code<input className="ui-input mono" name="token_or_code" autoComplete="one-time-code" required maxLength={256}

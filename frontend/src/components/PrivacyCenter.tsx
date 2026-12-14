@@ -62,7 +62,7 @@ export function PrivacyCenter({onChanged}:{onChanged:()=>void}){
 
     <h3>Request account deletion</h3>
     <p>This opens a support review rather than deleting immediately, so open positions, subscriptions and payments can be settled first. Some records must be kept for reconciliation and security; the review explains which.</p>
-    <form className="ui-form" onSubmit={requestDeletion}>
+    <form method="post" className="ui-form" onSubmit={requestDeletion}>
       <label className="ui-field">Type {PHRASE} to confirm
         <input className="ui-input" type="text" autoComplete="off" spellCheck={false} maxLength={64} value={phrase} onChange={e=>setPhrase(e.target.value)}/>
       </label>

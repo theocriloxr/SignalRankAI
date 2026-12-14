@@ -171,7 +171,7 @@ export function BrokerAccounts({data,onChanged}:{data:Row;onChanged:()=>void}){
               <h2>Freeze this account</h2>
               <p>Stops any new orders going to this account. Open positions stay open.</p>
               {!confirmFreeze?<button type="button" className="ui-btn" onClick={()=>setConfirmFreeze(true)}>Freeze account</button>:
-                <form onSubmit={freeze} className="ui-form">
+                <form method="post" onSubmit={freeze} className="ui-form">
                   <label className="ui-field">Reason for freezing<input className="ui-input" minLength={8} maxLength={256} required value={freezeReason} onChange={e=>setFreezeReason(e.target.value)} placeholder="What's wrong? (no passwords)"/></label>
                   <label className="ui-field">Type FREEZE ACCOUNT to confirm<input className="ui-input" autoComplete="off" required value={freezePhrase} onChange={e=>setFreezePhrase(e.target.value)}/></label>
                   <div className="ui-actions">

@@ -41,7 +41,7 @@ export function SignalFeedback({ signalId }: { signalId: string }) {
   }
 
   return <Card title="Rate this signal" description="Tell us if it was late, wrong or hard to follow. A person reads these; the signal itself stays as it was.">
-    <form className="ui-form" onSubmit={submit}>
+    <form method="post" className="ui-form" onSubmit={submit}>
       <div className="ui-field"><span id="ws-rating-label">Rating</span>
         <div className="ui-segmented" role="group" aria-labelledby="ws-rating-label">
           {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-pressed={rating === value}

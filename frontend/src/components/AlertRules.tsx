@@ -97,7 +97,7 @@ export function AlertRules({data,onChanged}:{data:Row;onChanged:()=>void}){
     <section className="ui-card">
       <h2>New alert</h2>
       <p>Get a message when a price crosses a level, or when a signal arrives or closes.</p>
-      <form className="ui-form" onSubmit={create}>
+      <form method="post" className="ui-form" onSubmit={create}>
         <div className="ui-form-grid">
           <label className="ui-field">Instrument / market symbol
             <input className="ui-input" type="text" maxLength={32} minLength={2} required autoComplete="off" value={asset} onChange={e=>setAsset(e.target.value.toUpperCase())} placeholder="BTCUSDT, XAUUSD…"/>

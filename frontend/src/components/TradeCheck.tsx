@@ -129,7 +129,7 @@ export function TradeCheck({ data, onChanged }: { data: Row; onChanged: () => vo
 
   const ideas = rows(data.ideas);
   return <section className="ws-stack">
-    <form className="ui-card ui-form" onSubmit={submit} aria-label="Check a trade">
+    <form method="post" className="ui-card ui-form" onSubmit={submit} aria-label="Check a trade">
       <div className="ui-form-grid">
         <label className="ui-field">Instrument
           <input className="ui-input" required maxLength={32} autoComplete="off" placeholder="EURUSD, XAUUSD, BTCUSDT…" value={form.asset} onChange={set("asset")}/></label>

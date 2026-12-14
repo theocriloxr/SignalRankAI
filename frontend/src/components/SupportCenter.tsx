@@ -92,7 +92,7 @@ export function SupportCenter({data,onChanged}:{data:Row;onChanged:()=>void}){
               <p>{display(message.message,"Message unavailable")}</p>
             </article>)}
           </div>
-          {detail.ticket.status!=="closed"&&<form className="ui-form" onSubmit={reply}>
+          {detail.ticket.status!=="closed"&&<form method="post" className="ui-form" onSubmit={reply}>
             <label className="ui-field">Reply to this ticket<textarea className="ui-textarea" value={text} onChange={e=>setText(e.target.value)} maxLength={20000} rows={5} required placeholder="What happened, and what did you expect?"/></label>
             <button type="submit" className="ui-btn ui-btn--primary" disabled={saving||!text.trim()}>{saving?"Sending…":"Send reply"}</button>
             <p>Please don&rsquo;t send passwords, API keys, one-time codes or card details here.</p>

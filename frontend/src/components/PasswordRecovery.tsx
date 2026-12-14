@@ -45,9 +45,9 @@ export function PasswordRecovery({ initialToken = "" }: { initialToken?: string 
     <BrandLink/>
     <section className="auth-card" aria-labelledby="recovery-title">
       <div><p className="ui-eyebrow">Account recovery</p>
-        <h2 id="recovery-title">{stage==="request"?"Recover account access":"Choose a new password"}</h2></div>
+        <h1 id="recovery-title">{stage==="request"?"Recover account access":"Choose a new password"}</h1></div>
       <p>Recovery changes sign-in credentials only. Broker connections, risk controls and trading permissions keep their existing verification policies.</p>
-      {!finished&&<form className="ui-form" onSubmit={submit}>
+      {!finished&&<form method="post" className="ui-form" onSubmit={submit}>
         {stage==="request"?<label className="ui-field">Email address<input className="ui-input" type="email" name="email" required autoComplete="email" maxLength={255}/></label>:
         <><PasswordField label="New password" name="password" minLength={10} autoComplete="new-password" showRules/>
           <PasswordField label="Confirm password" name="confirmation" autoComplete="new-password"/></>}

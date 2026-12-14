@@ -82,7 +82,7 @@ export function AccountEmailLink({ kind, token }: {
       {stage==="confirm"&&<button className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" type="button" onClick={consume} disabled={busy}>
         <Icon name="check"/>{busy?"Checking…":isVerification?"Verify email":"Continue securely"}
       </button>}
-      {stage==="mfa"&&<form className="ui-form" onSubmit={verifyMfa}><label className="ui-field">Authenticator code
+      {stage==="mfa"&&<form method="post" className="ui-form" onSubmit={verifyMfa}><label className="ui-field">Authenticator code
         <input className="ui-input mono" name="code" required minLength={6} maxLength={32} autoComplete="one-time-code" inputMode="numeric"/>
       </label><button className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" disabled={busy} type="submit">{busy?"Verifying…":"Verify and sign in"}</button></form>}
       {message&&<p className={stage==="done"?"ui-feedback":"ui-feedback ui-feedback--error"} role="status">{message}</p>}

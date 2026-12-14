@@ -122,7 +122,7 @@ export function PropDashboard({ connectionId }: { connectionId: string }) {
         aria-valuenow={Math.round(Math.min(1, progress) * 100)} aria-label={`Profit target: ${Math.round(progress * 100)}% reached`}>
         <span style={{ width: `${Math.min(100, progress * 100)}%` }}/></span>}
       {finite(target.target_pct) === null && <p className="ui-muted">No profit target set. Enter your firm&apos;s target below to track progress.</p>}
-      <form className="ui-form" onSubmit={save}>
+      <form method="post" className="ui-form" onSubmit={save}>
         <div className="ui-form-grid">
           <label className="ui-field">Starting balance ({currency || "account currency"})<input className="ui-input" inputMode="decimal" value={form.starting} onChange={e => setForm(f => ({ ...f, starting: e.target.value }))} placeholder="e.g. 100000"/></label>
           <label className="ui-field">Profit target (%)<input className="ui-input" inputMode="decimal" value={form.target} onChange={e => setForm(f => ({ ...f, target: e.target.value }))} placeholder="e.g. 8"/></label>

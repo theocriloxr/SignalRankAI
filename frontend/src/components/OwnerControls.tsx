@@ -125,7 +125,7 @@ function ScopedKillSwitches({ owner }: { owner: boolean }) {
                   <button type="button" className="ui-btn" disabled={saving} onClick={() => setReleasing("")}>Cancel</button></span> :
                 <button type="button" className="ui-btn" onClick={() => setReleasing(id)}>Release</button>}</td></tr>;
           })}</tbody></TableWrap>}
-      <form className="ui-form" onSubmit={engage}>
+      <form method="post" className="ui-form" onSubmit={engage}>
         <div className="ui-form-grid">
           <label className="ui-field">Scope<select className="ui-select" value={scope} onChange={e => setScope(e.target.value as Scope)}>
             {SCOPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
@@ -240,7 +240,7 @@ function AccountMergeReview({ owner }: { owner: boolean }) {
           <CountTable label="Rows kept on the archived account" values={plan.kept_on_archived_account} empty="Nothing is held back."/>
           <h3>Never moved</h3>
           <CountTable label="Rows never moved" values={plan.never_moved} empty="No protected records."/>
-          {owner ? <form className="ui-form" onSubmit={apply}>
+          {owner ? <form method="post" className="ui-form" onSubmit={apply}>
             <label className="ui-check"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/>I reviewed this preview and want to merge these accounts</label>
             <label className="ui-field">Type the merge id to confirm<input className="ui-input mono" required autoComplete="off" value={typed} onChange={e => setTyped(e.target.value)}/></label>
             <div className="ui-actions"><button className="ui-btn ui-btn--primary" type="submit" disabled={saving || failed}>{saving ? "Merging…" : "Complete merge"}</button></div>

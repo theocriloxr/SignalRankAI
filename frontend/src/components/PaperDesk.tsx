@@ -168,7 +168,7 @@ export function PaperDesk({ onChanged }:{ onChanged:()=>void }) {
       <section className="ui-card">
         <div><h2>Change the rules</h2></div>
         <p>Fill in only what you want to change. Blank fields keep their current value.</p>
-        <form className="ui-form" onSubmit={updateSettings}>
+        <form method="post" className="ui-form" onSubmit={updateSettings}>
           <div className="ui-form-grid">
             <label className="ui-field">Risk per position (%)<input className="ui-input" type="number" min="0.1" max="10" step="0.1" value={risk} onChange={e=>setRisk(e.target.value)} placeholder={numberLabel(snapshot.risk_pct)} inputMode="decimal"/></label>
             <label className="ui-field">Most positions open at once<input className="ui-input" type="number" min="1" max="100" step="1" value={maxPositions} onChange={e=>setMaxPositions(e.target.value)} placeholder={numberLabel(snapshot.max_open_positions,0)}/></label>
@@ -197,7 +197,7 @@ export function PaperDesk({ onChanged }:{ onChanged:()=>void }) {
           <button type="button" className="ui-btn" onClick={()=>{setAction("reset");setConfirmation("");}}>Reset the paper balance</button>
           <button type="button" className="ui-btn" onClick={()=>{setAction("retry");setConfirmation("");}}>Follow a past signal on paper</button>
         </div>
-        {action&&<form className="ui-confirm" onSubmit={applyDestructive}>
+        {action&&<form method="post" className="ui-confirm" onSubmit={applyDestructive}>
           <h3>{action==="close"?"Close all paper positions":action==="reset"?"Reset your paper balance":"Follow a past signal on paper"}</h3>
           {action==="reset"&&<label className="ui-field">New starting balance<input className="ui-input" required type="number" min="50" max="100000000" step="0.01" inputMode="decimal" value={resetBalance} onChange={e=>setResetBalance(e.target.value)}/></label>}
           {action==="retry"&&<label className="ui-field">Signal reference<input className="ui-input" required minLength={4} maxLength={64} value={signalReference} onChange={e=>setSignalReference(e.target.value)} autoComplete="off"/></label>}

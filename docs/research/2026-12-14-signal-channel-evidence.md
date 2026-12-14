@@ -81,3 +81,28 @@ Changes:
   (the same one `tradingview-ta` already uses for indicators).
 * **CoinGecko:** stays the last-resort crypto candle source. It is aggregated
   across venues, so it is not used for execution quotes.
+
+## ICC + desk call (added 14 Dec 2026)
+
+The owner's ICC Signal Desk rules are ported unchanged in `strategies/icc.py`
+(116/116 identical signals on the desk's 11,939-candle NG 5m fixture) and run
+in the structure-setup family as `ICC + Desk Call`: only in the direction of the
+desk's daily call (`docs/calls.csv`), 5-minute chart, stop beyond the pullback's
+extreme, one take profit at 2R, no new trades Friday 19:00 to Sunday 23:00 UTC.
+
+Evidence on raw ICC (no desk filter) before it went in:
+
+| Source | Trades | Avg R |
+|---|---|---|
+| Desk nightly scan, 13 Dec, stocks (5m, 2R) | 22,212 | -0.17 |
+| Desk nightly scan, forex | 1,952 | -0.06 |
+| Desk nightly scan, futures | 2,366 | +0.02 |
+| OKX crypto 15m, 8 coins, 135 days, no costs | 821 | +0.105 |
+| same, 10 bp round-trip cost | 821 | +0.013 |
+| OKX crypto 1h, 10 bp cost | 571 | -0.030 |
+
+The desk's paper ledgers (9-14 Dec): desk-filtered +0.167R over 51 trades vs
+every signal -0.017R over 214 trades; too few trades to separate from chance.
+So the setup runs shadow-first: desk-agreeing setups are offered under their own
+evidence segment and reach users only once that segment's measured TP1 rate
+beats break-even; disagreeing or stand-down setups stay in shadow for comparison.

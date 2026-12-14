@@ -59,7 +59,7 @@ export function NotificationPreferences(){
     <p>Only the channels you change are saved. Quiet hours and the rest stay as they are.</p>
     {loading&&<p role="status">Loading…</p>}
     {error&&<p role="alert" className="ui-feedback ui-feedback--error">{error}</p>}
-    {current&&<form className="ui-form" onSubmit={submit}>
+    {current&&<form method="post" className="ui-form" onSubmit={submit}>
       <div className="ws-pref-grid">
       {channels.map(c=><label key={c.key} className="ws-pref-row">
         <span><strong>{c.label}</strong><small>Current: {current[c.key]===true?"Enabled":current[c.key]===false?"Disabled":"Not reported"}</small></span>

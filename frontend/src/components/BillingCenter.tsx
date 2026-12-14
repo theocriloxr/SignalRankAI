@@ -150,7 +150,7 @@ function RefundRequest() {
     finally { setBusy(false); }
   }
   return <Card title="Request a refund review" description="This opens a billing ticket about a payment on this account. A person reviews every refund.">
-    <form className="ui-form" onSubmit={submit}>
+    <form method="post" className="ui-form" onSubmit={submit}>
       <label className="ui-field">Payment reference<input className="ui-input mono" name="payment_reference" required minLength={3} maxLength={128} autoComplete="off" /></label>
       <label className="ui-field">Reason<textarea className="ui-textarea" name="reason" required minLength={3} maxLength={4000} rows={4} /></label>
       <div className="ui-actions"><button type="submit" className="ui-btn" disabled={busy}>{busy ? "Submitting…" : "Submit for review"}</button></div>

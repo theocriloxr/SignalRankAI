@@ -29,9 +29,9 @@ export function MagicSignIn() {
   return <main className="auth-solo">
     <BrandLink/>
     <section className="auth-card" aria-labelledby="magic-title">
-      <div><p className="ui-eyebrow">Secure email link</p><h2 id="magic-title">Sign in by email</h2></div>
+      <div><p className="ui-eyebrow">Secure email link</p><h1 id="magic-title">Sign in by email</h1></div>
       <p>Request a one-time sign-in link. No broker permission is changed, and existing MFA remains required.</p>
-      {!done&&<form className="ui-form" onSubmit={submit}><label className="ui-field">Account email address
+      {!done&&<form method="post" className="ui-form" onSubmit={submit}><label className="ui-field">Account email address
         <input className="ui-input" type="email" name="email" autoComplete="email" required maxLength={320}/>
       </label><button type="submit" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" disabled={busy}><Icon name="mail"/>{busy?"Requesting…":"Send sign-in link"}</button></form>}
       {message&&<p className={done?"ui-feedback":"ui-feedback ui-feedback--error"} role="status">{message}</p>}

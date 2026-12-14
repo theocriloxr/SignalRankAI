@@ -107,7 +107,7 @@ export function DemoBrokerConnection({onChanged}:{onChanged:()=>void}){
           aria-pressed={selectedServer===server} onClick={()=>selectServer(server,broker.broker)}>{server}</button>)}</div>
       </div>)}
     </div>}
-    {selectedServer&&<form className="ui-form ui-card ui-card--muted" onSubmit={requestLink}>
+    {selectedServer&&<form method="post" className="ui-form ui-card ui-card--muted" onSubmit={requestLink}>
       <p><strong>Selected:</strong> {brokerName}, server {selectedServer} ({platform.toUpperCase()})</p>
       <label className="ui-field">Account label (optional)
         <input className="ui-input" autoComplete="off" value={label} onChange={e=>setLabel(e.target.value)} maxLength={128} placeholder="Practice account"/>
