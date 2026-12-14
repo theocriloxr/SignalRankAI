@@ -104,6 +104,11 @@ async def _compute() -> dict[str, Any]:
     no_candles = await step("no_candles", (
         "SELECT asset, COUNT(*) FROM decision_log WHERE id > :f AND reason LIKE :pat "
         "GROUP BY 1 ORDER BY 2 DESC LIMIT 20"), {"f": floor, "pat": "no_usable_candles%"})
+    provider_errors = await step("provider_errors", (
+        "SELECT asset, timeframe, CAST(meta->'provider_errors' AS TEXT), COUNT(*) FROM decision_log "
+        "WHERE id > :f AND reason = 'no_usable_candles' AND meta->'provider_errors' IS NOT NULL "
+        "AND jsonb_typeof(meta->'provider_errors') = 'array' GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 25"),
+        {"f": floor})
     decisions = await step("decisions", (
         "SELECT COALESCE(asset,''), decision, "
         "LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90), COUNT(*) "
@@ -122,6 +127,9 @@ async def _compute() -> dict[str, Any]:
         "decision_window_since": oldest_at.isoformat() if oldest_at is not None else None,
         "by_class": summarise(decisions, signals, deliveries),
         "no_usable_candles_by_asset": {str(a): int(n) for a, n in no_candles},
+        "no_candles_provider_errors": [{"asset": a, "timeframe": tf, "errors": str(e)[:300], "n": int(n)}
+                                       for a, tf, e, n in provider_errors],
+        "discovered_strategies": discovered_state(),
         "step_errors": errors,
     }
 
@@ -171,14 +179,77 @@ async def _compute_outcomes() -> dict[str, Any]:
     top = int((head[0][0] if head else 0) or 0)
     low = max(0, top - span)
     rows: list[tuple] = []
+    failed_chunks = 0
     while low < top:
         high = min(top, low + chunk)
-        rows += await _query("outcomes", (
+        try:
+            rows += await _query("outcomes", (
             "SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
-            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r' FROM decision_log "
+            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
+            "CAST(created_at AS DATE) FROM decision_log "
             "WHERE id > :lo AND id <= :hi AND meta->>'actual_outcome' IS NOT NULL"), {"lo": low, "hi": high})
+        except Exception:
+            failed_chunks += 1  # one slow chunk must not discard the rest
         low = high
-    return {"tracked_rows": len(rows), "ids_scanned": span, "by_class": gate_outcomes(rows)}
+    return {"tracked_rows": len(rows), "ids_scanned": span, "failed_chunks": failed_chunks, "by_class": gate_outcomes([r[:8] for r in rows]),
+            "discovered": discovered_forward(rows)}
+
+
+def discovered_forward(rows: list[tuple]) -> dict[str, Any]:
+    """Pure. Forward record of each discovered strategy still in shadow, from its tracked rows.
+
+    ``distinct_days`` matters: a rule that fires on consecutive bars logs overlapping trades
+    with near-identical outcomes, so n alone overstates the evidence.
+    """
+    from engine.expectancy_shadow import realized_r
+    from services.strategy_scorecard import wilson_interval
+
+    per: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if len(row) < 10 or not str(row[1] or "").startswith("discovered_strategy_shadow"):
+            continue
+        asset, _reason, outcome, direction, entry, stop, take_profit, shadow_r, strategy, day = row[:10]
+        try:
+            r = float(shadow_r) if shadow_r not in (None, "") else realized_r(direction, entry, stop, take_profit,
+                                                                              str(outcome or ""))
+        except Exception:
+            r = None
+        if r is None or r != r:
+            continue
+        cell = per.setdefault(f"{str(asset).upper()}|{strategy}", {"class": asset_class(asset), "r": [], "days": set()})
+        cell["r"].append(float(r))
+        cell["days"].add(str(day))
+    out: dict[str, Any] = {}
+    for key, cell in per.items():
+        values = cell["r"]
+        n, wins = len(values), [v for v in values if v > 0]
+        avg_win = sum(wins) / len(wins) if wins else 0.0
+        breakeven = 1.0 / (1.0 + avg_win) if avg_win > 0 else 1.0
+        lower, _ = wilson_interval(len(wins), n, 3.09)
+        out[key] = {"class": cell["class"], "n": n, "distinct_days": len(cell["days"]),
+                    "win_rate": round(len(wins) / n, 4), "mean_r": round(sum(values) / n, 4),
+                    "breakeven": round(breakeven, 4), "win_lower_z309": round(lower, 4)}
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]["n"])[:40])
+
+
+def discovered_state() -> dict[str, Any]:
+    """Mode and spec states of discovered strategies (Redis), for the funnel."""
+    try:
+        import json as _json
+
+        from core.redis_state import state
+        from strategies.discovered import REDIS_KEY, mode
+
+        payload = _json.loads(state.get_sync(REDIS_KEY) or "{}")
+        specs = payload.get("specs") or []
+        states: Counter = Counter()
+        by_class: dict[str, Counter] = defaultdict(Counter)
+        for spec in specs:
+            states[str(spec.get("state"))] += 1
+            by_class[asset_class(str(spec.get("asset") or ""))][str(spec.get("state"))] += 1
+        return {"mode": mode(), "states": dict(states), "by_class": {k: dict(v) for k, v in by_class.items()}}
+    except Exception as exc:
+        return {"error": type(exc).__name__}
 
 
 _OUTCOMES: dict[str, Any] = {}

@@ -67,7 +67,7 @@ def test_compute_runs_on_real_postgres():
 
     out = asyncio.run(run())
     assert set(out) == {"decision_rows", "decision_window_since", "by_class", "step_errors",
-                        "no_usable_candles_by_asset"}
+                        "no_usable_candles_by_asset", "no_candles_provider_errors", "discovered_strategies"}
     assert out["step_errors"] == {}
 
 
@@ -96,3 +96,13 @@ def test_outcomes_and_no_candles_run_on_real_postgres():
     outcomes, funnel = asyncio.run(run())
     assert "by_class" in outcomes and funnel["step_errors"] == {}
     assert isinstance(funnel["no_usable_candles_by_asset"], dict)
+
+
+def test_discovered_forward_counts_distinct_days_and_strategy():
+    rows = [("EURUSD", "discovered_strategy_shadow", "tp1", "long", 1.0, 0.99, "1.02", "1.5", "disc_a", f"2026-12-0{d}")
+            for d in (1, 1, 1, 2)]
+    rows += [("EURUSD", "ml_filter", "sl", "long", 1.0, 0.99, "1.02", None, "x", "2026-12-01")]
+    out = sf.discovered_forward(rows)
+    assert list(out) == ["EURUSD|disc_a"]
+    assert out["EURUSD|disc_a"]["n"] == 4 and out["EURUSD|disc_a"]["distinct_days"] == 2
+    assert sf.discovered_state()["mode"] in {"off", "shadow", "live"} or "error" in sf.discovered_state()
