@@ -422,7 +422,7 @@ class Rules:
 def spec_id(asset: str, tf: str, family: str, params: Mapping[str, Any], direction: str, stop: float,
             target: float, style: str = "swing") -> str:
     raw = json.dumps([asset, tf, family, dict(sorted(params.items())), direction, stop, target, style])
-    return "ds_" + hashlib.sha1(raw.encode()).hexdigest()[:12]
+    return "ds_" + hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:12]
 
 
 def styles_for(tf: str) -> list[str]:

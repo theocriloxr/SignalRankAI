@@ -3768,7 +3768,7 @@ async def _dispatch_vip_signal_webhook_after_receipt(
         if wh_row is None:
             return
         if _vip_webhook_client is None:
-            _vip_webhook_client = httpx.AsyncClient(timeout=8)
+            _vip_webhook_client = httpx.AsyncClient(timeout=8, follow_redirects=False)
         payload = {
             "event": "signal",
             "signal_id": str(signal.get("signal_id") or signal.get("id") or ""),
@@ -3782,13 +3782,24 @@ async def _dispatch_vip_signal_webhook_after_receipt(
             "score": signal.get("score"),
             "ml_probability": signal.get("ml_probability"),
         }
-        headers = {}
+        from services.platform.webhooks import pinned_request, resolve_webhook_destination
+
+        # Re-checked on every send and pinned to the checked address, so a URL
+        # saved before validation existed, or a DNS change, can't reach inside.
+        try:
+            url, addresses = await resolve_webhook_destination(str(wh_row.webhook_url))
+        except (ValueError, OSError) as exc:
+            logger.warning("[vip_webhook] destination refused user=%s reason=%s", telegram_user_id, exc)
+            return
+        request_url, extensions, host_header = pinned_request(url, addresses)
+        headers = dict(host_header)
         if getattr(wh_row, "secret_token", None):
             headers["X-SignalRank-Signature"] = str(wh_row.secret_token)
         response = await _vip_webhook_client.post(
-            str(wh_row.webhook_url),
+            request_url,
             json=payload,
             headers=headers,
+            extensions=extensions,
         )
         if int(response.status_code) >= 400:
             logger.warning(

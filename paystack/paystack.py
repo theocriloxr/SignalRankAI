@@ -42,7 +42,10 @@ def verify_payment(reference, user_id):
         'Authorization': f'Bearer {PAYSTACK_SECRET_KEY}',
         'Content-Type': 'application/json',
     }
-    response: requests.Response = requests.get(PAYSTACK_VERIFY_URL + reference, headers=headers)
+    from urllib.parse import quote
+    response: requests.Response = requests.get(
+        PAYSTACK_VERIFY_URL + quote(str(reference or ""), safe=""), headers=headers, timeout=15
+    )
     if response.status_code == 200:
         data = response.json()
         if data['data']['status'] == 'success':

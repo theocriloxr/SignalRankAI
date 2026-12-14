@@ -144,6 +144,16 @@ def hash_password(password: str) -> str:
     return f"{_PASSWORD_PREFIX}${n}${r}${p}${_b64encode(salt)}${_b64encode(derived)}"
 
 
+_TIMING_DECOY: str | None = None
+
+
+def _timing_decoy_hash() -> str:
+    global _TIMING_DECOY
+    if _TIMING_DECOY is None:
+        _TIMING_DECOY = hash_password(secrets.token_urlsafe(24) + "aA1!")
+    return _TIMING_DECOY
+
+
 def verify_password(password: str, encoded: str) -> bool:
     try:
         prefix, n, r, p, salt, expected = str(encoded).split("$", 5)
@@ -382,7 +392,12 @@ async def authenticate_email_password(session: Any, *, email: str, password: str
             {"email": email_value},
         )
     ).first()
-    if not row or not verify_password(password, str(row[1])):
+    if not row:
+        # Same scrypt work as a real account, so response time does not reveal
+        # which emails are registered.
+        verify_password(password, _timing_decoy_hash())
+        raise AuthenticationError("invalid_credentials")
+    if not verify_password(password, str(row[1])):
         raise AuthenticationError("invalid_credentials")
     if row[2] != "active":
         raise AuthenticationError("account_unavailable")

@@ -7926,6 +7926,18 @@ async def setwebhook_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
 	if (not disable) and not (raw.startswith("https://") or raw.startswith("http://")):
 		await update.message.reply_text("❌ Webhook URL must start with http:// or https://")
 		return
+	if not disable:
+		# Same rules as the website: public HTTPS host, no private or internal address.
+		from services.platform.webhooks import validate_webhook_destination
+		try:
+			raw = await validate_webhook_destination(raw)
+		except (ValueError, OSError) as exc:
+			reason = str(exc) or "invalid_destination"
+			await update.message.reply_text(
+				"❌ That webhook address can't be used (" + reason.replace("webhook_", "").replace("_", " ") + "). "
+				"Use a public https:// endpoint."
+			)
+			return
 	try:
 		from sqlalchemy import select
 		from db.models import User, UserWebhook

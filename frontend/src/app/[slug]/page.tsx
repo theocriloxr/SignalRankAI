@@ -141,6 +141,7 @@ const pages: Record<string, EditorialPage> = {
   },
 };
 
+export const dynamicParams = false;
 export function generateStaticParams() { return Object.keys(pages).map(slug=>({slug})); }
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
   const {slug}=await params;

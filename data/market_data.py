@@ -749,7 +749,11 @@ def get_realtime_price(symbol: str) -> float | None:
 
     # Fallback to Binance public API for symbols like BTCUSDT
     try:
-        resp = requests.get(f"https://api.binance.com/api/v3/ticker/price?symbol={symbol.upper()}")
+        resp = requests.get(
+            "https://api.binance.com/api/v3/ticker/price",
+            params={"symbol": str(symbol).upper()},
+            timeout=10,
+        )
         if resp.status_code == 200:
             data = resp.json()
             price = data.get("price")

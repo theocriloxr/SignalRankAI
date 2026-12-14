@@ -633,8 +633,12 @@ async def metrics(user_id: int = Depends(verify_api_key)):
 
 
 @app.get("/metrics/prometheus")
-async def metrics_prometheus():
-    """Prometheus scrape endpoint for Grafana/Prometheus."""
+async def metrics_prometheus(request: Request):
+    """Prometheus scrape endpoint for Grafana/Prometheus (METRICS_SCRAPE_TOKEN bearer only)."""
+    from core.telemetry import prometheus_scrape_allowed
+
+    if not prometheus_scrape_allowed(request.headers.get("authorization")):
+        return Response(status_code=404)
     return Response(content=prometheus_metrics_text(), media_type=prometheus_content_type())
 
 from db.pg_features import list_delivered_signals_for_user

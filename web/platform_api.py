@@ -812,8 +812,29 @@ def _app_base_url_from_env() -> str:
     return configured
 
 
+_CANONICAL_APP_HOSTS = ("www.signalrank.criloxsolutions.com", "signalrank.criloxsolutions.com")
+
+
 def _app_base_url(request: Request) -> str:
-    return _app_base_url_from_env() or str(request.base_url).rstrip("/")
+    """Base URL for links sent by email (sign-in, reset, verification).
+
+    Configuration wins. The request's Host header is used only for a host we
+    serve: otherwise a forged Host would put the victim's reset token on
+    someone else's site.
+    """
+    configured = _app_base_url_from_env()
+    if configured:
+        return configured
+    host = str(request.url.hostname or "").lower()
+    extra = {h.strip().lower() for h in str(os.getenv("APP_ALLOWED_HOSTS") or "").split(",") if h.strip()}
+    from core.env import runtime_environment_name
+
+    local = runtime_environment_name("dev") not in {"production", "staging"} and host in {
+        "localhost", "127.0.0.1", "testserver", "test"}
+    if host in _CANONICAL_APP_HOSTS or host in extra or local:
+        return str(request.base_url).rstrip("/")
+    logger.warning("[auth_links] untrusted host for email link; using canonical domain")
+    return "https://" + _CANONICAL_APP_HOSTS[0]
 
 
 def _cookie_secure() -> bool:
@@ -1055,16 +1076,29 @@ async def signal_review(signal_id: str, user: dict[str, Any] = Depends(current_u
     """Why this signal worked or failed, what helped, what hurt, and what to change."""
     from ml.trade_review import load_snapshot
 
+    ref = str(signal_id or "").strip()
+    if not ref or len(ref) > 64:
+        raise HTTPException(status_code=422, detail="Invalid signal reference")
     reviews = (await load_snapshot() or {}).get("reviews") or {}
-    review = reviews.get(signal_id)
-    if review is None:
-        async with get_session(label="platform.signal_review", timeout_seconds=5.0) as session:
-            row = (await session.execute(
-                text("SELECT signal_id FROM signals WHERE display_id = :r OR signal_id = :r LIMIT 1"),
-                {"r": signal_id},
-            )).first()
-            await session.rollback()
-        review = reviews.get(str(row[0])) if row else None
+    operator = _platform_operator_authority(user) in {"OWNER", "ADMIN"}
+    async with get_session(label="platform.signal_review", timeout_seconds=5.0) as session:
+        row = (await session.execute(
+            text("SELECT signal_id FROM signals WHERE display_id = :r OR signal_id = :r LIMIT 1"),
+            {"r": ref},
+        )).first()
+        received = operator
+        if row is not None and not operator:
+            # Same rule as the signal page: only a signal this account received.
+            received = (await session.execute(
+                text(
+                    "SELECT 1 FROM signal_deliveries WHERE user_id=:uid AND sent_ok=TRUE AND signal_id=:sid "
+                    "UNION ALL SELECT 1 FROM notification_events WHERE user_id=:uid AND event_type='signal' "
+                    "AND channel_data->>'signal_id'=:sid LIMIT 1"
+                ),
+                {"uid": int(user["id"]), "sid": str(row[0])},
+            )).first() is not None
+        await session.rollback()
+    review = reviews.get(str(row[0])) if row is not None and received else None
     if review is None:
         raise HTTPException(status_code=404, detail="No review yet: reviews are written once a trade resolves.")
     return review

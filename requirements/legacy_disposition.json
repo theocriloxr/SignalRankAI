@@ -1,5 +1,5 @@
 {
-  "file_count": 2836,
+  "file_count": 2841,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3539,11 +3539,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 293,
+      "line_count": 312,
       "path": "core/telemetry.py",
       "reason": "production/build source",
-      "sha256": "d69ea326bb456fa1eb5b9ab10350a951c6db9cd7d30d83dfb996a294dca37b3f",
-      "size_bytes": 10941
+      "sha256": "9b411ee1c0895b52debc6927b233904249ffcab7ec085ad7a37642c1ba1b365f",
+      "size_bytes": 11664
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4019,11 +4019,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1572,
+      "line_count": 1576,
       "path": "data/market_data.py",
       "reason": "production/build source",
-      "sha256": "5107152d3eba4c831e2cb94aa2be2b21c209d27cecf60d26bca14b23c2a586be",
-      "size_bytes": 62532
+      "sha256": "3dfa443b2581953232e5c475a8b7d2851e8c369ddd7990c5d0d2335817356cf7",
+      "size_bytes": 62606
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12166,7 +12166,7 @@
       "line_count": 6633,
       "path": "frontend/package-lock.json",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "3464450c1781ad541f679f4bc47e64503638f637715391167f9deed56ea519c5",
+      "sha256": "b7766383ca602ea1e6e57adbdb7d39764045634bf7a484cd7bc891c51427ee62",
       "size_bytes": 230320
     },
     {
@@ -12174,8 +12174,8 @@
       "line_count": 42,
       "path": "frontend/package.json",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "b4c635462221d934dc9d499d8562d2064a3b836429757575a74413e0d7dc24f1",
-      "size_bytes": 1655
+      "sha256": "17dd85dd5960ff9779fada486fedda80fd98974f49af84898a0e6bd939d2aa92",
+      "size_bytes": 1685
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12307,6 +12307,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 25,
+      "path": "frontend/scripts/known-routes.test.mjs",
+      "reason": "repository asset explicitly retained; no generated-state signature detected",
+      "sha256": "448c680c776e834cf97e3cdd66765b5591800b72c001968a001f5fbd2f5f0310",
+      "size_bytes": 1602
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 38,
       "path": "frontend/scripts/owner-controls.test.mjs",
       "reason": "repository asset explicitly retained; no generated-state signature detected",
@@ -12371,11 +12379,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 155,
+      "line_count": 156,
       "path": "frontend/src/app/[slug]/page.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "ab25f9909e183e68c515fb32068780dc6f78fc82540d1384c7d8e32fa9e0cbfc",
-      "size_bytes": 15338
+      "sha256": "facf422361b47c813f1f3db4a4e6f01787457d55478e31c0801d4aff9fcd7ad9",
+      "size_bytes": 15374
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12955,6 +12963,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 37,
+      "path": "frontend/src/lib/known-routes.ts",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "2113e6778a26cbdd314ddbe4889d5c0146da854df4fcf31f591f6d5af4e7abf6",
+      "size_bytes": 1944
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 75,
       "path": "frontend/src/lib/platform-proxy.ts",
       "reason": "configuration, data, or product asset retained",
@@ -13011,11 +13027,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 45,
+      "line_count": 51,
       "path": "frontend/src/proxy.ts",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "66673f9f8662d0f2f0d82934c42c736ab74de3a30665524707cf46a4907cd559",
-      "size_bytes": 2377
+      "sha256": "8a56f918d7d466549718e1530472df789b67e635d5d93ca1b197cc973f420b86",
+      "size_bytes": 2784
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13446,8 +13462,8 @@
       "line_count": 736,
       "path": "ml/strategy_discovery.py",
       "reason": "production/build source",
-      "sha256": "43e78b44579635d22bb629529f39f653d8d15138b0e52f6c8bb77b03f4b39e4a",
-      "size_bytes": 33443
+      "sha256": "f144e7b5827068d26a4c8a09560b866a511ef9e5239d5824e4f501e25974aab3",
+      "size_bytes": 33466
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13835,11 +13851,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 216,
+      "line_count": 219,
       "path": "paystack/paystack.py",
       "reason": "production/build source",
-      "sha256": "9966f57f997256fddf3e98c6254ffb42e349c62c4cc1949ffa15f15ad784b589",
-      "size_bytes": 10238
+      "sha256": "dd16d2510ee3be384ed6db993d7c47752f6a3e7bfeee2d611974bb20c9ba526d",
+      "size_bytes": 10326
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14379,11 +14395,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3946,
+      "line_count": 3950,
       "path": "railway_main.py",
       "reason": "production/build source",
-      "sha256": "9b260cb4ba79c524b516326fbd4f79503c4101a795256f437a03e358470c3303",
-      "size_bytes": 178149
+      "sha256": "ba62824f2ae4ee032bc529ccd4a20fc5d0be7a1d428cb4a034dae9a639eb6bc8",
+      "size_bytes": 178388
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14454,15 +14470,15 @@
       "line_count": 153,
       "path": "requirements.lock",
       "reason": "repository asset explicitly retained; no generated-state signature detected",
-      "sha256": "cbdcdc3d2e149e1c393599d8839c96634363a1489335c529d3f3285bc313efe2",
-      "size_bytes": 3516
+      "sha256": "1361279c42b2b98ffe7b53d8f5f0e141693dc7591321744b0c846d0da9ad7e1e",
+      "size_bytes": 3517
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 53,
       "path": "requirements.txt",
       "reason": "production/build source",
-      "sha256": "31394cdb4421151d9b7f27296cd721fd759b879d786e4b2443adb7d06d7a3839",
+      "sha256": "51db7898fcc49336a696375bf5d767a5f1749228ec0666c60bc8bdc2ad9e132e",
       "size_bytes": 1181
     },
     {
@@ -14486,7 +14502,7 @@
       "line_count": 300,
       "path": "requirements/callback_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "e395d0b3812be91d6a56da4b50531ceedaf9c53875578a1c7e9d3959f9f6ea2f",
+      "sha256": "79d472b1864fadef7ebe1bf2510243f087ecf9729f623da8257ce1c231e4780d",
       "size_bytes": 10320
     },
     {
@@ -14494,7 +14510,7 @@
       "line_count": 3321,
       "path": "requirements/command_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "bcf591b630dd7c36d81ae0c1dc6736e09c565887bf5f2479649b607b88603ea1",
+      "sha256": "b73d7b212d87130001fc469072d5a5ccfaaff52a653063bac371697c16284d0f",
       "size_bytes": 101341
     },
     {
@@ -14515,11 +14531,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17124,
+      "line_count": 17144,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "b49927eece40a6ce46b532ef9c7c19082d16c13bcc7f64f7f6cdfa43faa51dc2",
-      "size_bytes": 499179
+      "sha256": "0332a5fd50bebfe6f5084f69c59b39c1805b9b6c0be8beda95749e63ab474968",
+      "size_bytes": 499673
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -16451,11 +16467,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1560,
+      "line_count": 1575,
       "path": "services/platform/identity.py",
       "reason": "production/build source",
-      "sha256": "51a4383c93e036868a57b631aa6c320041e7f88e715f2b6bc3c5d41f062d45b2",
-      "size_bytes": 63797
+      "sha256": "b865f21ffa5e12f48b8d934889c4aa728d2cc0ab1c7b85ef62a3ce82d4dd1b24",
+      "size_bytes": 64257
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16803,11 +16819,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 10817,
+      "line_count": 10828,
       "path": "signalrank_telegram/bot.py",
       "reason": "production/build source",
-      "sha256": "247140151557935073456f7764477f34a8afce0a45a766662f2c4b66ebc7017b",
-      "size_bytes": 519004
+      "sha256": "66659a834efee2dfc0816715f1eebaae552b72b4a427ffd60c4c366a40cebdae",
+      "size_bytes": 519665
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16859,11 +16875,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 8753,
+      "line_count": 8765,
       "path": "signalrank_telegram/commands.py",
       "reason": "production/build source",
-      "sha256": "82a98efda77ffa9b04508211d66b8a177d158c344c6b989da94fb3299106a7c2",
-      "size_bytes": 337148
+      "sha256": "b4d01dd7d5ffd70ac7cb97339172e98fd08eaaee71a365473a659815c31d7b16",
+      "size_bytes": 337653
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19075,6 +19091,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 23,
+      "path": "tests/test_email_link_host_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "30e3b0c72afaf1a772486f48ddff9e8f2ada066fc87d294d6691bb8f798c8ae5",
+      "size_bytes": 1125
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 135,
       "path": "tests/test_email_outbox_sending_lease_20261103.py",
       "reason": "automated test evidence",
@@ -19568,6 +19592,14 @@
       "reason": "automated test evidence",
       "sha256": "feadd00274e388e3356a44ccc386a09f91c4365bfe201f66f3e46de8a2734988",
       "size_bytes": 4363
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 38,
+      "path": "tests/test_login_timing_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "05e0022985fa6773a9bb04e59eb664451c8057b8f1e90b5e9931304ba90cd2a3",
+      "size_bytes": 1250
     },
     {
       "disposition": "TEST_ONLY",
@@ -21643,11 +21675,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 58,
+      "line_count": 70,
       "path": "tests/test_telemetry.py",
       "reason": "automated test evidence",
-      "sha256": "d0136e1a01c80745d4862702efb7db3ac841e5755d1883b3b0446385e80ccf53",
-      "size_bytes": 1743
+      "sha256": "7697d626126eccacb9396ed2e85ee58fc2cc5a49294b487debf022dd0a0ad6b7",
+      "size_bytes": 2352
     },
     {
       "disposition": "TEST_ONLY",
@@ -22131,6 +22163,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 66,
+      "path": "tests/test_vip_webhook_ssrf_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "74400919b717534d7d5e542855fd95c394dafe4cfd4c26e39a7fe9199e864acb",
+      "size_bytes": 2373
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 60,
       "path": "tests/test_volatility_strategy_levels_20261103.py",
       "reason": "automated test evidence",
@@ -22467,19 +22507,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1420,
+      "line_count": 1424,
       "path": "web/app.py",
       "reason": "production/build source",
-      "sha256": "f556bb24a4375a92cb51bed081eee73a3db68ae7751f160c7107d5aaa4fdc76f",
-      "size_bytes": 55624
+      "sha256": "a7146de4564c7f9a3d194760e5b3ffbacdec1ea447bdd6d294cfd7e409bf3f44",
+      "size_bytes": 55850
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7733,
+      "line_count": 7767,
       "path": "web/platform_api.py",
       "reason": "production/build source",
-      "sha256": "8323f2ad7b40e65a5c798fc783cbe10939b5d6602ef86a0fc053991e5ce6dc3e",
-      "size_bytes": 325513
+      "sha256": "c3f7378f3569e27a71ba83b5747eec81d54bfa1720471ab8a126d2e9a599841a",
+      "size_bytes": 327267
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -22703,7 +22743,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
-    "PRESERVE_BEHAVIOUR": 1443,
-    "TEST_ONLY": 509
+    "PRESERVE_BEHAVIOUR": 1445,
+    "TEST_ONLY": 512
   }
 }

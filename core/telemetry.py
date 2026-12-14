@@ -115,6 +115,25 @@ def prometheus_metrics_text() -> str:
     return generate_latest().decode("utf-8", errors="replace")
 
 
+def prometheus_scrape_allowed(authorization: str | None) -> bool:
+    """Metrics are served only to a scraper holding METRICS_SCRAPE_TOKEN.
+
+    Request routes, latencies and process details help an attacker map the
+    service, and every request reaches the backend through the proxies, so the
+    peer address cannot tell a scraper from the public. No token: no metrics.
+    """
+    import hmac
+    import os
+
+    expected = (os.getenv("METRICS_SCRAPE_TOKEN") or "").strip()
+    if len(expected) < 16:
+        return False
+    supplied = str(authorization or "")
+    if supplied.lower().startswith("bearer "):
+        supplied = supplied[7:]
+    return hmac.compare_digest(supplied.strip().encode(), expected.encode())
+
+
 def prometheus_content_type() -> str:
     return CONTENT_TYPE_LATEST
 

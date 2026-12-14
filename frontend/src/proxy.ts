@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { backendOwnsPath, workspaceMode } from "./lib/server-origin";
+import { isUnknownPagePath } from "./lib/known-routes.ts";
 
 export function proxy(request: NextRequest) {
   // The app defines no Server Actions. Requests carrying the action header are
@@ -19,6 +20,7 @@ export function proxy(request: NextRequest) {
     }
     return response;
   }
+  const unknownPage = isUnknownPagePath(request.nextUrl.pathname);
   const nonce = randomBytes(24).toString("base64");
   const development = process.env.NODE_ENV === "development";
   const policy = [
@@ -33,7 +35,11 @@ export function proxy(request: NextRequest) {
   // Always replace incoming nonce/CSP headers; a caller cannot choose our trust token.
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Unknown addresses render the not-found page with a real 404 status.
+  const response = unknownPage
+    ? NextResponse.rewrite(new URL("/_unknown-page", request.url), { request: { headers: requestHeaders }, status: 404 })
+    : NextResponse.next({ request: { headers: requestHeaders } });
+  if (unknownPage) response.headers.set("X-Robots-Tag", "noindex");
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   return response;
