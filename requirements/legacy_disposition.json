@@ -14542,7 +14542,7 @@
       "line_count": 17157,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "10ca0033f4c9d755fd0bfada6bcfb60048f39e8cacb9a5a7ce1c0f36074d7878",
+      "sha256": "8ebdaa3e474f35f353c17c36da5b77a6bb4dcc772d99656734eb06479abca95d",
       "size_bytes": 500048
     },
     {
@@ -17091,11 +17091,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1380,
+      "line_count": 1392,
       "path": "signalrank_telegram/tier_signal_formatter.py",
       "reason": "production/build source",
-      "sha256": "e8ab034d05050d01ac8c9f491000dde6c9595687b17e33132fb3c7a2f5fb416e",
-      "size_bytes": 55285
+      "sha256": "524cb308e975778a61206c0aa55f010c6ec556cf093b48352ddbe686e88251e1",
+      "size_bytes": 55920
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19723,11 +19723,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 82,
+      "line_count": 95,
       "path": "tests/test_message_templates_20261214.py",
       "reason": "automated test evidence",
-      "sha256": "585c99c445d7c68dcc7750622b670e8769098dada19d3d76a07542a66fb4e23d",
-      "size_bytes": 4097
+      "sha256": "e9f2f51bb9d0b56737026f699808f882523584daf87b77873083c3397720a8b5",
+      "size_bytes": 4892
     },
     {
       "disposition": "TEST_ONLY",

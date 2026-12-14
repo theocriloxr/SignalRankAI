@@ -852,6 +852,11 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
     # Only the targets the signal really carries: these are the levels the
     # lifecycle tracker follows and the ledger books (see _plan_math_lines).
     tp_levels = _real_tp_levels(signal, signal.get("take_profit") or signal.get("tp_levels"))
+    # Premium shows TP1 and TP2 only. Every figure below (R/R, move to target, plan
+    # result, distances) is computed from this list, so TP3 cannot be inferred
+    # from the card (14 Dec 2026: the TP3 distance and R/R were still shown).
+    hidden_runner = len(tp_levels) > 2
+    tp_levels = tp_levels[:2]
     rr_calc = _compute_rr(entry, sl, tp_levels[-1] if tp_levels else None)
     expected_profit = _expected_move_pct(entry, tp_levels[-1] if tp_levels else None, signal.get("direction", "long"))
     expected_loss = _expected_move_pct(entry, sl, "short" if str(signal.get("direction", "long")).lower() in ("long", "buy") else "long")
@@ -968,6 +973,13 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
         "No outcome is guaranteed. /upgrade</i>",
     ]
 
+    if hidden_runner:
+        lines = [
+            "ℹ️ After TP2 the remaining share runs to a third target shown on VIP cards; "
+            "the stop stays at entry, so it cannot turn into a loss."
+            if str(line).startswith("ℹ️ After TP2 the remaining") else line
+            for line in lines
+        ]
     return "\n".join(_levels_first(lines))
 
 

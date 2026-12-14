@@ -3265,7 +3265,7 @@
       "name": "CORNIX_BLOCK_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/tier_signal_formatter.py:1270"
+        "signalrank_telegram/tier_signal_formatter.py:1282"
       ],
       "required_by_code": true,
       "sensitive": false

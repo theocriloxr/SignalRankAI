@@ -80,3 +80,16 @@ def test_outcome_times_are_human_readable():
 
     assert bot._human_utc("2026-12-07T15:38:36.197699") == "07 Dec 15:38 UTC"
     assert bot._human_utc("unknown") == "unknown"
+
+
+def test_premium_card_does_not_reveal_tp3():
+    from signalrank_telegram.formatter import format_signal
+
+    signal = {"signal_id": "s-1", "asset": "BTCUSDT", "direction": "long", "timeframe": "1h", "entry": 76543.21,
+              "stop_loss": 75000.5, "take_profit": [78000, 80000.75, 82000], "score": 90, "strategy_name": "ADX Trend"}
+    card = format_signal(dict(signal), user_tier="premium", display_tier="premium")
+    assert "82,000" not in card and "82000" not in card
+    assert "TP3 1:" not in card and "TP3 +" not in card and "✅ TP3" not in card and "5,456.8" not in card and "+7.13%" not in card
+    assert "third target shown on VIP cards" in card
+    vip = format_signal(dict(signal), user_tier="vip", display_tier="vip")
+    assert "82,000.00" in vip and "TP3 1:3.5" in vip
