@@ -63,6 +63,15 @@ def test_historical_windows_remain_valid_at_their_observation_time():
     assert evaluate_candle_freshness(historical, interval_seconds=300, now_epoch=NOW - 86400)["fresh"]
 
 
+@pytest.fixture(autouse=True)
+def _independent_provider_history():
+    # Each scenario is a fresh process: repeated unusable answers from the same
+    # provider are remembered (14 Dec 2026), so earlier cases must not leak in.
+    fetcher._SYMBOL_MISSES.clear()
+    yield
+    fetcher._SYMBOL_MISSES.clear()
+
+
 @pytest.mark.parametrize("asynchronous", [False, True])
 @pytest.mark.parametrize("failure", ["stale", "future", "invalid"])
 def test_invalid_first_provider_falls_back_to_fresh_provider(monkeypatch, asynchronous, failure):

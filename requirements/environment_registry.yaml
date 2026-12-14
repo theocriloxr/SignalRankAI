@@ -1212,7 +1212,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:62",
-        "data/fetcher.py:2441",
+        "data/fetcher.py:2474",
         "data/providers.py:1098",
         "data/providers.py:982",
         "data/startup_selfcheck.py:137"
@@ -2664,7 +2664,7 @@
       "name": "CANDLE_CACHE_PRUNE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:564"
+        "data/fetcher.py:597"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2674,7 +2674,7 @@
       "name": "CANDLE_FORWARD_FILL_TTL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:571"
+        "data/fetcher.py:604"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2684,7 +2684,7 @@
       "name": "CANDLE_REQUEST_CACHE_TTL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1142"
+        "data/fetcher.py:1175"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3342,7 +3342,7 @@
         "data/connectors/cryptocompare_adapter.py:106",
         "data/connectors/cryptocompare_adapter.py:32",
         "data/cryptocompare_ws.py:69",
-        "data/fetcher.py:2217",
+        "data/fetcher.py:2250",
         "data/get_live_price.py:258",
         "data/get_live_price.py:591",
         "data/pair_discovery.py:388",
@@ -3376,7 +3376,7 @@
       "name": "CRYPTO_DATA_PROVIDER",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:2311",
+        "data/fetcher.py:2344",
         "data/pair_discovery.py:1271",
         "data/pair_discovery.py:353",
         "data/pair_discovery.py:805",
@@ -4392,7 +4392,7 @@
       "name": "DEGRADED_MODE_MIN_CANDLES",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:854"
+        "data/fetcher.py:887"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6901,7 +6901,7 @@
       "name": "INDEX_CLOSE_UTC",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1994"
+        "data/fetcher.py:2027"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6911,7 +6911,7 @@
       "name": "INDEX_DAILY_BREAK_UTC",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:2014"
+        "data/fetcher.py:2047"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6941,7 +6941,7 @@
       "name": "INDEX_MARKET_MODE",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1984",
+        "data/fetcher.py:2017",
         "data/market_hours.py:266"
       ],
       "required_by_code": true,
@@ -6952,7 +6952,7 @@
       "name": "INDEX_OPEN_UTC",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1993"
+        "data/fetcher.py:2026"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7517,7 +7517,7 @@
       "name": "MARKET_PROVIDER_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:2841"
+        "data/fetcher.py:2874"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9599,7 +9599,7 @@
       "name": "OHLC_INFLIGHT_WAIT_TIMEOUT_SECONDS",
       "production_example_default": "25",
       "read_locations": [
-        "data/fetcher.py:526"
+        "data/fetcher.py:559"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12268,7 +12268,7 @@
       "name": "PROVIDER_OUTAGE_ALERT_INTERVAL_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:587"
+        "data/fetcher.py:620"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12278,7 +12278,7 @@
       "name": "PROVIDER_OUTAGE_ALERT_OPTIONAL",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:618"
+        "data/fetcher.py:651"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12288,7 +12288,7 @@
       "name": "PROVIDER_OUTAGE_ALERT_SCHEDULE_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:595"
+        "data/fetcher.py:628"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12298,7 +12298,7 @@
       "name": "PROVIDER_OUTAGE_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:579"
+        "data/fetcher.py:612"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12308,7 +12308,7 @@
       "name": "PROVIDER_OUTAGE_OPTIONAL_PROVIDERS",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:610"
+        "data/fetcher.py:643"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15282,8 +15282,8 @@
       "name": "STOCK_CLOSE_UTC",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1994",
-        "data/fetcher.py:2071"
+        "data/fetcher.py:2027",
+        "data/fetcher.py:2104"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15313,8 +15313,8 @@
       "name": "STOCK_OPEN_UTC",
       "production_example_default": null,
       "read_locations": [
-        "data/fetcher.py:1993",
-        "data/fetcher.py:2070"
+        "data/fetcher.py:2026",
+        "data/fetcher.py:2103"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15497,7 +15497,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:37",
-        "data/fetcher.py:2118",
+        "data/fetcher.py:2151",
         "engine/admin_pulse.py:1010",
         "engine/admin_pulse.py:802",
         "engine/core.py:1929",

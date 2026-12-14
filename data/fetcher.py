@@ -362,6 +362,36 @@ def _provider_skips_symbol(provider_name: str, asset: str) -> bool:
     return count >= limit
 
 
+def _timeframe_miss_asset(asset: str, timeframe: str) -> str:
+    return f"{str(asset or '').upper().strip()}@{str(timeframe or '').strip().lower()}"
+
+
+def _record_unusable_answer(provider_name: str, asset: str, timeframe: str, candles: list | None) -> None:
+    """Count a provider answer that cannot be used for this asset and timeframe.
+
+    Production, 14 Dec 2026: Coinbase answered BTCUSDT/ETHUSDT/DOGEUSDT 15m and 1h
+    with 200 stale candles every cycle (its USDT books are thin and it omits
+    bars without trades). Only *empty* answers counted as misses, so Coinbase
+    kept one of the two attempts and ``no_usable_candles`` rejected ~3,000
+    crypto candidates a day while OKX/Bybit/Kraken were never reached.
+    """
+    if not candles:
+        _record_symbol_miss(provider_name, asset)
+    else:
+        _record_symbol_miss(provider_name, _timeframe_miss_asset(asset, timeframe))
+
+
+def _clear_unusable_answers(provider_name: str, asset: str, timeframe: str) -> None:
+    _clear_symbol_miss(provider_name, asset)
+    _clear_symbol_miss(provider_name, _timeframe_miss_asset(asset, timeframe))
+
+
+def _provider_skips_request(provider_name: str, asset: str, timeframe: str) -> bool:
+    return _provider_skips_symbol(provider_name, asset) or (
+        bool(timeframe) and _provider_skips_symbol(provider_name, _timeframe_miss_asset(asset, timeframe))
+    )
+
+
 def _provider_cooling_down(provider_name: str) -> bool:
     """True while a provider is in a recorded rate-limit cooldown.
 
@@ -385,6 +415,7 @@ def _ordered_provider_candidates(providers: list[tuple[str, object]], *, asset_k
     candidates = [item for item in providers if not timeframe or _provider_timeframe_eligible(item[0], timeframe)]
     candidates = [item for item in candidates if _provider_supports_symbol(item[0], asset)]
     candidates = [item for item in candidates if not _provider_cooling_down(item[0])] or candidates
+    candidates = [item for item in candidates if not _provider_skips_request(item[0], asset, timeframe)] or candidates
     healthy = candidates if strict_order else [item for item in candidates if provider_is_healthy(item[0])]
     degraded = [] if strict_order else [item for item in candidates if not provider_is_healthy(item[0])]
     ordered: list[tuple[str, object]] = []
@@ -463,6 +494,7 @@ def _try_provider_chain(
             if not rejection_reason:
                 mark_provider_result(provider_name, True, latency_ms=latency_ms)
                 _set_last_provider_used(asset, timeframe, provider_name)
+                _clear_unusable_answers(provider_name, asset, timeframe)
                 logger.info(
                     "[ohlc_request_completed] provider=%s asset=%s timeframe=%s candles=%s latency_ms=%s",
                     provider_name,
@@ -473,6 +505,7 @@ def _try_provider_chain(
                 )
                 return candles
             mark_provider_capability_miss(provider_name, latency_ms=latency_ms)
+            _record_unusable_answer(provider_name, asset, timeframe, candles)
             reason = _provider_failure_reason(
                 provider_name,
                 rejection_reason,
@@ -2820,7 +2853,7 @@ async def async_get_candles(asset, timeframe):
         ordered_provs = [p for p in ordered_provs if _provider_supports_symbol(p[0], asset)]
         # Nor may one that is in a recorded rate-limit cooldown (it would return nothing).
         ordered_provs = [p for p in ordered_provs if not _provider_cooling_down(p[0])] or ordered_provs
-        ordered_provs = [p for p in ordered_provs if not _provider_skips_symbol(p[0], asset)] or ordered_provs
+        ordered_provs = [p for p in ordered_provs if not _provider_skips_request(p[0], asset, timeframe)] or ordered_provs
         ordered_provs = ordered_provs[: _max_provider_attempts(asset_type)]
 
         if str(asset_type or "").lower().strip() == "crypto":
@@ -2879,14 +2912,13 @@ async def async_get_candles(asset, timeframe):
                 if not rejection_reason:
                     mark_provider_result(provider_name, True, latency_ms=_latency_ms)
                     _set_last_provider_used(asset, timeframe, provider_name)
-                    _clear_symbol_miss(provider_name, asset)
+                    _clear_unusable_answers(provider_name, asset, timeframe)
                     logger.info(
                         f"[data][async] provider={provider_name} symbol={asset} tf={timeframe} candles={len(candles)} latency_ms={_latency_ms}"
                     )
                     return candles
                 else:
-                    if not candles:
-                        _record_symbol_miss(provider_name, asset)
+                    _record_unusable_answer(provider_name, asset, timeframe, candles)
                     mark_provider_capability_miss(provider_name, latency_ms=_latency_ms)
                     reason = _provider_failure_reason(
                         provider_name,

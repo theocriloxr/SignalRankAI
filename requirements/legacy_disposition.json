@@ -1,5 +1,5 @@
 {
-  "file_count": 2842,
+  "file_count": 2844,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3971,11 +3971,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 2918,
+      "line_count": 2950,
       "path": "data/fetcher.py",
       "reason": "production/build source",
-      "sha256": "e49e4e6a52a4cd2822687cccb2edb3374059d81d24b9cf0270dc34e271652407",
-      "size_bytes": 111934
+      "sha256": "6bc427b6e18eebae12b3e8395adfcc467f518708c71b7996d5bc748def1532d5",
+      "size_bytes": 113587
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13707,11 +13707,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 401,
+      "line_count": 408,
       "path": "observability/owner_alerts.py",
       "reason": "production/build source",
-      "sha256": "250b4ec6b93c135237bf1ec5346b54f2cf1ede7aaf31d049c16e4cc092866431",
-      "size_bytes": 18455
+      "sha256": "1d1cf6f83001347ac0fc87e84106010fb18245da82b4c19d954846c88c7e92a9",
+      "size_bytes": 19016
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14534,7 +14534,7 @@
       "line_count": 17144,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "c40aed05c45faac5ee63a981370987a4c9f380e7455709ee78dc1477687941b4",
+      "sha256": "a3127cb20b620a381696289e32116a88db6a4fb957b5fba7c14e1c7fdf0afeef",
       "size_bytes": 499673
     },
     {
@@ -19043,6 +19043,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 97,
+      "path": "tests/test_drought_alert_blockers_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "12e04bc92370ce4865e08dc8e2259a5030d909c23337f70197ab4ee9c082277e",
+      "size_bytes": 4347
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 84,
       "path": "tests/test_dynamic_sizing_fail_closed.py",
       "reason": "automated test evidence",
@@ -19539,11 +19547,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 132,
+      "line_count": 141,
       "path": "tests/test_live_candle_freshness.py",
       "reason": "automated test evidence",
-      "sha256": "0c5f077feb2adffd39ec8d25e363ad0a16f70349a0c23678e6976368c94e7678",
-      "size_bytes": 6224
+      "sha256": "f02cb519a482da2d85a9c29fc7c288692699d3edb7aac3cf0ec48e32ce99bff9",
+      "size_bytes": 6533
     },
     {
       "disposition": "TEST_ONLY",
@@ -21491,6 +21499,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 78,
+      "path": "tests/test_stale_provider_skip_20261214.py",
+      "reason": "automated test evidence",
+      "sha256": "b47e370037a83061689d802a5dbd17b11b87151566f5d3b04c848ebebaff8669",
+      "size_bytes": 3361
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 291,
       "path": "tests/test_stale_tick_label_correction_20261106.py",
       "reason": "automated test evidence",
@@ -22752,6 +22768,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 883,
     "PRESERVE_BEHAVIOUR": 1445,
-    "TEST_ONLY": 513
+    "TEST_ONLY": 515
   }
 }

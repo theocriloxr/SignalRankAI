@@ -263,6 +263,11 @@ async def signal_drought_finding() -> dict[str, Any] | None:
                     "SELECT LEFT(REGEXP_REPLACE(COALESCE(reason, decision), '[0-9]+([.][0-9]+)?', 'N', 'g'), 90) AS r, "
                     "COUNT(*) AS n FROM decision_log "
                     "WHERE id > :floor AND decision <> 'issued' "
+                    # Advisory ML verdicts and challenger shadow rows are logged as
+                    # rejections but block nothing; counting them made the alert
+                    # name the ML filter for a 131 h drought (14 Dec 2026).
+                    "AND COALESCE(reason, '') NOT IN ('candidate_shadow_observation') "
+                    "AND COALESCE(meta ->> 'ml_gate_mode', '') <> 'advisory' "
                     "GROUP BY 1 ORDER BY 2 DESC LIMIT 3"
                 ),
                 {"floor": max(0, int(newest_id) - window_rows)},
@@ -347,7 +352,9 @@ def ml_stale_finding(*, force: bool = False) -> dict[str, Any] | None:
 def ml_stale_alert(finding: dict[str, Any], *, post: Callable[[str, int, str], bool] | None = None) -> int:
     text = (f"🧠 ML model is stale: the champion was trained {finding.get('champion_age_days')} days ago "
             f"({finding.get('champion_trained_at')}). Why it was not replaced: {finding.get('why_not_replaced')}.")
-    return send_owner_alert("ml_model_stale", {"why": str(finding.get("why_not_replaced"))[:80]}, text,
+    # One alert per champion per day: the "why" text changes between training
+    # attempts, which re-sent the alert several times a day (Dec 2026).
+    return send_owner_alert("ml_model_stale", {"champion": str(finding.get("champion_trained_at"))}, text,
                             ttl_seconds=24 * 3600, post=post)
 
 
