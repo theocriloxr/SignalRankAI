@@ -1180,6 +1180,42 @@ async def redis_state_queue_diagnostics(report: Report, *, url: str) -> None:
         await client.aclose()
 
 
+def _deployment_release() -> str:
+    return str(_value("RAILWAY_GIT_COMMIT_SHA", "GIT_COMMIT_SHA", "SOURCE_COMMIT") or "").strip()[:12]
+
+
+async def _claim_send_test_once() -> tuple[bool, str]:
+    """Allow the Telegram delivery probe once per release (15 Dec 2026).
+
+    ``DEPLOYMENT_TELEGRAM_SEND_TEST`` stayed on in production, so every diagnostics run
+    posted "Deployment check: Telegram delivery works" to the owner. The probe still
+    proves delivery after each release; repeats of the same release are skipped through
+    an atomic Redis SET NX, the same rule as the startup "bot ready" notice. Without a
+    known release or a reachable Redis the probe is sent, as before.
+    """
+    release = _deployment_release()
+    if not release:
+        return True, "release_unknown"
+    if _truthy("DEPLOYMENT_TELEGRAM_SEND_TEST_EVERY_RUN", False):
+        return True, "every_run"
+    url = _value("STATE_REDIS_URL", "REDIS_URL")
+    if not url:
+        return True, "redis_unconfigured"
+    environment = str(_value("RAILWAY_ENVIRONMENT_NAME", "RAILWAY_ENVIRONMENT", "APP_ENV") or "unknown").lower()
+    key = f"deploy_diag:telegram_send_test:{environment}:{release}"
+    try:
+        import redis.asyncio as redis
+
+        client = redis.from_url(url, decode_responses=True, max_connections=1)
+        try:
+            claimed = await asyncio.wait_for(client.set(key, "1", ex=30 * 86400, nx=True), timeout=5)
+        finally:
+            await client.aclose()
+    except Exception as exc:  # never let the claim break the diagnostics run
+        return True, f"claim_error:{type(exc).__name__}"
+    return (True, "first_for_release") if claimed else (False, "already_sent_for_release")
+
+
 async def telegram_check(report: Report) -> None:
     token = _value("TELEGRAM_BOT_TOKEN")
     secret = _value("TELEGRAM_WEBHOOK_SECRET")
@@ -1201,8 +1237,11 @@ async def telegram_check(report: Report) -> None:
             send_evidence: dict[str, Any] = {}
             if _truthy("DEPLOYMENT_TELEGRAM_SEND_TEST", False):
                 chat_id = int(_value("DEPLOYMENT_TEST_CHAT_ID") or 0)
+                send_allowed, send_basis = (False, "") if chat_id <= 0 else await _claim_send_test_once()
                 if chat_id <= 0:
                     send_evidence = {"status": BLOCKED, "reason": "DEPLOYMENT_TEST_CHAT_ID missing"}
+                elif not send_allowed:
+                    send_evidence = {"status": PASS, "skipped": send_basis, "release": _deployment_release()}
                 else:
                     msg = await asyncio.wait_for(
                         bot.send_message(
@@ -1210,7 +1249,7 @@ async def telegram_check(report: Report) -> None:
                             text=(
                                 "🔧 Deployment check: Telegram delivery works\n"
                                 f"Checked {datetime.now(timezone.utc).strftime('%d %b %Y %H:%M UTC')}. "
-                                "No action needed. Unset DEPLOYMENT_TELEGRAM_SEND_TEST to stop these."
+                                "No action needed. Sent once per release."
                             ),
                             # A delivery probe, not news: never buzz the owner's phone.
                             disable_notification=True,

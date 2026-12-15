@@ -26,7 +26,7 @@ def test_one_download_serves_repeat_scans_and_4h(monkeypatch):
     b = ya._sync_get_candles_impl("UK100", "1h")
     c = ya._sync_get_candles_impl("UK100", "4h")
     assert a and a == b and c
-    assert _Ticker.calls == [("^FTSE", "1h", "60d")]
+    assert _Ticker.calls == [("^FTSE", "1h", "1y")]
 
 
 def test_cache_expires_inside_the_freshness_limit(monkeypatch):

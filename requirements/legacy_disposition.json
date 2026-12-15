@@ -1,5 +1,5 @@
 {
-  "file_count": 2853,
+  "file_count": 2856,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 114,
+      "line_count": 126,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "eda062de9e727f1e4747f17f78fd0a1e35c3386f9e0384aca0786bdf5c8ec798",
-      "size_bytes": 9009
+      "sha256": "0122b562cdec1e8a47ca6b11b7801eb35a1109d8f2c975ceb78480212931d529",
+      "size_bytes": 11180
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -3883,11 +3883,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 156,
+      "line_count": 177,
       "path": "data/connectors/polygon_adapter.py",
       "reason": "production/build source",
-      "sha256": "847f23c938dc9cfd71e22a7632fe01f5b8ecb47a3f4c51405c176978a7546cbc",
-      "size_bytes": 6023
+      "sha256": "c03deb23d8a45ef7db4273396d3bf85dbe99cc51f48ef2a91576ad94163137c6",
+      "size_bytes": 7036
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -3939,11 +3939,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 219,
+      "line_count": 224,
       "path": "data/connectors/yfinance_adapter.py",
       "reason": "production/build source",
-      "sha256": "036787a44fddeac923bffaed8d78e86c4b7b8205cd265cf38dc7e6b075317899",
-      "size_bytes": 8448
+      "sha256": "f56213d286c1f2b79367ad43793687723eebb856293f6f8a4194bce2a7a2f1c1",
+      "size_bytes": 8723
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -10675,6 +10675,14 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
+      "line_count": 51,
+      "path": "docs/research/2026-12-15-asterra-checkout-review.md",
+      "reason": "documentation/specification/evidence",
+      "sha256": "8104554c82b749a10894ca4c052b20a3df04b0ee86cfd162c53c6fd6e5f82beb",
+      "size_bytes": 3636
+    },
+    {
+      "disposition": "DOCUMENTATION_ONLY",
       "line_count": 68,
       "path": "docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md",
       "reason": "documentation/specification/evidence",
@@ -11291,11 +11299,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7356,
+      "line_count": 7387,
       "path": "engine/core.py",
       "reason": "production/build source",
-      "sha256": "143868a3973b1e71a7b1a7d9445e0403870100243955fabe47fea9cbbbb919fb",
-      "size_bytes": 369805
+      "sha256": "54f4ea6f10996324c1c00c22b5db48092c591ec9d936ca689a4e8b9bc28eb76a",
+      "size_bytes": 371636
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11376,6 +11384,14 @@
       "reason": "production/build source",
       "sha256": "72295080c90b5af479187f20db38956f7e29ca13f05dfed1bceb51eca10dad9f",
       "size_bytes": 9931
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 81,
+      "path": "engine/desk_call_filter.py",
+      "reason": "production/build source",
+      "sha256": "0827e80ac81a5f63d664a7ff3eb08c1eed74e9ff810c5041fadab5e2359cfcbd",
+      "size_bytes": 2940
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14539,11 +14555,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17157,
+      "line_count": 17167,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "8ebdaa3e474f35f353c17c36da5b77a6bb4dcc772d99656734eb06479abca95d",
-      "size_bytes": 500048
+      "sha256": "fe08f1e5b8ab3d49f1c320a91b4b916feb942ebdbc9981e1cb9ddce12ef0dd45",
+      "size_bytes": 500305
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -15035,11 +15051,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1602,
+      "line_count": 1641,
       "path": "scripts/deployment_diagnostics.py",
       "reason": "production/build source",
-      "sha256": "e9a827228baf9938c998ca76264de4ba1414042582449757eb5d6edb8110d049",
-      "size_bytes": 67294
+      "sha256": "99650567cae7823db1c930c21dff2b6500d45cf95f98e4709e13feabefe79b5f",
+      "size_bytes": 69217
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21579,6 +21595,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 166,
+      "path": "tests/test_stock_history_desk_filter_20261215.py",
+      "reason": "automated test evidence",
+      "sha256": "b37fca9728807b6357d7b725fed7735b02b7ecd128c45edb3545a5f0859d849f",
+      "size_bytes": 5846
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 50,
       "path": "tests/test_storage_priority_hardening.py",
       "reason": "automated test evidence",
@@ -22366,8 +22390,8 @@
       "line_count": 72,
       "path": "tests/test_yfinance_history_cache_20261125.py",
       "reason": "automated test evidence",
-      "sha256": "a86cf3d78b4fd152cc9d101edce37499ce16599285f6c756bb34a9135076651d",
-      "size_bytes": 3075
+      "sha256": "4bfb3995836602efe66384c02a1a6188f89b90b7b7b7f8676ac6578def4c4601",
+      "size_bytes": 3074
     },
     {
       "disposition": "TEST_ONLY",
@@ -22838,8 +22862,8 @@
   },
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
-    "DOCUMENTATION_ONLY": 884,
-    "PRESERVE_BEHAVIOUR": 1449,
-    "TEST_ONLY": 519
+    "DOCUMENTATION_ONLY": 885,
+    "PRESERVE_BEHAVIOUR": 1450,
+    "TEST_ONLY": 520
   }
 }

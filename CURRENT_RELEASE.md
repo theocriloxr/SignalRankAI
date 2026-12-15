@@ -71,6 +71,18 @@ The current release candidate also includes:
 - a real Next.js SignalRankAI public/application shell instead of the default
   Create Next App page.
 
+### 14-15 Dec 2026 (no schema change)
+
+- `036ca4f` optional timeframes (4h/1d) fetch one by one, so one slow timeframe no longer cancels the rest; cross-site writes refused; real 404 pages.
+- `4a7c19b` USDT pairs priced from liquid USD books; Binance and TradingView price sources; clean FX daily bars; rewritten email and bot message templates.
+- `d7daf19` Premium signal cards stop at TP2; the TP3 ladder stays VIP-only.
+- `948c28a` new strategy **ICC Continuation** (5m: indication, correction, continuation; stop beyond the pullback, single 2R target). It is offered only as **ICC + Desk Call** when the owner's desk call for that market agrees (`ICC_DESK_CALLS_*`, `ICC_REQUIRE_DESK_CALL`) and never over the weekend. Every other ICC setup is tracked in shadow. ML status reports the serving model's overfit line.
+- `fbb3bd5` every web form posts (a sign-in before page load could put the password in the URL); recovery and magic-link pages have one h1.
+- 15 Dec: the desk's daily call is checked against **every** strategy's candidates (`engine/desk_call_filter.py`). Default `DESK_CALL_FILTER_MODE=shadow` tags candidates `desk_call`/`desk_call_agreement` and blocks nothing. `enforce` refuses candidates against an explicit BUY ONLY/SELL ONLY call (reason `desk_call_against`, still tracked). Enforce stays off until the tracked results show that trading against the desk loses.
+- 15 Dec: stock history covers 200 bars on every timeframe. The Polygon/Massive window is sized from the bars requested (it was a flat 30 days intraday and 200 days daily: about 84 4h bars and 138 daily bars per stock). Yahoo 1h and 4h bars come from one cached year of 1h bars (60 days gave 149 4h bars). Discovered strategies need 200 bars.
+- 15 Dec: a failed market scan records only its required timeframes. 4h/1d were never fetched in that case, yet they were logged as 0 candles, so readyz showed "no 4h/1d data" for every crypto and FX market.
+- 15 Dec: the deployment diagnostic's Telegram delivery probe is sent once per release (Redis SET NX, same rule as the startup notice) instead of on every run. `DEPLOYMENT_TELEGRAM_SEND_TEST_EVERY_RUN=1` restores the old behaviour.
+
 ## Certification boundary
 
 This release candidate is **not** production/live-money certified until all

@@ -168,6 +168,11 @@ def _sync_get_candles_impl(symbol: str, timeframe: str, limit: int = 200) -> Lis
     # for, so every FX/metal 1d request ended as invalid/insufficient candles.
     if str(timeframe).lower() == "1d":
         period = "2y"
+    elif interval == "1h":
+        # 15 Dec 2026: 60 days of 1h bars make only ~149 4h bars for a stock or index
+        # (6.5-hour sessions), below the 200 the engine and discovered strategies need.
+        # 1h and 4h share this one cached download.
+        period = "1y"
     else:
         period = "60d" if "d" in timeframe or "h" in timeframe else "7d"
 

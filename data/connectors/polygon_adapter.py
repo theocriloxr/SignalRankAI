@@ -67,6 +67,27 @@ def polygon_ticker(symbol: str) -> str:
     return compact
 
 
+# US stocks trade 6.5 hours (390 minutes) a day, 5 days a week. 15 Dec 2026: the window
+# was a flat 30 days for intraday and 200 days for daily bars, which holds only ~84
+# 4h bars and ~138 daily bars for a stock, below the 200 bars discovered strategies
+# need (strategies/discovered.MIN_BARS). The window now covers the requested bars.
+_SESSION_MINUTES = 390
+_MAX_LOOKBACK_DAYS = 730
+
+
+def lookback_days(multiplier: int, timespan: str, limit: int) -> int:
+    """Calendar days needed for ``limit`` bars of a stock (the slowest session)."""
+    bars = max(1, int(limit))
+    if timespan == "day":
+        trading_days = bars * max(1, int(multiplier))
+    else:
+        bar_minutes = max(1, int(multiplier)) * (60 if timespan == "hour" else 1)
+        per_day = max(1, _SESSION_MINUTES // bar_minutes)
+        trading_days = -(-bars // per_day)
+    calendar_days = -(-trading_days * 7 // 5) + 10  # weekends plus holidays
+    return int(min(_MAX_LOOKBACK_DAYS, max(7, calendar_days)))
+
+
 async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200) -> List[Dict[str, Any]]:
     api_key = _resolved_api_key()
     if not api_key or not _enabled():
@@ -102,7 +123,7 @@ async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200) -> L
         pass
 
     end_date = datetime.now()
-    start_date = end_date - timedelta(days=200 if timespan == "day" else 30)
+    start_date = end_date - timedelta(days=lookback_days(int(multiplier), timespan, requested_limit))
     url = f"{_resolved_base_url()}/v2/aggs/ticker/{symbol}/range/{multiplier}/{timespan}/{start_date.strftime('%Y-%m-%d')}/{end_date.strftime('%Y-%m-%d')}"
     # The API limit counts base aggregates, not output candles. Request newest
     # bars first so a bounded response does not select the start of the month.

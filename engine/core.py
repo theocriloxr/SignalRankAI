@@ -738,6 +738,9 @@ def _log_decision(
         ):
             if sig.get(_ai_key) is not None:
                 _meta.setdefault(_ai_key, sig.get(_ai_key))
+        for _desk_key in ("desk_call", "desk_call_agreement"):
+            if sig.get(_desk_key) is not None:
+                _meta.setdefault(_desk_key, sig.get(_desk_key))
         for _evidence_key in (
             "live_expectancy",
             "historical_evidence_actionable",
@@ -3912,9 +3915,17 @@ def main_loop(DRY_RUN: bool = False):
                         )
                     _increment_engine_veto("other")
                     _record_gate_failure(asset, "market_data", "no_candles")
+                    # 15 Dec 2026: log only the required timeframes. Optional ones (4h/1d)
+                    # are never fetched once a required one fails, so they read as 0 candles
+                    # and made readyz show no 4h/1d data for every crypto and FX market.
+                    _required_logged = [
+                        tf
+                        for tf in asset_to_tfs.get(asset, [])
+                        if tf in (_asset_usability.get("required_timeframes") or {})
+                    ] or asset_to_tfs.get(asset, [])
                     _log_market_observations(
                         asset,
-                        asset_to_tfs.get(asset, []),
+                        _required_logged,
                         reason="no_usable_candles",
                         market_data=market_data,
                     )
@@ -4236,6 +4247,26 @@ def main_loop(DRY_RUN: bool = False):
                         sig["news_event_impact_score"] = (market_data.get("_macro") or {}).get(
                             "news_event_impact_score", 0.0
                         )
+
+                        # The desk's daily call (engine/desk_call_filter.py): tag every
+                        # candidate; refuse one against the call only in enforce mode.
+                        try:
+                            from engine import desk_call_filter as _desk_filter
+
+                            _desk_filter.annotate(sig)
+                            if _desk_filter.blocks(sig):
+                                pipeline_stats[_desk_filter.REASON] = (
+                                    int(pipeline_stats.get(_desk_filter.REASON, 0) or 0) + 1
+                                )
+                                _log_decision(
+                                    "rejected",
+                                    sig,
+                                    reason=_desk_filter.REASON,
+                                    meta={"layer": _desk_filter.LAYER, "desk_call": sig.get("desk_call")},
+                                )
+                                continue
+                        except Exception as _desk_err:
+                            logger.debug("[engine] desk call filter skipped: %s", _desk_err)
 
                         # preview score (even if it doesn't pass validation/gates)
                         try:
