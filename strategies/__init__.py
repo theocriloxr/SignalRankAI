@@ -19,11 +19,13 @@ from .structure import structure_strategy
 from .imp import institutional_momentum_pulse_strategies
 from .liquidity_sweep import liquidity_sweep_strategies
 from .fibonacci_confluence import fibonacci_confluence_strategies
+from .zone_rejection import EXEC_ORDER as _ZONE_EXEC_ORDER, zone_rejection_strategies
 
 
 # Import fallback strategies - these run when main strategies produce no signals
 try:
     from .fallback import fallback_strategies
+
     FALLBACK_AVAILABLE = True
 except ImportError:
     FALLBACK_AVAILABLE = False
@@ -34,6 +36,7 @@ except ImportError:
 # Optional TradingView integration
 try:
     from .tradingview import tradingview_strategies
+
     TRADINGVIEW_AVAILABLE = True
 except ImportError:
     TRADINGVIEW_AVAILABLE = False
@@ -44,11 +47,7 @@ def _certified_strategy_market_data(asset, asset_class, market_data):
     """Return only candle timeframes that passed the shared quality contract."""
     from market.data_quality_certification import certify_market_candles
 
-    certified = {
-        key: value
-        for key, value in (market_data or {}).items()
-        if str(key).startswith("_")
-    }
+    certified = {key: value for key, value in (market_data or {}).items() if str(key).startswith("_")}
     for timeframe, data in (market_data or {}).items():
         if str(timeframe).startswith("_") or not isinstance(data, dict):
             continue
@@ -106,23 +105,23 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
     def get_htf_bias(market_data):
         # Use 4h or 1d as HTF, fallback to None
         for tf in ["1d", "4h"]:
-            if tf in market_data and 'indicators' in market_data[tf]:
-                ind = market_data[tf]['indicators']
+            if tf in market_data and "indicators" in market_data[tf]:
+                ind = market_data[tf]["indicators"]
                 # Example: use EMA or trend indicator for bias
-                if ind.get('ema_fast', 0) > ind.get('ema_slow', 0):
-                    return 'BUY'
-                elif ind.get('ema_fast', 0) < ind.get('ema_slow', 0):
-                    return 'SELL'
+                if ind.get("ema_fast", 0) > ind.get("ema_slow", 0):
+                    return "BUY"
+                elif ind.get("ema_fast", 0) < ind.get("ema_slow", 0):
+                    return "SELL"
         return None
 
     htf_bias = get_htf_bias(market_data)
 
     # Normalize htf_bias to the direction labels used across the codebase
     # (strategies now emit 'LONG'/'SHORT'; htf_bias came from old 'BUY'/'SELL' EMA check)
-    if htf_bias == 'BUY':
-        htf_bias = 'LONG'
-    elif htf_bias == 'SELL':
-        htf_bias = 'SHORT'
+    if htf_bias == "BUY":
+        htf_bias = "LONG"
+    elif htf_bias == "SELL":
+        htf_bias = "SHORT"
 
     run_all = _env_bool("RUN_ALL_STRATEGIES", True)
     use_fallback = _env_bool("USE_FALLBACK_STRATEGIES", True)
@@ -132,13 +131,19 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
 
     # Direction normalization: strategies may emit 'BUY'/'SELL' (old) or
     # 'LONG'/'SHORT' (new). Normalize to 'LONG'/'SHORT'.
-    _DIR_MAP = {'BUY': 'LONG', 'SELL': 'SHORT', 'LONG': 'LONG', 'SHORT': 'SHORT'}
+    _DIR_MAP = {"BUY": "LONG", "SELL": "SHORT", "LONG": "LONG", "SHORT": "SHORT"}
 
     if imp_enabled:
         try:
             for sig in institutional_momentum_pulse_strategies(asset, market_data):
-                sig['direction'] = _DIR_MAP.get(str(sig.get('direction', '') or '').upper(), sig.get('direction', 'LONG'))
-                sig['weight'] = strategy_weights.get(sig.get('strategy_name', 'Institutional Momentum Pulse'), 1) if strategy_weights else 1
+                sig["direction"] = _DIR_MAP.get(
+                    str(sig.get("direction", "") or "").upper(), sig.get("direction", "LONG")
+                )
+                sig["weight"] = (
+                    strategy_weights.get(sig.get("strategy_name", "Institutional Momentum Pulse"), 1)
+                    if strategy_weights
+                    else 1
+                )
                 signals.append(sig)
         except Exception as e:
             try:
@@ -152,7 +157,7 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
     for timeframe, data in market_data.items():
         if not isinstance(data, dict):
             continue
-        if 'indicators' not in data or 'candles' not in data:
+        if "indicators" not in data or "candles" not in data:
             continue
 
         # Only allow lower timeframe trades in direction of HTF bias
@@ -165,28 +170,31 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
         # Determine which groups to run.
         # Default: run ALL strategy groups, then let consensus + scoring pick the winner.
         if run_all:
-            groups = ["trend", "momentum", "volatility", "structure", "liquidity", "fibonacci", "stock", "tradingview"]
+            groups = ["trend", "momentum", "volatility", "structure", "liquidity", "fibonacci", "zones", "stock",
+                      "tradingview"]
         else:
             groups = []
             if regime_strategies and regime in regime_strategies:
                 groups = regime_strategies[regime]
             else:
                 if regime == "TRENDING":
-                    groups = ["trend", "structure", "liquidity", "fibonacci", "tradingview"]
+                    groups = ["trend", "structure", "liquidity", "zones", "fibonacci", "tradingview"]
                 elif regime == "RANGING":
-                    groups = ["momentum", "structure", "liquidity", "tradingview"]
+                    groups = ["momentum", "structure", "liquidity", "zones", "tradingview"]
                 elif regime == "VOLATILE":
-                    groups = ["volatility", "liquidity", "fibonacci", "tradingview"]
+                    groups = ["volatility", "liquidity", "zones", "fibonacci", "tradingview"]
                 else:
-                    groups = ["structure", "liquidity", "fibonacci", "tradingview"]
+                    groups = ["structure", "liquidity", "zones", "fibonacci", "tradingview"]
 
         def _add(sig):
             """Normalize direction, apply HTF filter and weight, then append."""
-            sig['direction'] = _DIR_MAP.get(str(sig.get('direction', '') or '').upper(), sig.get('direction', 'LONG'))
-            if allowed_direction and sig.get('direction') != allowed_direction:
+            sig["direction"] = _DIR_MAP.get(str(sig.get("direction", "") or "").upper(), sig.get("direction", "LONG"))
+            if allowed_direction and sig.get("direction") != allowed_direction:
                 return
-            if not strategy_weights or strategy_weights.get(sig.get('strategy', sig.get('name', '')), 1) > 0:
-                sig['weight'] = strategy_weights.get(sig.get('strategy', sig.get('name', '')), 1) if strategy_weights else 1
+            if not strategy_weights or strategy_weights.get(sig.get("strategy", sig.get("name", "")), 1) > 0:
+                sig["weight"] = (
+                    strategy_weights.get(sig.get("strategy", sig.get("name", "")), 1) if strategy_weights else 1
+                )
                 signals.append(sig)
 
         def _run_group(group_name, producer):
@@ -223,13 +231,35 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
             _run_group("liquidity", lambda: liquidity_sweep_strategies(asset, market_data))
         if "fibonacci" in groups:
             _run_group("fibonacci", lambda: fibonacci_confluence_strategies(asset, market_data))
+        # Multi-timeframe like fibonacci, but evaluated once per asset on its execution timeframe
+        # so the loop over timeframes cannot emit the same order-block entry twice.
+        zone_exec_tf = next((tf for tf in _ZONE_EXEC_ORDER if tf in market_data), None)
+        if "zones" in groups and timeframe == zone_exec_tf:
+            _run_group("zones", lambda: zone_rejection_strategies(asset, market_data))
         if "tradingview" in groups and TRADINGVIEW_AVAILABLE:
             _run_group("tradingview", lambda: tradingview_strategies(asset, timeframe, data))
-    
+        # Rules discovered per asset from long price history (ml/strategy_discovery.py).
+        # Shadow mode records them for forward tracking and returns nothing here.
+        if _env_bool("DISCOVERED_STRATEGIES_ENABLED", True):
+            from .discovered import discovered_candidates
+
+            _run_group("discovered", lambda: discovered_candidates(asset, timeframe, data))
+        # Chart-structure setups from the owner's strategy deck (zone flip retest,
+        # trendline break-retest, channel break). Shadow by default: recorded for
+        # forward tracking, never delivered until STRUCTURE_SETUPS_MODE=live.
+        from .structure_setups import structure_setup_candidates
+
+        _run_group("structure_setups", lambda: structure_setup_candidates(asset, timeframe, data))
+        # Post-release range breakout after high-impact news (strategies/news_setups.py).
+        from .news_setups import news_setup_candidates
+
+        _run_group("news_setups", lambda: news_setup_candidates(asset, timeframe, data))
+
     # Queue canonical candle snapshots for asynchronous sequence learning.
     if _env_bool("ADAPTIVE_CANDLE_CAPTURE_ENABLED", True):
         try:
             from engine.adaptive.candle_store import enqueue_market_snapshot
+
             enqueue_market_snapshot(asset, market_data)
         except Exception as exc:
             logger.debug("[adaptive_candles] enqueue skipped asset=%s error=%s", asset, exc)
@@ -259,9 +289,13 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
                     existing_fingerprints.add(candidate_fp)
             logger.info(
                 "[adaptive] asset=%s mode=%s profile=%s evidence=%s candidates=%s conflicts=%s quality=%.3f",
-                asset, adaptive_assessment.runtime_mode, adaptive_assessment.profile.profile_id,
-                len(adaptive_assessment.evidence), len(adaptive_candidates),
-                list(adaptive_assessment.conflicts), adaptive_assessment.data_quality_score,
+                asset,
+                adaptive_assessment.runtime_mode,
+                adaptive_assessment.profile.profile_id,
+                len(adaptive_assessment.evidence),
+                len(adaptive_candidates),
+                list(adaptive_assessment.conflicts),
+                adaptive_assessment.data_quality_score,
             )
         except Exception as exc:
             logger.warning("[adaptive] evaluation failed asset=%s error=%s", asset, exc, exc_info=True)
@@ -280,7 +314,7 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
                     tf_data = market_data[tf]
                     fallback_timeframe = tf
                     break
-            
+
             if tf_data is None:
                 # Use first available timeframe
                 for tf, candidate_data in market_data.items():
@@ -289,14 +323,16 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
                     tf_data = candidate_data
                     fallback_timeframe = tf
                     break
-            
+
             if tf_data and isinstance(tf_data, dict):
                 fallback_sigs = fallback_strategies(asset, fallback_timeframe or "1h", tf_data)
                 for sig in fallback_sigs:
-                    sig['direction'] = _DIR_MAP.get(str(sig.get('direction', '') or '').upper(), sig.get('direction', 'LONG'))
-                    sig['is_fallback'] = True  # Mark as fallback
+                    sig["direction"] = _DIR_MAP.get(
+                        str(sig.get("direction", "") or "").upper(), sig.get("direction", "LONG")
+                    )
+                    sig["is_fallback"] = True  # Mark as fallback
                     signals.append(sig)
-                
+
                 if fallback_sigs:
                     logger.info(f"[strategies] Fallback generated {len(fallback_sigs)} signals for {asset}")
         except Exception as e:
@@ -332,5 +368,5 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
                 )
         except Exception as exc:
             logger.warning("[candle_evidence] enrichment failed asset=%s error=%s", asset, exc, exc_info=True)
-    
+
     return signals

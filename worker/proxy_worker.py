@@ -1,4 +1,5 @@
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import asyncio
 import logging
@@ -20,7 +21,7 @@ from utils.async_runner import run_sync
 
 logger = logging.getLogger(__name__)
 
-_BINANCE_PING_URL = "https://api.binance.com/api/v3/ping"
+_BINANCE_PING_URL = BINANCE_SPOT_DATA_URL + "/api/v3/ping"
 _DEFAULT_PROVIDER_URL = ""
 _VALIDATION_TIMEOUT_S = 2.0
 
@@ -31,8 +32,6 @@ def _provider_url() -> str:
         or (os.getenv("PROXY_API_PROVIDER_URL") or "").strip()
         or _DEFAULT_PROVIDER_URL
     )
-
-
 
 
 def _truthy(name: str, default: bool = False) -> bool:
@@ -53,6 +52,7 @@ def proxy_validation_enabled() -> bool:
     if "example.com" in lowered or lowered.startswith("changeme"):
         return False
     return True
+
 
 def _extract_proxy_candidates(payload: Any) -> list[str]:
     urls: list[str] = []
@@ -76,9 +76,7 @@ def _extract_proxy_candidates(payload: Any) -> list[str]:
 async def fetch_proxy_candidates() -> list[str]:
     url = _provider_url()
     if not proxy_validation_enabled():
-        logger.debug(
-            "[proxy_worker] disabled or provider URL missing/placeholder; no network request performed"
-        )
+        logger.debug("[proxy_worker] disabled or provider URL missing/placeholder; no network request performed")
         return []
     try:
         async with httpx.AsyncClient(timeout=_VALIDATION_TIMEOUT_S) as client:
@@ -120,9 +118,7 @@ async def _apply_proxy_result(
     checked_at: datetime,
 ) -> None:
     async with get_session() as session:
-        existing = await session.scalar(
-            select(ProxyNode).where(ProxyNode.proxy_url == proxy_url)
-        )
+        existing = await session.scalar(select(ProxyNode).where(ProxyNode.proxy_url == proxy_url))
         if existing is None:
             existing = ProxyNode(proxy_url=proxy_url)
             session.add(existing)
@@ -192,7 +188,9 @@ async def run_proxy_validation_cycle() -> dict[str, int]:
 
 def proxy_validation_job() -> None:
     if not proxy_validation_enabled():
-        logger.info("[proxy_worker] validation job disabled; set PROXY_VALIDATION_ENABLED=1 and a real PROXY_API_PROVIDER_URL")
+        logger.info(
+            "[proxy_worker] validation job disabled; set PROXY_VALIDATION_ENABLED=1 and a real PROXY_API_PROVIDER_URL"
+        )
         return
     try:
         run_sync(run_proxy_validation_cycle(), timeout=None)

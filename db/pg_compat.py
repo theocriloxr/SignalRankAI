@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import time
@@ -28,6 +27,7 @@ def _signal_store_context(signal: Dict[str, Any]) -> dict[str, Any]:
             tp1 = targets[0]
         elif isinstance(targets, str) and targets.strip():
             import json
+
             parsed = json.loads(targets)
             if isinstance(parsed, list) and parsed:
                 tp1 = parsed[0]
@@ -102,6 +102,7 @@ def store_signal_compat(signal: Dict[str, Any]) -> str:
             db_wait_ms = int((time.monotonic() - wait_started) * 1000)
             exec_started = time.monotonic()
             try:
+
                 async def _op():
                     return await get_or_create_signal(session, signal, dedup_hours=dedup_hours)
 
@@ -113,14 +114,14 @@ def store_signal_compat(signal: Dict[str, Any]) -> str:
                 )
             except SignalDedupBlocked as exc:
                 logger.warning(
-                    "[store_signal] blocked reason=%s asset=%s timeframe=%s direction=%s signal_id=%s",
+                    "[store_signal] blocked reason=%s asset=%s timeframe=%s direction=%s signal_id=%s -- suppressed, not delivered",
                     getattr(exc, "reason", str(exc)),
                     ctx.get("asset"),
                     ctx.get("timeframe"),
                     ctx.get("direction"),
                     getattr(exc, "signal_id", None),
                 )
-                return str(exc.signal_id or "")
+                raise  # MUST propagate -- callers must not receive old signal ID
             await session.commit()
             db_exec_ms = int((time.monotonic() - exec_started) * 1000)
             logger.info(
@@ -138,6 +139,19 @@ def store_signal_compat(signal: Dict[str, Any]) -> str:
     try:
         return _run(_impl(), timeout=timeout_s)
     except Exception as exc:
+        from db.pg_features import SignalDedupBlocked
+
+        if isinstance(exc, SignalDedupBlocked):
+            # Expected duplicate suppression (already logged as a warning by the
+            # dedup guard); not a storage failure and must not page as an error.
+            logger.info(
+                "[store_signal] dedup_suppressed asset=%s direction=%s timeframe=%s reason=%s",
+                ctx.get("asset"),
+                ctx.get("direction"),
+                ctx.get("timeframe"),
+                str(exc),
+            )
+            raise
         logger.exception(
             "[store_signal] failed asset=%s direction=%s timeframe=%s score=%s fingerprint=%s entry=%s stop_loss=%s tp1=%s store_stage=store_signal_compat timeout_seconds=%s exception_type=%s message=%s",
             ctx.get("asset"),

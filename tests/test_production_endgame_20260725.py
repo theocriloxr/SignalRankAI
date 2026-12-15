@@ -127,13 +127,16 @@ def test_engine_pulse_partial_fanout_does_not_fail_engine_health():
 
 
 def test_segment_quarantine_uses_delivery_proof():
+    # Superseded 2 Nov 2026 by owner decision: the delivered-only, fixed 30-trade /
+    # 45% check never reached its minimum and blocked nothing. The gate now reads
+    # the evidence snapshot (shadow and delivered outcomes) and compares the Wilson
+    # lower bound with the plan's break-even rate (tests/test_segment_evidence_20261102.py).
     from engine import core
 
     source = inspect.getsource(core._segment_quarantine_gate)
-    assert "SEGMENT_QUARANTINE_REQUIRE_DELIVERED" in source
-    assert "FROM signal_deliveries sd" in source
-    assert "sd.sent_ok IS TRUE" in source
-    assert "SEGMENT_QUARANTINE_MIN_TRADES\", 30" in source
+    assert "segment_evidence.load_snapshot" in source
+    assert "segment_evidence.evaluate" in source
+    assert "SEGMENT_QUARANTINE_MIN_TRADES" not in source
 
 
 def test_gemini_429_opens_process_circuit(monkeypatch):
@@ -244,7 +247,8 @@ def test_engine_uses_provider_neutral_ai_router_instead_of_raw_gemini_http():
     assert "signal[\"ai_review_provider\"]" in review
     assert "signal[\"ai_review_disagreement\"]" in review
     assert "async def review_signal_structured(" in gemini
-    assert "_call_gemini_result(prompt, max_tokens=420)" in gemini
+    # 28 Oct 2026: the same 420-token structured review, now attributed in the AI cost ledger.
+    assert '_call_gemini_result(prompt, max_tokens=420, task="gemini_trade_review", workload="signal_review")' in gemini
     assert "def _gemini_provider_admit()" in gemini
     assert "def _open_gemini_provider_circuit" in gemini
     assert 'return False, f"{base}_circuit_open"' in gemini
@@ -401,7 +405,7 @@ def test_canonical_migration_head_is_active_guard_reconcile():
     from alembic.script import ScriptDirectory
 
     script = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert script.get_heads() == ["0045_mt5_credential_retirement"]
+    assert script.get_heads() == ["0064_economic_event_history"]
 
 
 def test_engine_metadata_reads_wait_boundedly_under_db_contention():
@@ -410,7 +414,6 @@ def test_engine_metadata_reads_wait_boundedly_under_db_contention():
     source = Path("engine/core.py").read_text(encoding="utf-8")
     for label in (
         "engine.profile_demand",
-        "engine.managed_assets",
         "engine.database_universe",
     ):
         pos = source.index(f'label="{label}"')
@@ -427,14 +430,17 @@ def test_engine_required_metadata_uses_protected_lane_and_outer_timeout_exceeds_
     from pathlib import Path
 
     source = Path("engine/core.py").read_text(encoding="utf-8")
-    for label in ("engine.profile_demand", "engine.managed_assets", "engine.database_universe"):
+    for label in ("engine.profile_demand", "engine.database_universe"):
         idx = source.index(f'label="{label}"')
         block = source[max(0, idx - 500):idx + 1200]
         assert 'priority="critical"' in block
         assert "drop_if_busy=False" in block
 
     assert 'PROFILE_DEMAND_LOAD_TIMEOUT_SECONDS", "12"' in source
-    assert 'ENGINE_MANAGED_ASSETS_TIMEOUT_SECONDS", "12"' in source
+    optional = source.split("async def _fetch_managed():", 1)[1].split("_discovered_assets", 1)[0]
+    assert 'priority="background"' in optional
+    assert "drop_if_busy=True" in optional
+    assert '_env_float("ENGINE_MANAGED_ASSETS_TIMEOUT_SECONDS", 0.75)' in optional
     assert 'ENGINE_DATABASE_UNIVERSE_TIMEOUT_SECONDS", "12"' in source
     assert '_env_float("ENGINE_METADATA_DB_TIMEOUT_SECONDS", 10.0) + 2.0' in source
 
@@ -467,7 +473,14 @@ def test_qa24h_reconciliation_and_candle_contracts_are_bounded():
     quality = Path("market/data_quality_certification.py").read_text(encoding="utf-8")
     assert "asset_class is AssetClass.FOREX and elapsed_hours <= 3.0" in quality
     assert '"japan_equity": ((11, 20), (12, 40))' in quality
-    assert "_is_expected_closure(previous, timestamp, canonical, symbol=symbol)" in quality
+    import ast
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_is_expected_closure"
+        and {kw.arg for kw in node.keywords} >= {"symbol", "interval_seconds"}
+        for node in ast.walk(ast.parse(quality))
+    )
 
 
 def test_qa24h_metaapi_stock_cfd_suffixes_are_normalized(monkeypatch):

@@ -72,6 +72,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/public/track-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Track Record
+         * @description Live record of delivered signals, misses included; no login needed (9 Nov 2026).
+         */
+        get: operations["public_track_record_api_v1_platform_public_track_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/trade-ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trade Idea History
+         * @description The user's analysed ideas, how each ended, and their hit rate.
+         */
+        get: operations["trade_idea_history_api_v1_platform_trade_ideas_get"];
+        put?: never;
+        /**
+         * Trade Idea Analyse
+         * @description Analyse a trade the user plans to take, save it and track how it ends (10 Nov 2026).
+         */
+        post: operations["trade_idea_analyse_api_v1_platform_trade_ideas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/learning/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Learning Lessons
+         * @description What the bot has learned from every resolved trade (ml/trade_review.py).
+         */
+        get: operations["learning_lessons_api_v1_platform_learning_lessons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/signals/{signal_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signal Review
+         * @description Why this signal worked or failed, what helped, what hurt, and what to change.
+         */
+        get: operations["signal_review_api_v1_platform_signals__signal_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/public/daily-top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Daily Top
+         * @description Top three delivered signals per asset class in the last 24h, no levels (10 Nov 2026).
+         */
+        get: operations["public_daily_top_api_v1_platform_public_daily_top_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/capabilities": {
         parameters: {
             query?: never;
@@ -164,6 +268,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/operator/request-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator Request Identity
+         * @description Owner check after deployment: which client address the server derived, and from where.
+         *
+         *     Echoes only the caller's own request. Open it in a browser and compare
+         *     ``client_ip`` with your public address; a forged X-Forwarded-For must not change it.
+         */
+        get: operations["operator_request_identity_api_v1_platform_operator_request_identity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/ai-spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator Ai Spend
+         * @description Estimated OpenAI/Gemini spend by provider, workload, model and user, with budgets and alerts.
+         */
+        get: operations["operator_ai_spend_api_v1_platform_operator_ai_spend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/operator/kill-switch": {
         parameters: {
             query?: never;
@@ -175,6 +322,86 @@ export interface paths {
         put?: never;
         /** Operator Kill Switch */
         post: operations["operator_kill_switch_api_v1_platform_operator_kill_switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/kill-switch/scoped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Operator Scoped Kill Switch
+         * @description Engage or release one strategy, instrument or asset-class execution switch.
+         */
+        post: operations["operator_scoped_kill_switch_api_v1_platform_operator_kill_switch_scoped_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/account-merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator Account Merges
+         * @description Telegram/web merges waiting for review (owners and admins).
+         */
+        get: operations["operator_account_merges_api_v1_platform_operator_account_merges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/account-merges/{merge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator Account Merge Preview
+         * @description Read-only preview of what a merge would move, keep and never move.
+         */
+        get: operations["operator_account_merge_preview_api_v1_platform_operator_account_merges__merge_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/account-merges/{merge_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Operator Account Merge Apply
+         * @description Complete a reviewed merge; owner only, confirmed, recent sign-in, single transaction.
+         */
+        post: operations["operator_account_merge_apply_api_v1_platform_operator_account_merges__merge_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -260,6 +487,41 @@ export interface paths {
         put?: never;
         /** Operator Adaptive */
         post: operations["operator_adaptive_api_v1_platform_operator_adaptive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operator Research */
+        get: operations["operator_research_api_v1_platform_operator_research_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/health-baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operator Health Baseline */
+        get: operations["operator_health_baseline_api_v1_platform_operator_health_baseline_get"];
+        put?: never;
+        /** Operator Approve Health Baseline */
+        post: operations["operator_approve_health_baseline_api_v1_platform_operator_health_baseline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,6 +724,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/auth/logout-mobile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout Mobile */
+        post: operations["logout_mobile_api_v1_platform_auth_logout_mobile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/me": {
         parameters: {
             query?: never;
@@ -547,6 +826,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/signals/{signal_id}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signal Live Candles
+         * @description Candles newer than ``after_ms`` for a delivered signal's chart, plus its live state.
+         *
+         *     Owner request, 8 Nov 2026: show the candles of a signal flowing in real time.
+         *     Read only; the same delivery proof as the detail view authorizes it. The bar
+         *     still forming is included (its close moves as new prices arrive).
+         */
+        get: operations["signal_live_candles_api_v1_platform_signals__signal_id__candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/signals/{signal_id}/execute": {
         parameters: {
             query?: never;
@@ -579,6 +882,9 @@ export interface paths {
         /**
          * Submit Signal Feedback
          * @description Persist delivery-scoped signal feedback in the canonical account ledger.
+         *
+         *     Telegram /feedback records through the same service, so both channels
+         *     accept only signals the person received and write the same event.
          */
         post: operations["submit_signal_feedback_api_v1_platform_signals__signal_id__feedback_post"];
         delete?: never;
@@ -866,6 +1172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/push/vapid-public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Web Push Public Key
+         * @description The server's Web Push (VAPID) public key, for the browser's push subscription.
+         */
+        get: operations["web_push_public_key_api_v1_platform_push_vapid_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/push-devices/{push_device_id}": {
         parameters: {
             query?: never;
@@ -1089,6 +1415,50 @@ export interface paths {
         put?: never;
         /** Create Support Ticket */
         post: operations["create_support_ticket_api_v1_platform_support_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/account/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Account Data
+         * @description Return a machine-readable copy of the caller's own account data.
+         *
+         *     Each section reuses the same owner-scoped read used by its screen, so the
+         *     export can never include another user's records. Plan-gated sections the
+         *     caller cannot read are reported as unavailable rather than silently empty.
+         */
+        get: operations["export_account_data_api_v1_platform_account_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/account/deletion-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Account Deletion
+         * @description Open an audited deletion review; nothing is deleted by this call.
+         */
+        post: operations["request_account_deletion_api_v1_platform_account_deletion_request_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1411,6 +1781,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/setup-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup Records
+         * @description Each setup's measured record and what it allows (owner request, 8 Nov 2026).
+         *
+         *     A setup (strategy x timeframe x direction) may signal only while the lower
+         *     bound of its TP1 rate beats the break-even of the plan it publishes,
+         *     ``1 / (1 + f1 x RR_TP1)``. Solving for RR gives the smallest TP1 reward/risk
+         *     the record supports; a setup with no record supports none. Read only; the
+         *     same 60-day snapshot the engine uses.
+         */
+        get: operations["setup_records_api_v1_platform_setup_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/broker/risk-presets": {
         parameters: {
             query?: never;
@@ -1570,6 +1966,86 @@ export interface paths {
         get: operations["broker_account_policy_api_v1_platform_broker_connections__connection_id__policy_get"];
         /** Update Broker Account Policy */
         put: operations["update_broker_account_policy_api_v1_platform_broker_connections__connection_id__policy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/broker/prop-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broker Prop Presets
+         * @description Published prop-firm rule presets (core/prop_rules.py) with their source and check date.
+         */
+        get: operations["broker_prop_presets_api_v1_platform_broker_prop_presets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/broker/connections/{connection_id}/prop-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Apply Broker Prop Preset
+         * @description Configure a PROP account from a firm preset. Execution stays disabled until certification.
+         */
+        put: operations["apply_broker_prop_preset_api_v1_platform_broker_connections__connection_id__prop_preset_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/broker/connections/{connection_id}/prop-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Broker Prop Dashboard
+         * @description Limit usage, trading days and target progress from the account's own policy and ledger.
+         */
+        get: operations["broker_prop_dashboard_api_v1_platform_broker_connections__connection_id__prop_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/broker/connections/{connection_id}/prop-objectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Broker Prop Objectives
+         * @description Display-only objectives from the firm's rules; the risk policy and certification are untouched.
+         */
+        put: operations["update_broker_prop_objectives_api_v1_platform_broker_connections__connection_id__prop_objectives_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2208,52 +2684,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/readyz": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health
-         * @description Liveness + readiness probe.
-         *
-         *     Railway healthcheck - should return quickly even if DB is slow/unavailable.
-         *     Uses a deadline to avoid blocking Railway's healthcheck.
-         */
-        get: operations["health_readyz_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ready": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health
-         * @description Liveness + readiness probe.
-         *
-         *     Railway healthcheck - should return quickly even if DB is slow/unavailable.
-         *     Uses a deadline to avoid blocking Railway's healthcheck.
-         */
-        get: operations["health_ready_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -2263,10 +2693,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness + readiness probe.
-         *
-         *     Railway healthcheck - should return quickly even if DB is slow/unavailable.
-         *     Uses a deadline to avoid blocking Railway's healthcheck.
+         * @description Process liveness only. Never perform database/provider work here.
          */
         get: operations["health_healthz_get"];
         put?: never;
@@ -2286,12 +2713,77 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness + readiness probe.
-         *
-         *     Railway healthcheck - should return quickly even if DB is slow/unavailable.
-         *     Uses a deadline to avoid blocking Railway's healthcheck.
+         * @description Process liveness only. Never perform database/provider work here.
          */
         get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/readyz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Bounded dependency readiness for traffic admission.
+         *
+         *     Readiness is deliberately distinct from liveness: a process can stay alive
+         *     for diagnostics while refusing trading/API traffic when its durable state
+         *     dependencies are unavailable.
+         */
+        get: operations["readiness_readyz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Bounded dependency readiness for traffic admission.
+         *
+         *     Readiness is deliberately distinct from liveness: a process can stay alive
+         *     for diagnostics while refusing trading/API traffic when its durable state
+         *     dependencies are unavailable.
+         */
+        get: operations["readiness_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version
+         * @description Immutable release provenance exposed without secrets.
+         */
+        get: operations["version_version_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2662,6 +3154,13 @@ export interface components {
              */
             timeframe: string;
         };
+        /** AccountDeletionRequest */
+        AccountDeletionRequest: {
+            /** Confirm Phrase */
+            confirm_phrase: string;
+            /** Reason */
+            reason?: string | null;
+        };
         /** AccountFreezeRequest */
         AccountFreezeRequest: {
             /** Frozen */
@@ -2753,6 +3252,11 @@ export interface components {
              * @default NGN
              */
             currency: string;
+            /**
+             * Recurring Acknowledged
+             * @default false
+             */
+            recurring_acknowledged: boolean;
         };
         /** DemoCertificationPrepareRequest */
         DemoCertificationPrepareRequest: {
@@ -2801,10 +3305,6 @@ export interface components {
             status: string;
             /** Uptime */
             uptime: number;
-            /** Signals Active */
-            signals_active: number;
-            /** Cache Hit Rate */
-            cache_hit_rate: number;
         };
         /** JournalEntryRequest */
         JournalEntryRequest: {
@@ -2923,6 +3423,11 @@ export interface components {
             /** Subscriptions Active */
             subscriptions_active: number;
         };
+        /** MobileLogoutRequest */
+        MobileLogoutRequest: {
+            /** Refresh Token */
+            refresh_token: string;
+        };
         /** NotificationPreferenceRequest */
         NotificationPreferenceRequest: {
             /** Telegram Enabled */
@@ -2941,6 +3446,16 @@ export interface components {
             quiet_hours_end?: string | null;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** OperatorAccountMergeRequest */
+        OperatorAccountMergeRequest: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /** Confirm Merge Id */
+            confirm_merge_id: string;
         };
         /** OperatorAdaptiveRequest */
         OperatorAdaptiveRequest: {
@@ -2977,6 +3492,22 @@ export interface components {
              * @default operator_only
              */
             delivery_scope: string;
+        };
+        /** OperatorHealthBaselineRequest */
+        OperatorHealthBaselineRequest: {
+            /** Profile Id */
+            profile_id: string;
+            /** Profile Version */
+            profile_version: number;
+            /** Conditions */
+            conditions: {
+                [key: string]: unknown;
+            };
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
         };
         /** OperatorKillSwitchRequest */
         OperatorKillSwitchRequest: {
@@ -3033,6 +3564,25 @@ export interface components {
              * @default dead_letter
              */
             target: string;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+        };
+        /** OperatorScopedKillSwitchRequest */
+        OperatorScopedKillSwitchRequest: {
+            /** Action */
+            action: string;
+            /** Scope */
+            scope?: string | null;
+            /** Key */
+            key?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
             /**
              * Confirm
              * @default false
@@ -3188,6 +3738,15 @@ export interface components {
             /** Marketing Consent */
             marketing_consent?: boolean | null;
         };
+        /** PropObjectivesRequest */
+        PropObjectivesRequest: {
+            /** Starting Balance */
+            starting_balance?: number | string | null;
+            /** Profit Target Pct */
+            profit_target_pct?: number | string | null;
+            /** Min Trading Days */
+            min_trading_days?: number | null;
+        };
         /** PropPolicyCertificationRequest */
         PropPolicyCertificationRequest: {
             /** Confirm */
@@ -3196,6 +3755,45 @@ export interface components {
             expected_policy_version: number;
             /** Certification Ref */
             certification_ref: string;
+        };
+        /** PropPresetRequest */
+        PropPresetRequest: {
+            /** Preset */
+            preset: string;
+            /** Initial Balance */
+            initial_balance: number | string;
+            /** Phase */
+            phase?: string | null;
+            /**
+             * Funded
+             * @default false
+             */
+            funded: boolean;
+            /**
+             * Safety Buffer Pct
+             * @default 0.005
+             */
+            safety_buffer_pct: number | string;
+            /**
+             * Max Risk Per Trade Pct
+             * @default 0.005
+             */
+            max_risk_per_trade_pct: number | string;
+            /**
+             * Max Open Positions
+             * @default 3
+             */
+            max_open_positions: number;
+            /**
+             * Reset Timezone
+             * @default UTC
+             */
+            reset_timezone: string;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
         };
         /** PushDeviceRequest */
         PushDeviceRequest: {
@@ -3212,6 +3810,15 @@ export interface components {
             device_id?: string | null;
             /** App Version */
             app_version?: string | null;
+        };
+        /** ReadinessResponse */
+        ReadinessResponse: {
+            /** Status */
+            status: string;
+            /** Checks */
+            checks: {
+                [key: string]: boolean;
+            };
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -3238,6 +3845,26 @@ export interface components {
             password: string;
             /** Display Name */
             display_name?: string | null;
+            /**
+             * Platform Terms Accepted
+             * @default false
+             */
+            platform_terms_accepted: boolean;
+            /**
+             * Privacy Acknowledged
+             * @default false
+             */
+            privacy_acknowledged: boolean;
+            /**
+             * Age Eligibility Confirmed
+             * @default false
+             */
+            age_eligibility_confirmed: boolean;
+            /**
+             * Marketing Consent
+             * @default false
+             */
+            marketing_consent: boolean;
             /**
              * Client Type
              * @default web
@@ -3344,6 +3971,26 @@ export interface components {
             /** Password */
             password: string;
             /**
+             * Platform Terms Accepted
+             * @default false
+             */
+            platform_terms_accepted: boolean;
+            /**
+             * Privacy Acknowledged
+             * @default false
+             */
+            privacy_acknowledged: boolean;
+            /**
+             * Age Eligibility Confirmed
+             * @default false
+             */
+            age_eligibility_confirmed: boolean;
+            /**
+             * Marketing Consent
+             * @default false
+             */
+            marketing_consent: boolean;
+            /**
              * Client Type
              * @default web
              */
@@ -3393,6 +4040,29 @@ export interface components {
             client_type: string;
             /** Device Id */
             device_id?: string | null;
+        };
+        /** TradeIdeaRequest */
+        TradeIdeaRequest: {
+            /** Asset */
+            asset: string;
+            /** Direction */
+            direction: string;
+            /** Entry */
+            entry: number;
+            /** Stop Loss */
+            stop_loss: number;
+            /** Take Profit */
+            take_profit: number[];
+            /**
+             * Timeframe
+             * @default 1h
+             */
+            timeframe: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
         };
         /**
          * TradingAccountPolicyUpdateRequest
@@ -3566,6 +4236,23 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VersionResponse */
+        VersionResponse: {
+            /** Version */
+            version: string;
+            /** Git Sha */
+            git_sha: string;
+            /** Git Branch */
+            git_branch: string;
+            /** Build Id */
+            build_id: string;
+            /** Build Timestamp */
+            build_timestamp: string;
+            /** Image Digest */
+            image_digest: string;
+            /** Schema Head */
+            schema_head: string;
         };
         /** WatchlistCreateRequest */
         WatchlistCreateRequest: {
@@ -3771,6 +4458,162 @@ export interface operations {
             };
         };
     };
+    public_track_record_api_v1_platform_public_track_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    trade_idea_history_api_v1_platform_trade_ideas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    trade_idea_analyse_api_v1_platform_trade_ideas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeIdeaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    learning_lessons_api_v1_platform_learning_lessons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    signal_review_api_v1_platform_signals__signal_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_daily_top_api_v1_platform_public_daily_top_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     capabilities_api_v1_platform_capabilities_get: {
         parameters: {
             query?: never;
@@ -3881,6 +4724,61 @@ export interface operations {
             };
         };
     };
+    operator_request_identity_api_v1_platform_operator_request_identity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    operator_ai_spend_api_v1_platform_operator_ai_spend_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     operator_kill_switch_api_v1_platform_operator_kill_switch_post: {
         parameters: {
             query?: never;
@@ -3891,6 +4789,133 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OperatorKillSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_scoped_kill_switch_api_v1_platform_operator_kill_switch_scoped_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorScopedKillSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_account_merges_api_v1_platform_operator_account_merges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    operator_account_merge_preview_api_v1_platform_operator_account_merges__merge_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_account_merge_apply_api_v1_platform_operator_account_merges__merge_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAccountMergeRequest"];
             };
         };
         responses: {
@@ -4053,6 +5078,107 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OperatorAdaptiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_research_api_v1_platform_operator_research_get: {
+        parameters: {
+            query?: {
+                asset?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_health_baseline_api_v1_platform_operator_health_baseline_get: {
+        parameters: {
+            query: {
+                profile_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    operator_approve_health_baseline_api_v1_platform_operator_health_baseline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorHealthBaselineRequest"];
             };
         };
         responses: {
@@ -4424,6 +5550,41 @@ export interface operations {
             };
         };
     };
+    logout_mobile_api_v1_platform_auth_logout_mobile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileLogoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_api_v1_platform_me_get: {
         parameters: {
             query?: never;
@@ -4532,6 +5693,41 @@ export interface operations {
     signal_detail_api_v1_platform_signals__signal_id__get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signal_live_candles_api_v1_platform_signals__signal_id__candles_get: {
+        parameters: {
+            query?: {
+                after_ms?: number;
+            };
             header?: never;
             path: {
                 signal_id: string;
@@ -5151,6 +6347,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    web_push_public_key_api_v1_platform_push_vapid_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -5776,6 +6994,63 @@ export interface operations {
             };
         };
     };
+    export_account_data_api_v1_platform_account_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    request_account_deletion_api_v1_platform_account_deletion_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mfa_login_complete_api_v1_platform_auth_mfa_complete_post: {
         parameters: {
             query?: never;
@@ -6370,6 +7645,28 @@ export interface operations {
             };
         };
     };
+    setup_records_api_v1_platform_setup_records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     broker_risk_presets_api_v1_platform_broker_risk_presets_get: {
         parameters: {
             query?: never;
@@ -6657,6 +7954,135 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TradingAccountPolicyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broker_prop_presets_api_v1_platform_broker_prop_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    apply_broker_prop_preset_api_v1_platform_broker_connections__connection_id__prop_preset_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    broker_prop_dashboard_api_v1_platform_broker_connections__connection_id__prop_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_broker_prop_objectives_api_v1_platform_broker_connections__connection_id__prop_objectives_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropObjectivesRequest"];
             };
         };
         responses: {
@@ -7817,46 +9243,6 @@ export interface operations {
             };
         };
     };
-    health_readyz_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
-    health_ready_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-        };
-    };
     health_healthz_get: {
         parameters: {
             query?: never;
@@ -7893,6 +9279,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    readiness_readyz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    readiness_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    version_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionResponse"];
                 };
             };
         };

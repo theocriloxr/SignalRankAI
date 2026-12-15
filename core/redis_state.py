@@ -25,6 +25,7 @@ except Exception:  # pragma: no cover
 
 
 _KILL_KEY = "signalrankai:killswitch"
+_SCOPED_KILL_KEY = "signalrankai:killswitch:scoped"
 _EXTRA_SIGNALS_PREFIX = "signalrankai:extra_signals:"
 _DELIVERED_SIGNAL_PREFIX = "signalrankai:delivered_signal:"
 _WEBHOOK_QUEUE_KEY = "telegram_updates_queue"
@@ -55,6 +56,7 @@ def _mask_redis_url(url: str | None) -> str:
         return ""
     try:
         from urllib.parse import urlsplit
+
         parsed = urlsplit(text)
         host = parsed.hostname or "unknown"
         port = f":{parsed.port}" if parsed.port else ""
@@ -124,6 +126,7 @@ def mark_signal_delivered_sync(user_id: int, signal_id: str) -> None:
         except Exception:
             pass
 
+
 def was_signal_delivered_sync(user_id: int, signal_id: str) -> bool:
     """Check if a signal was delivered to a user. Returns False if Redis unavailable."""
     r = None
@@ -152,6 +155,7 @@ def was_signal_delivered_sync(user_id: int, signal_id: str) -> bool:
         except Exception:
             pass
 
+
 def get_delivered_signals_sync(user_id: int) -> set:
     """Get all signal_ids delivered to a user. Returns empty set if Redis unavailable."""
     r = None
@@ -169,7 +173,10 @@ def get_delivered_signals_sync(user_id: int) -> set:
             max_connections=_redis_max_connections(),
         )
         key = f"{_DELIVERED_SIGNAL_PREFIX}{user_id}"
-        return set(r.smembers(key) or set())
+        members = r.smembers(key)
+        # A synchronous Redis client returns a set. Do not consume an async
+        # client response or mistake an unexpected response for delivery proof.
+        return members if isinstance(members, set) else set()
     except Exception:
         # Redis not available (dev/railway), return empty set
         return set()
@@ -213,7 +220,9 @@ class RedisState:
         self._flush_thread: Optional[threading.Thread] = None
         self._flush_stop = threading.Event()
         self._flush_interval = max(1, int(os.getenv("STATE_FLUSH_INTERVAL_SECONDS", "3") or 3))
-        self._background_workers_enabled = "pytest" not in sys.modules and str(os.getenv("SIGNALRANK_DISABLE_BACKGROUND_THREADS", "0") or "0").strip().lower() not in {"1", "true", "yes", "y", "on"}
+        self._background_workers_enabled = "pytest" not in sys.modules and str(
+            os.getenv("SIGNALRANK_DISABLE_BACKGROUND_THREADS", "0") or "0"
+        ).strip().lower() not in {"1", "true", "yes", "y", "on"}
         if self._background_workers_enabled:
             self._ensure_flush_worker()
 
@@ -225,11 +234,13 @@ class RedisState:
 
     def redis_diagnostics_sync(self) -> dict[str, Any]:
         data = redis_state_diagnostics()
-        data.update({
-            "connected": self._get_redis_sync() is not None,
-            "connected_source": self._redis_source,
-            "connected_url": self._redis_masked_url,
-        })
+        data.update(
+            {
+                "connected": self._get_redis_sync() is not None,
+                "connected_source": self._redis_source,
+                "connected_url": self._redis_masked_url,
+            }
+        )
         return data
 
     def _get_pg_dsn(self) -> Optional[str]:
@@ -238,6 +249,7 @@ class RedisState:
         # Read fresh from env on every first call — never use a stale import-time
         # snapshot from config.DATABASE_URL. Prefer internal/private URL first.
         from config import resolve_database_url
+
         url = resolve_database_url(async_driver=False)
         if not url:
             url = (getattr(config, "DATABASE_URL", None) or "").strip()
@@ -330,6 +342,7 @@ class RedisState:
                 self._flush_pending_once()
             except Exception as exc:
                 import logging
+
                 logging.getLogger(__name__).warning("[state-cache] flush error: %s", exc)
             self._flush_stop.wait(self._flush_interval)
 
@@ -339,6 +352,14 @@ class RedisState:
         self._flush_stop.clear()
         self._flush_thread = threading.Thread(target=self._flush_loop, name="state-flush-worker", daemon=True)
         self._flush_thread.start()
+
+    def get_redis_sync(self):
+        """Return the synchronous Redis client for legacy maintenance workers.
+
+        New code should prefer typed state APIs; this public compatibility
+        wrapper avoids reaching through a private attribute.
+        """
+        return self._get_redis_sync()
 
     def _get_redis_sync(self):
         if self._redis_sync is not None:
@@ -391,6 +412,61 @@ class RedisState:
     def has_redis_sync(self) -> bool:
         return self._get_redis_sync() is not None
 
+    def lease_acquire_sync(self, key: str, ttl_seconds: int, legacy_keys: tuple[str, ...] = ()) -> Optional[str]:
+        """Acquire a Redis-only lease atomically; unavailable storage denies it.
+
+        General state reads/writes cache locally and may queue Postgres writes.
+        They cannot establish ownership across replicas. Legacy generation keys
+        are checked in the same script so an existing cooldown is respected.
+        An uncertain Redis response leaves expiry to recover the unowned lease.
+        """
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds <= 0:
+            return None
+        import secrets
+
+        token = secrets.token_hex(32)
+        try:
+            client = self._get_redis_sync()
+            if client is None:
+                return None
+            keys = tuple(dict.fromkeys((key, *legacy_keys)))
+            acquired = client.eval(
+                "for i = 1, #KEYS do if redis.call('exists', KEYS[i]) == 1 then return 0 end end "
+                "if redis.call('set', KEYS[1], ARGV[1], 'NX', 'EX', ARGV[2]) then return 1 else return 0 end",
+                len(keys), *keys, token, ttl_seconds,
+            )
+            return token if acquired == 1 else None
+        except Exception as exc:
+            logger.warning("[redis_lease] acquisition denied error=%s", type(exc).__name__)
+            return None
+
+    def lease_blocked_sync(self, key: str, legacy_keys: tuple[str, ...] = ()) -> bool:
+        """Read the authoritative Redis keys; absence of Redis means blocked."""
+        try:
+            client = self._get_redis_sync()
+            if client is None:
+                return True
+            return bool(client.exists(*tuple(dict.fromkeys((key, *legacy_keys)))))
+        except Exception as exc:
+            logger.warning("[redis_lease] check blocked error=%s", type(exc).__name__)
+            return True
+
+    def lease_release_sync(self, key: str, token: str) -> bool:
+        """Atomically delete only the caller's lease, without cache fallbacks."""
+        if not token:
+            return False
+        try:
+            client = self._get_redis_sync()
+            if client is None:
+                return False
+            return client.eval(
+                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                1, key, token,
+            ) == 1
+        except Exception as exc:
+            logger.warning("[redis_lease] release denied error=%s", type(exc).__name__)
+            return False
+
     def ping_sync(self) -> bool:
         r = self._get_redis_sync()
         if r is None:
@@ -431,6 +507,7 @@ class RedisState:
                         return KillSwitchState(enabled, reason, updated_at)
                     except Exception as e:
                         import logging
+
                         logging.debug(f"[redis_state] Failed to parse killswitch state from Postgres: {e}")
                         pass
             raw = self._memory.get(_KILL_KEY)
@@ -471,6 +548,52 @@ class RedisState:
             }
             return
         r.hset(_KILL_KEY, mapping=payload)
+
+    def get_scoped_killswitches_sync(self) -> dict:
+        """Uncached read of the strategy/instrument/asset-class kill switches.
+
+        Like the global switch, this bypasses the local write cache so a process
+        never trusts its own stale "clear" after another process engaged a switch.
+        Raises when a configured backend cannot be read; callers fail closed.
+        """
+        r = self._get_redis_sync()
+        if r is None:
+            if self._pg_available():
+                # Always one row on success, so None can only mean the read failed.
+                row = self._pg_exec_one(
+                    "SELECT COALESCE((SELECT value FROM runtime_state WHERE key=%s), '{}'::jsonb)",
+                    (_SCOPED_KILL_KEY,),
+                )
+                if row is None:
+                    raise RuntimeError("scoped_killswitch_store_unavailable")
+                data = row[0]
+                return dict(json.loads(data) if isinstance(data, str) else data or {})
+            raw = self._memory.get(_SCOPED_KILL_KEY)
+            return dict(raw) if isinstance(raw, dict) else {}
+        raw = r.get(_SCOPED_KILL_KEY)
+        if raw is None:
+            return {}
+        if isinstance(raw, (bytes, bytearray)):
+            raw = raw.decode("utf-8")
+        parsed = json.loads(str(raw))
+        if not isinstance(parsed, dict):
+            raise ValueError("scoped_killswitch_document_invalid")
+        return parsed
+
+    def set_scoped_killswitches_sync(self, document: dict) -> None:
+        encoded = json.dumps(document, sort_keys=True, default=str)
+        r = self._get_redis_sync()
+        if r is None:
+            if self._pg_available():
+                self._pg_exec_one(
+                    "INSERT INTO runtime_state(key, value, expires_at, updated_at) VALUES (%s, %s::jsonb, NULL, NOW()) "
+                    "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, expires_at=NULL, updated_at=NOW()",
+                    (_SCOPED_KILL_KEY, encoded),
+                )
+                return
+            self._memory[_SCOPED_KILL_KEY] = json.loads(encoded)
+            return
+        r.set(_SCOPED_KILL_KEY, encoded)
 
     def set_temp_owner_sync(self, telegram_user_id: int, ttl_seconds: int) -> None:
         key = f"signalrankai:owner_bypass:{telegram_user_id}"
@@ -537,6 +660,7 @@ class RedisState:
                 r.delete(key)
             except Exception as e:
                 import logging
+
                 logging.debug(f"[redis_state] Failed to delete legacy temp owner key: {e}")
                 pass
             return False
@@ -549,6 +673,7 @@ class RedisState:
             r.delete(key)
         except Exception as e:
             import logging
+
             logging.debug(f"[redis_state] Failed to delete mismatched temp owner key: {e}")
             pass
         return False
@@ -622,6 +747,7 @@ class RedisState:
             r.set(key, payload, ex=(ttl if isinstance(ttl, int) and ttl > 0 else ttl_seconds))
         except Exception as e:
             import logging
+
             logging.debug(f"[redis_state] Failed to set extra signals in Redis: {e}")
             pass
         return int(total)
@@ -822,7 +948,7 @@ class RedisState:
                         # If it's a dict, try to get a 'value' field, otherwise convert to string
                         data = row[0]
                         if isinstance(data, dict):
-                            out = str(data.get('value', ''))
+                            out = str(data.get("value", ""))
                             self._cache_set(key, out, ex=30)
                             return out
                         out = str(data)
@@ -830,6 +956,7 @@ class RedisState:
                         return out
                     except Exception as e:
                         import logging
+
                         logging.warning(f"[redis_state] Failed to parse value for key {key}: {e}")
                         return None
                 return None
@@ -838,11 +965,12 @@ class RedisState:
         # Redis path (not used in this project)
         try:
             val = r.get(key)
-            out = val.decode('utf-8') if isinstance(val, bytes) else val
+            out = val.decode("utf-8") if isinstance(val, bytes) else val
             self._cache_set(key, out, ex=30)
             return out
         except Exception as e:
             import logging
+
             logging.warning(f"[redis_state] Failed to get key {key} from Redis: {e}")
             return None
 
@@ -867,8 +995,7 @@ class RedisState:
         if r is not None:
             try:
                 deleted = r.eval(
-                    "if redis.call('get', KEYS[1]) == ARGV[1] then "
-                    "return redis.call('del', KEYS[1]) else return 0 end",
+                    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
                     1,
                     full_key,
                     expected,
@@ -919,6 +1046,7 @@ class RedisState:
                 r.set(key, str(value))
         except Exception as e:
             import logging
+
             logging.debug(f"[redis_state] Failed to set value in Redis: {e}")
             pass
 
@@ -963,6 +1091,7 @@ class RedisState:
             return count
         except Exception as e:
             import logging
+
             logging.debug(f"[redis_state] Failed to increment counter in Redis: {e}")
             return 0
 
@@ -1159,26 +1288,37 @@ class RedisState:
         except Exception:
             return False
 
-    def get_active_trades_sync(self) -> Dict[str, Dict[str, Any]]:
+    def get_active_trades_sync(self, *, require_complete: bool = False) -> Dict[str, Dict[str, Any]]:
+        """Admission callers require a complete shared snapshot, without fallback."""
         r = self._get_redis_sync()
         if r is None:
+            if require_complete:
+                raise RuntimeError("active_trade_snapshot_unavailable")
             trades = self._memory.get(_ACTIVE_TRADES_KEY, {})
             if isinstance(trades, dict):
                 return {str(k): dict(v) for k, v in trades.items() if isinstance(v, dict)}
             return {}
 
         try:
-            raw = r.hgetall(_ACTIVE_TRADES_KEY) or {}
+            raw = r.hgetall(_ACTIVE_TRADES_KEY)
+            if not isinstance(raw, dict):
+                raise ValueError("invalid_active_trade_snapshot")
             out: Dict[str, Dict[str, Any]] = {}
             for key, value in raw.items():
                 try:
                     data = json.loads(value) if isinstance(value, str) else value
                     if isinstance(data, dict):
                         out[str(key)] = data
+                    elif require_complete:
+                        raise ValueError("invalid_active_trade_record")
                 except Exception:
+                    if require_complete:
+                        raise RuntimeError("active_trade_snapshot_incomplete") from None
                     continue
             return out
         except Exception:
+            if require_complete:
+                raise RuntimeError("active_trade_snapshot_unavailable") from None
             return {}
 
     # -------- Async API (FastAPI/worker) --------
@@ -1187,6 +1327,12 @@ class RedisState:
 
     async def set_killswitch(self, enabled: bool, reason: str = "") -> None:
         await asyncio.to_thread(self.set_killswitch_sync, enabled, reason)
+
+    async def get_scoped_killswitches(self) -> dict:
+        return await asyncio.to_thread(self.get_scoped_killswitches_sync)
+
+    async def set_scoped_killswitches(self, document: dict) -> None:
+        await asyncio.to_thread(self.set_scoped_killswitches_sync, document)
 
     async def set_temp_owner(self, telegram_user_id: int, ttl_seconds: int) -> None:
         await asyncio.to_thread(self.set_temp_owner_sync, telegram_user_id, ttl_seconds)
@@ -1239,7 +1385,9 @@ class RedisState:
         source: str = "ws",
         extra: Optional[Dict[str, Any]] = None,
     ) -> bool:
-        return await asyncio.to_thread(self.set_latest_tick_sync, symbol, price, event_time_ms, source=source, extra=extra)
+        return await asyncio.to_thread(
+            self.set_latest_tick_sync, symbol, price, event_time_ms, source=source, extra=extra
+        )
 
     async def get_latest_tick(self, symbol: str) -> Optional[Dict[str, Any]]:
         return await asyncio.to_thread(self.get_latest_tick_sync, symbol)

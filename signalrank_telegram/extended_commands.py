@@ -19,7 +19,8 @@ async def _reply(update: Any, text: str) -> None:
 
 async def public_test_status_command(update, context) -> None:
     value = public_test_status()
-    await _reply(update, "Public testing: {mode}\nVerdict: {verdict}\nAuto trading disabled: {auto}\nCopy trading disabled: {copy}\nPayments enabled: {payments}".format(mode=value["public_testing_mode"], verdict=value["verdict"], auto=value["auto_trading_disabled"], copy=value["copy_trading_disabled"], payments=value["payments_enabled"]))
+    # release_guard reports *_enabled flags; the old *_disabled keys crashed this command (9 Nov 2026).
+    await _reply(update, "Public testing: {mode}\nVerdict: {verdict}\nAuto trading enabled: {auto}\nCopy trading enabled: {copy}\nPayments enabled: {payments}".format(mode=value["public_testing_mode"], verdict=value["verdict"], auto=value["auto_trading_enabled"], copy=value["copy_trading_enabled"], payments=value["payments_enabled"]))
 
 
 async def release_guard_command(update, context) -> None:
@@ -270,7 +271,7 @@ async def paper_settings_command(update, context) -> None:
                     "/paper_settings risk 1\n"
                     "/paper_settings max_positions 5\n"
                     "/paper_settings min_score 80\n"
-                    "/paper_settings target tp1|tp2|tp3\n"
+                    "/paper_settings target tp1|tp2|tp3|plan  (plan: 50% at TP1 + stop to entry, 25% at TP2, rest at the last target)\n"
                     "/paper_settings direction both|long|short\n"
                     "/paper_settings asset_classes crypto,fx,stock,index,commodity\n"
                     "/paper_settings spread 2\n"

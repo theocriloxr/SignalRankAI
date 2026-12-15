@@ -80,30 +80,81 @@ class TestAsyncFetcher(unittest.TestCase):
 
         asyncio.run(run_test())
 
+    def test_fx_class_attempt_budget_reaches_third_provider(self):
+        calls = []
+
+        async def empty_one(symbol, tf, timeout=10):
+            calls.append("one")
+            return []
+
+        async def empty_two(symbol, tf, timeout=10):
+            calls.append("two")
+            return []
+
+        async def yahoo_ok(symbol, tf, timeout=10):
+            calls.append("yahoo")
+            return make_dummy_candles(30)
+
+        async def run_test():
+            env = {
+                "OHLC_MAX_PROVIDER_ATTEMPTS_PER_TIMEFRAME": "2",
+                "OHLC_FX_MAX_PROVIDER_ATTEMPTS_PER_TIMEFRAME": "3",
+            }
+            with patch.dict(os.environ, env, clear=False), patch(
+                "data.connector_registry.get_async_providers_for_asset",
+                return_value=[
+                    ("twelvedata_connector", empty_one),
+                    ("polygon_connector", empty_two),
+                    ("yfinance_connector", yahoo_ok),
+                ],
+            ):
+                from data.fetcher import async_get_candles
+
+                out = await async_get_candles("EURUSD", "1h")
+                self.assertGreaterEqual(len(out), 20)
+                self.assertEqual(calls, ["one", "two", "yahoo"])
+
+        asyncio.run(run_test())
+
+    def test_crypto_budget_remains_global_default_when_no_class_override(self):
+        from data.fetcher import _max_provider_attempts
+
+        with patch.dict(
+            os.environ,
+            {
+                "OHLC_MAX_PROVIDER_ATTEMPTS_PER_TIMEFRAME": "2",
+                "OHLC_CRYPTO_MAX_PROVIDER_ATTEMPTS_PER_TIMEFRAME": "",
+            },
+            clear=False,
+        ):
+            self.assertEqual(_max_provider_attempts("crypto"), 2)
+            self.assertEqual(_max_provider_attempts("fx"), 2)
+
+
     def test_crypto_registry_prefers_railway_safe_public_providers(self):
         from data.connector_registry import get_async_providers_for_asset
 
         names = [name for name, _ in get_async_providers_for_asset("crypto")]
 
         self.assertGreaterEqual(len(names), 5)
-        self.assertEqual(names[:5], [
+        self.assertEqual(names[:6], [
             "okx_connector",
+            "binance_connector",
             "bybit_connector",
             "coinbase_connector",
             "kraken_connector",
             "cryptocompare_connector",
         ])
         self.assertTrue(names.index("coingecko_legacy") > names.index("cryptocompare_connector"))
-        self.assertNotIn("binance_connector", names)
 
-    def test_binance_market_data_is_opt_in(self):
+    def test_binance_market_data_can_be_switched_off(self):
+        """Binance public data (data-api.binance.vision) is on by default since 14 Dec 2026."""
         from data.connector_registry import get_async_providers_for_asset
 
         async def run_test():
-            with patch.dict(os.environ, {"BINANCE_MARKET_DATA_ENABLED": "1"}, clear=False):
+            with patch.dict(os.environ, {"BINANCE_MARKET_DATA_ENABLED": "0"}, clear=False):
                 names = [name for name, _ in get_async_providers_for_asset("crypto")]
-            self.assertIn("binance_connector", names)
-            self.assertGreater(names.index("binance_connector"), names.index("cryptocompare_connector"))
+            self.assertNotIn("binance_connector", names)
 
         asyncio.run(run_test())
 
