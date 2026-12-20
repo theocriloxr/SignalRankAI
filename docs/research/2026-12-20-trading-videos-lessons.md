@@ -1,0 +1,61 @@
+# Lessons from the owner's trading videos (16-20 Dec 2026)
+
+Sources: 11 screen recordings uploaded to the session and 30 short videos from the
+owner's Telegram Saved Messages (the 45 larger ones could not be fetched through the
+connector; it caps downloads at about 4.7 MB). Frames only: there was no audio
+transcription. The videos are third-party social content, so every concrete rule in
+them was treated as a claim to test, not as evidence.
+
+## What the videos teach (recurring ideas)
+
+- **Higher timeframe for direction, lower timeframe for entry**: D -> H1, H4 -> M15,
+  H1 -> M5. Matches `strategies/candle_range.py` `HTF_FOR`.
+- **A sweep only counts when the candle closes back inside** (a wick through an
+  obvious high or low that closes back in the range). A close beyond the level is a
+  breakout, not a sweep.
+- **Sweep, then break of structure (CHoCH/BOS), then enter at the fair-value gap or
+  order block** the break left behind ("3 steps": FVG, liquidity sweep, BOS). Already
+  covered by the SMC order-block, ICC and liquidity-sweep strategies.
+- **Fibonacci "golden zone"** (0.5-0.618 retracement of the move that broke
+  structure) as the entry area, targets at the 1.272/1.414 extensions. Already used
+  by `fibonacci_confluence`.
+- **Candle psychology and confirmation patterns** (hammer, engulfing, morning/evening
+  star, harami, tweezer, three soldiers/crows) at the FVG; wait for the candle close.
+- **Volume profile**: the previous session's point of control and value-area low as
+  retest levels.
+- **Discipline**: wait for the setup ("you can't trade every day"); session timing.
+- **Statistics**: a 60% win-rate strategy has an ~80% chance of a 4-loss streak in
+  100 trades; judge a strategy on a meaningful sample, not a streak. Count the
+  versions you tried and keep 20-30% of the data unseen; too few trades prove nothing.
+
+## What was built and how it tested
+
+Every backtest uses one pre-declared rule set: no parameters were tuned.
+
+| Setup | Data | Result | Status |
+|---|---|---|---|
+| Candle Range Sweep (HTF candle sweep + LTF shift, >=1.5R) | OKX crypto 8 coins 15m/1h; Yahoo gold/EURUSD/GBPUSD 15m/1h | crypto 15m n=101 -0.12R, 1h n=102 -0.07R at 10bp; about break-even before costs; FX/gold 1h n=52 -0.31R | shadow-tracked only |
+| IBS Reversion (daily close in bottom 20% of range, long; stop 2 ATR, target 1 ATR, 10 days max) | SPY, QQQ, IWM, DIA daily 2000-2026, last 30% held out, 2bp cost | positive in all 8 segments: +0.04 to +0.11R, PF 1.13-1.40; above the same exits on non-IBS days by +0.02 to +0.08R | shadow-tracked; 0.5R target is below the engine's minimum R:R, which is unchanged |
+| IBS as shown in the video (exit on close above 0.5, no stop) | SPY daily | n=971, +24bp in-sample / +31bp hold-out per trade after costs | not used: SignalRank never sends a trade without a stop |
+| Daily range breakout USD/JPY (06:00 six-bar range, stop entry, out 21:00) | Yahoo USDJPY 1h, 730 days | in-sample +2.2bp (t=1.0), hold-out -0.2bp (PF 0.99); worse at 1.5bp cost | rejected, not built |
+
+Versions tried in total: four (the four rows above). The IBS edge over drift is small
+and long-only in a mostly rising market; the shadow record decides whether it is real.
+
+## Position sizing (the MT5 screenshot)
+
+The screenshot shows XAUUSD sold at 0.01 lot from 3720.28 with the stop at 3732 on a
+$13.72 balance: $11.72 at risk, about 85% of the account on one trade. Premium/VIP
+cards now carry a sizing line even when the user has not set a balance: what 0.01 lot
+risks to the stop and the smallest balance for which 0.01 lot is a 2% risk (here
+$586).
+
+## Recommendation for the owner (not applied)
+
+`EXPECTANCY_MIN_SAMPLE` defaults to 10: a strategy/market/timeframe with a negative
+realised record over 10 resolved trades is blocked. A strategy that truly wins 40% at
+2R (+0.2R a trade) shows a negative record over 10 trades 38% of the time (17.6% over
+30, 15.6% over 50). Raising the sample, or blocking on the upper bound of the
+expectancy confidence interval rather than the point estimate, would stop good
+strategies being benched by noise. That is a gate-policy change and needs the owner's
+decision.

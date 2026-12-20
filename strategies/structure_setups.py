@@ -22,6 +22,20 @@ synthetic indices on 5m/15m, with MT5 position lists). The recurring setups:
    10-bar swing), correction (back to within 0.5 ATR of the broken level),
    continuation (close through the pullback's 3-bar swing). Rules ported
    unchanged in ``strategies/icc.py``; see ``icc_continuation``.
+6. **Candle Range Sweep** (owner's saved trading videos, 16 Dec 2026): the last
+   completed higher-timeframe candle sweeps the previous one's high or low and
+   closes back inside its range; entry on the first lower-timeframe close through
+   the minor swing after the sweep, stop beyond the sweep, target the far side of
+   the range (at least 1.5R). Rules in ``strategies/candle_range.py``. Backtest on
+   OKX crypto and Yahoo FX/gold showed no edge (about break-even before costs), so
+   it is recorded in shadow like every other setup here until its own record pays.
+7. **IBS Reversion** (owner's saved trading videos, 20 Dec 2026): a US index
+   whose daily candle closes in the bottom fifth of its range; long, stop 2 ATR,
+   target 1 ATR. The one daily setup here (``1d`` bars only). It tested positive
+   on SPY/QQQ/IWM/DIA including a 30% hold-out, but its 0.5R target sits under
+   the engine's minimum reward-to-risk, which stays as it is, so in practice it
+   is measured in shadow only. Its record answers whether a gate change would
+   ever be worth proposing.
 
 Everything here is additive and does not change any existing strategy. The
 family runs in ``STRUCTURE_SETUPS_MODE=auto`` by default: every setup is
@@ -389,6 +403,86 @@ def icc_continuation(bars, s: int, atr: float) -> dict[str, Any] | None:
 
 
 # ---------------------------------------------------------------------------
+# 6. Candle Range Sweep (owner's saved videos, 16 Dec 2026)
+# ---------------------------------------------------------------------------
+
+def candle_range_setup(candles: Sequence[Mapping[str, Any]], timeframe: str) -> dict[str, Any] | None:
+    """Higher-timeframe candle sweep, lower-timeframe shift (``strategies/candle_range.py``).
+
+    Needs candle timestamps to build the higher-timeframe candles, so it runs on the
+    candles rather than the bare bars the other detectors use.
+    """
+    from strategies import candle_range
+
+    try:
+        sig = candle_range.detect(candles, timeframe)
+    except (ValueError, ZeroDivisionError, IndexError, TypeError):
+        return None
+    if not sig:
+        return None
+    is_long = sig["side"] == "long"
+    htf = {60: "1h", 240: "4h", 1440: "1d"}.get(int(sig["htf_minutes"]), f"{sig['htf_minutes']}m")
+    setup = _setup(
+        candle_range.NAME, sig["side"], sig["entry"], sig["stop"], [sig["target"]],
+        f"The last {htf} candle swept the previous {htf} candle's {'low' if is_long else 'high'} and closed back "
+        f"inside its range {sig['range_low']:.6g}-{sig['range_high']:.6g}; price then closed through the minor "
+        f"swing {sig['shift_level']:.6g}. Stop beyond the sweep {sig['sweep_extreme']:.6g}, target the range "
+        f"{'high' if is_long else 'low'}.",
+        range_high=sig["range_high"], range_low=sig["range_low"], sweep_extreme=sig["sweep_extreme"],
+        shift_level=sig["shift_level"], higher_timeframe=htf,
+    )
+    setup["atr"] = sig["atr"]
+    return setup
+
+
+# ---------------------------------------------------------------------------
+# 7. Internal Bar Strength reversion (owner's saved videos, 20 Dec 2026)
+# ---------------------------------------------------------------------------
+
+IBS_NAME = "IBS Reversion"
+IBS_THRESHOLD = 0.2
+# Only the markets the backtest covered (SPY, QQQ, IWM, DIA daily 2000-2026, 30%
+# held out): the US index ETFs and the CFD names for the same indices.
+IBS_ASSETS = frozenset({"SPY", "QQQ", "IWM", "DIA", "US500", "SPX500", "SPX", "US30", "DJI",
+                        "NAS100", "NDX", "US100", "RUSSELL2000", "RUT", "US2000"})
+
+
+def ibs_reversion_setup(candles: Sequence[Mapping[str, Any]], asset: str) -> dict[str, Any] | None:
+    """Daily close in the bottom fifth of its range on a US index: buy for the bounce.
+
+    Video rule: IBS = (close - low) / (high - low); below 0.20 buy, exit on a later
+    close above 0.5, no stop. SignalRank never sends a trade without a stop, so the
+    tracked version is the one variant tested with exits: stop 2 ATR(14) below,
+    target 1 ATR above (backtest: positive in all eight in-sample and hold-out
+    segments, +0.02 to +0.08R above the same exits taken on non-IBS days).
+    """
+    if str(asset or "").upper() not in IBS_ASSETS:
+        return None
+    bars = _bars(candles)
+    if len(bars) < 20:
+        return None
+    s = len(bars) - 2  # last closed daily bar
+    _, h, l, c = bars[s]
+    if h <= l:
+        return None
+    ibs = (c - l) / (h - l)
+    if ibs >= IBS_THRESHOLD:
+        return None
+    atr = _atr(bars, s)
+    if atr <= 0:
+        return None
+    setup = _setup(
+        IBS_NAME, "long", c, c - 2 * atr, [c + atr],
+        f"The daily candle closed at {ibs:.2f} of its range (below {IBS_THRESHOLD}), the weak close US index "
+        f"markets have tended to recover from within days. Stop 2 ATR below, target 1 ATR above; hold at most "
+        f"ten sessions.",
+        internal_bar_strength=round(ibs, 4), max_hold_bars=10,
+    )
+    setup["atr"] = atr
+    return setup
+
+
+# ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
 
@@ -490,11 +584,21 @@ def _icc_desk_gate(setup: dict[str, Any]) -> bool:
 def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, Any]) -> list[dict[str, Any]]:
     current = mode()
     tf = str(timeframe or "").lower()
-    if current == "off" or tf not in TIMEFRAMES:
+    if tf in {"24h", "d", "1day"}:
+        tf = "1d"
+    if current == "off" or (tf not in TIMEFRAMES and tf != "1d"):
         return []
     candles = (data or {}).get("candles") or []
     out = []
-    for setup in detect_setups(candles):
+    if tf == "1d":  # daily bars carry only the IBS setup
+        ibs = ibs_reversion_setup(candles, asset)
+        found = [ibs] if ibs else []
+    else:
+        found = detect_setups(candles)
+        crt = candle_range_setup(candles, tf)
+        if crt:
+            found.append(crt)
+    for setup in found:
         setup.update(asset=str(asset).upper(), symbol=str(asset).upper(), timeframe=tf, strength=0.6)
         if setup["strategy_name"] == ICC_NAME:
             if tf not in ICC_TIMEFRAMES:
@@ -522,4 +626,4 @@ def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, An
 
 
 __all__ = ["GROUP", "detect_setups", "structure_setup_candidates", "zone_flip_retest", "trendline_break_retest",
-           "channel_break", "smc_order_block", "icc_continuation", "mode"]
+           "channel_break", "smc_order_block", "icc_continuation", "candle_range_setup", "ibs_reversion_setup", "mode"]

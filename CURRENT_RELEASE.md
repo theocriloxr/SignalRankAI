@@ -83,6 +83,13 @@ The current release candidate also includes:
 - 15 Dec: a failed market scan records only its required timeframes. 4h/1d were never fetched in that case, yet they were logged as 0 candles, so readyz showed "no 4h/1d data" for every crypto and FX market.
 - 15 Dec: the deployment diagnostic's Telegram delivery probe is sent once per release (Redis SET NX, same rule as the startup notice) instead of on every run. `DEPLOYMENT_TELEGRAM_SEND_TEST_EVERY_RUN=1` restores the old behaviour.
 
+### 20 Dec 2026 (no schema change)
+
+- Owner's trading videos reviewed (`docs/research/2026-12-20-trading-videos-lessons.md`).
+- New structure setup **Candle Range Sweep** (`strategies/candle_range.py`): the last higher-timeframe candle sweeps the previous one's high/low and closes back inside; entry on the lower-timeframe shift, at least 1.5R. Backtest showed no edge, so it is tracked in shadow.
+- New daily setup **IBS Reversion** for US index markets (bottom-fifth daily close, stop 2 ATR, target 1 ATR). Positive on SPY/QQQ/IWM/DIA including a 30% hold-out; its 0.5R target stays under the minimum R:R, so it is measured in shadow only.
+- Premium/VIP cards show what 0.01 lot risks to the stop and the balance needed for that to be a 2% risk, when the user has no balance on file.
+
 ## Certification boundary
 
 This release candidate is **not** production/live-money certified until all

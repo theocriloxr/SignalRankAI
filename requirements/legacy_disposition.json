@@ -1,5 +1,5 @@
 {
-  "file_count": 2856,
+  "file_count": 2860,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 126,
+      "line_count": 133,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "0122b562cdec1e8a47ca6b11b7801eb35a1109d8f2c975ceb78480212931d529",
-      "size_bytes": 11180
+      "sha256": "ffc9dcc5ec07795cef5b2f48b6030eb0500dadff52281518f8b60aad05d4f392",
+      "size_bytes": 11968
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -10683,6 +10683,14 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
+      "line_count": 61,
+      "path": "docs/research/2026-12-20-trading-videos-lessons.md",
+      "reason": "documentation/specification/evidence",
+      "sha256": "d6fa0b877db765d64eccfb542899d4441018ef34a8226df3f9488e6f355a32bf",
+      "size_bytes": 4159
+    },
+    {
+      "disposition": "DOCUMENTATION_ONLY",
       "line_count": 68,
       "path": "docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md",
       "reason": "documentation/specification/evidence",
@@ -14558,7 +14566,7 @@
       "line_count": 17167,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "fe08f1e5b8ab3d49f1c320a91b4b916feb942ebdbc9981e1cb9ddce12ef0dd45",
+      "sha256": "db1006a5c92fddb90f62cb71852ee3934102d1694ffe466b9fa60200d61957d4",
       "size_bytes": 500305
     },
     {
@@ -17107,11 +17115,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1392,
+      "line_count": 1417,
       "path": "signalrank_telegram/tier_signal_formatter.py",
       "reason": "production/build source",
-      "sha256": "524cb308e975778a61206c0aa55f010c6ec556cf093b48352ddbe686e88251e1",
-      "size_bytes": 55920
+      "sha256": "0993cf3ef796c4a67b22262082a0502cfa7cdc990237d9723634a334b7539cf4",
+      "size_bytes": 57065
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18067,6 +18075,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 177,
+      "path": "strategies/candle_range.py",
+      "reason": "production/build source",
+      "sha256": "60001b9e6ce5f7b97ab7b36d27b1487d5ef7362c2de5d157dde00ca836fd9936",
+      "size_bytes": 7025
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 53,
       "path": "strategies/capabilities.py",
       "reason": "production/build source",
@@ -18203,11 +18219,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 525,
+      "line_count": 629,
       "path": "strategies/structure_setups.py",
       "reason": "production/build source",
-      "sha256": "9dfe2f0338ff07c08cc62ae9823bc0de29d1e01a0f79edce7ffbdbbe9cbd3032",
-      "size_bytes": 25897
+      "sha256": "2c1b249812baa362b572c88fb3cc940ba4c8c9423fa53c2cbdffbd275433eae9",
+      "size_bytes": 31019
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18672,6 +18688,14 @@
       "reason": "automated test evidence",
       "sha256": "8c5ebc54c92fcdca2f7414b0ef340812f378db7503352c99416d9c9517faed3c",
       "size_bytes": 4199
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 82,
+      "path": "tests/test_candle_range_sweep_20261220.py",
+      "reason": "automated test evidence",
+      "sha256": "e227f6a805cf5739ccbeb8b3bb7823d42ce118220cf698db9b8eea64709e9ac0",
+      "size_bytes": 3302
     },
     {
       "disposition": "TEST_ONLY",
@@ -19536,6 +19560,14 @@
       "reason": "automated test evidence",
       "sha256": "4d29fa5d10f9ad0178522c0ebb4b85f64f36879ff856006a80c36d8e6c70d4ed",
       "size_bytes": 642
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 38,
+      "path": "tests/test_ibs_reversion_20261220.py",
+      "reason": "automated test evidence",
+      "sha256": "cf7925228ddd3a1104f54ea1ebf03228f0399ded249f944e72e6dfc116c8db91",
+      "size_bytes": 1844
     },
     {
       "disposition": "TEST_ONLY",
@@ -22862,8 +22894,8 @@
   },
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
-    "DOCUMENTATION_ONLY": 885,
-    "PRESERVE_BEHAVIOUR": 1450,
-    "TEST_ONLY": 520
+    "DOCUMENTATION_ONLY": 886,
+    "PRESERVE_BEHAVIOUR": 1451,
+    "TEST_ONLY": 522
   }
 }
