@@ -3,7 +3,10 @@
 The serving ML model is stale (trained 29 Sep 2026) and its retrain overfits, while the setups it
 refused in stocks and indices kept winning above break-even when tracked to stop or target
 (observability.signal_funnel ``refused_setup_outcomes``). Owner: "if the stock and index evidence
-still holds after the fix, let those proven setups past the ML filter".
+still holds after the fix, let those proven setups past the ML filter". Crypto added on the owner's
+decision the same evening ("Add all that you suggest to the override"): its ML-refused setups were
+``blocking_winners`` over 12 days (48,141 de-duplicated setups, +0.13R mean, 99 % lower win bound
+0.285 vs break-even 0.257). FX and commodities stay out: their refused setups were losing.
 
 This lets an ML-refused candidate through only while the de-duplicated refused-setup evidence for
 its class still shows a clear edge, read fresh from the funnel snapshot:
@@ -47,7 +50,7 @@ def enabled() -> bool:
 
 
 def classes() -> set[str]:
-    raw = os.getenv("ML_EVIDENCE_OVERRIDE_CLASSES", "stocks,indices")
+    raw = os.getenv("ML_EVIDENCE_OVERRIDE_CLASSES", "crypto,stocks,indices")
     return {part.strip().lower() for part in raw.split(",") if part.strip()}
 
 

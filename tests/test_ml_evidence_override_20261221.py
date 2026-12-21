@@ -28,6 +28,7 @@ def test_decide_only_for_enabled_classes_and_switch(monkeypatch):
                         lambda a: {"AAPL": "stocks", "EURUSD": "fx", "SPX500": "indices"}[a])
     assert mlo.decide("AAPL")[0] is True
     assert mlo.decide("EURUSD") == (False, "class_fx_not_enabled")
+    assert mlo.classes() == {"crypto", "stocks", "indices"}  # owner decision, 21 Dec 2026
     assert mlo.decide("SPX500") == (False, "no_evidence")
     monkeypatch.setenv("ML_EVIDENCE_OVERRIDE_ENABLED", "0")
     assert mlo.decide("AAPL") == (False, "disabled")

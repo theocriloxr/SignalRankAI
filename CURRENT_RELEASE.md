@@ -102,6 +102,7 @@ The current release candidate also includes:
 - Specialist status names the calibration limit missed (`calibration_failed_on`).
 - Small accounts: crypto/stock cards size for a $10 account at 2% risk (leverage and exchange-minimum warnings); MT5 cards say when 0.01 lot is too large for $10; USDJPY/USDCHF/USDCAD now included.
 - `docs/institutional_research_blueprint.md`: the pasted institutional roadmap filtered against the codebase.
+- ML evidence override now covers crypto as well as stocks and indices (owner decision, 21 Dec 2026; `ML_EVIDENCE_OVERRIDE_CLASSES` default `crypto,stocks,indices`). Crypto's ML-refused setups were `blocking_winners` over 12 days (48,141 setups, +0.13R). Same rules, fail-closed, paper only; FX and commodities stay excluded (their refused setups lost).
 - ML sample weights are rescaled to mean 1 before every fit (`ml.train_model.unit_mean_weights`; `ML_NORMALIZE_SAMPLE_WEIGHTS=0` turns it off). Production weights below 1 shrank every split's gain under the edge model's absolute `gamma`/`min_child_weight`, so the 21 Dec crypto and FX class specialists made no split (validation AUC exactly 0.5). Gates unchanged.
 - Signal funnel outcome scan: a failed id chunk is retried once as two halves and failures are reported by type (`failed_reasons`); 17 of 26 chunks had failed silently in production.
 - Yahoo symbols: US2000 -> ^RUT, NTH25 -> ^AEX, SWI20 -> ^SSMI, XPTUSD -> PL=F (each returned nothing under its own name); a test now checks every registered index and commodity.

@@ -4683,7 +4683,7 @@ def main_loop(DRY_RUN: bool = False):
                         pipeline_stats["ml_advisory_passed"] = int(pipeline_stats.get("ml_advisory_passed") or 0) + 1
                         approved = True
                     if not approved:
-                        # Owner decision (21 Dec 2026): stock/index setups the ML model refuses
+                        # Owner decision (21 Dec 2026): crypto/stock/index setups the ML model refuses
                         # pass only while their class's de-duplicated refused-setup record shows
                         # a clear edge (engine.ml_evidence_override). Still logged as ml_filter so
                         # the evidence keeps accumulating; every later gate applies; paper only.
