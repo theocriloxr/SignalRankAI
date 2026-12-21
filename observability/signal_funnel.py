@@ -219,7 +219,26 @@ async def _compute_outcomes() -> dict[str, Any]:
         except Exception:
             failed_chunks += 1  # one slow chunk must not discard the rest
         low = high
-    return {"tracked_rows": len(rows), "ids_scanned": span, "failed_chunks": failed_chunks, "by_class": gate_outcomes(rows),
+    # 21 Dec 2026: 600k ids is about nine calendar days, so stocks and indices (five sessions a
+    # week) could never show the ten market days a verdict needs. Older rows are read for
+    # non-crypto assets only (crypto is most of the volume), back to SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS.
+    extended = int(os.getenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "2000000") or 0)
+    floor = max(0, top - extended)
+    high = max(0, top - span)
+    while high > floor:
+        lo = max(floor, high - 100_000)
+        try:
+            rows += await _query("outcomes_noncrypto", (
+            "SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
+            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
+            "CAST(created_at AS DATE) FROM decision_log "
+            "WHERE id > :lo AND id <= :hi AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
+            "AND meta->>'actual_outcome' IS NOT NULL"), {"lo": lo, "hi": high})
+        except Exception:
+            failed_chunks += 1
+        high = lo
+    return {"tracked_rows": len(rows), "ids_scanned": span, "noncrypto_ids_scanned": max(0, top - floor),
+            "failed_chunks": failed_chunks, "by_class": gate_outcomes(rows),
             "discovered": discovered_forward(rows)}
 
 

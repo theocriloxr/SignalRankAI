@@ -159,3 +159,23 @@ def test_gate_outcomes_counts_each_refused_setup_once_and_needs_days():
     spread = [("AAPL", "ml_filter", "tp1", "long", str(100 + i), str(99 + i), "[102]", "2.0", "s", f"2026-11-{i % 20 + 1:02d}")
               for i in range(60)]
     assert gate_outcomes(spread)["stocks"]["ml_filter"]["verdict"] == "blocking_winners"
+
+
+def test_outcomes_read_older_non_crypto_rows(monkeypatch):
+    """21 Dec 2026: stocks need ten market days, more than the newest 600k ids hold."""
+    calls = []
+
+    async def fake_query(label, sql, params=None):
+        calls.append((label, sql, params))
+        if label == "outcomes_window":
+            return [(1_000_000,)]
+        day = "2026-12-01" if label == "outcomes_noncrypto" else "2026-12-15"
+        return [("AAPL", "ml_filter", "tp1", "long", 100.0 + (params["lo"] / 1e6), 99.0, "102", None, "x", day)]
+
+    monkeypatch.setattr(sf, "_query", fake_query)
+    monkeypatch.setenv("SIGNAL_FUNNEL_OUTCOME_IDS", "300000")
+    monkeypatch.setenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "500000")
+    out = asyncio.run(sf._compute_outcomes())
+    older = [c for c in calls if c[0] == "outcomes_noncrypto"]
+    assert len(older) == 2 and all("NOT LIKE '%USDT'" in c[1] for c in older)
+    assert older[-1][2]["lo"] == 500_000 and out["noncrypto_ids_scanned"] == 500_000

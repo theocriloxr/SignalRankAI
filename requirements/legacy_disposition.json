@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 145,
+      "line_count": 146,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "2cc979437b9d72577fb566cb472a8edc287e95ff3a433931014ab89161f6dfee",
-      "size_bytes": 13767
+      "sha256": "d5396e82dd95149608d9670e99f1e661b17b9b48483a324b4295f81607b6c00f",
+      "size_bytes": 13990
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -13779,11 +13779,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 391,
+      "line_count": 410,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "d22afaee17bcaebb417020a897b5ab710c5d45b2461a8926e754291c5150d6fb",
-      "size_bytes": 20288
+      "sha256": "2c07fdfd8486551a2b0608b4596586675232630697b07f966786aa5baf151d6d",
+      "size_bytes": 21431
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21475,11 +21475,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 161,
+      "line_count": 181,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "428aa1ca50f02e42386c7f06059a9721c4e9587e322c71a9ee4a2cf17df1a7c2",
-      "size_bytes": 8151
+      "sha256": "1287384c146e08489dfe802fabf5be03804ab46194b6df772b6306eb6db5e524",
+      "size_bytes": 9131
     },
     {
       "disposition": "TEST_ONLY",
