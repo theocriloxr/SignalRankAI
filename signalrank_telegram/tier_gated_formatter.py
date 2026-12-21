@@ -169,6 +169,12 @@ def format_tiered_signal(signal: Dict[str, Any], user_tier: str) -> Tuple[str, O
             "🧪 **Setup evidence:** passed the setup-evidence filter; the ML model and the score floor are advisory.",
             "🔒 **Execution:** paper-only; live broker execution is disabled for this signal.",
         ])
+    elif str(signal.get("ml_recovery_reason") or "") == "segment_evidence_override":
+        lines.extend([
+            "————————————————————",
+            "🧪 **Setup evidence:** the ML model is out of date; refused setups of this kind kept winning when tracked, so this one passed on that evidence. Every other check still applied.",
+            "🔒 **Execution:** paper-only; live broker execution is disabled for this signal.",
+        ])
     elif bool(signal.get("ml_recovery_mode")):
         lines.extend([
             "————————————————————",

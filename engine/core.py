@@ -530,7 +530,10 @@ def _local_ai_review_signal(
     if ml > 1.0:
         ml = ml / 100.0
     score = _f(signal.get("score") or signal.get("score_calibrated") or signal.get("score_final"))
-    recovery_mode = bool(signal.get("ml_recovery_mode"))
+    evidence_override = str(signal.get("ml_recovery_reason") or "") == "segment_evidence_override"
+    # The class-evidence override (21 Dec 2026) replaces only the ML veto: score, review and
+    # every other floor stay at their normal level.
+    recovery_mode = bool(signal.get("ml_recovery_mode")) and not evidence_override
     if recovery_mode:
         score = max(
             score,
@@ -555,6 +558,8 @@ def _local_ai_review_signal(
         # because its ML probability is below the certified threshold makes
         # the fallback self-contradictory.
         reasons.append("paper recovery observation")
+    elif evidence_override:
+        reasons.append("class evidence overrides ML")
     elif ml >= 0.72:
         review += 0.35
         reasons.append("ML confirms")
@@ -1521,8 +1526,9 @@ def _production_quality_gate(signal: Dict[str, Any]) -> tuple[bool, str]:
         min_rr_default = max(1.0, float(profile_min_rr))
 
     recovery_mode = bool(signal.get("ml_recovery_mode"))
+    evidence_override = str(signal.get("ml_recovery_reason") or "") == "segment_evidence_override"
     min_score = _env_float_for_class("QUALITY_MIN_SCORE", asset_class, min_score_defaults.get(asset_class, 90.0))
-    if recovery_mode:
+    if recovery_mode and not evidence_override:
         # Recovery admission already proved starvation, a bounded structural
         # floor, confluence, raw-model evidence and challenger safety. Reusing
         # the normal production score/ML floors here made the recovery path
@@ -1571,9 +1577,10 @@ def _production_quality_gate(signal: Dict[str, Any]) -> tuple[bool, str]:
         return False, f"quality_rr {rr:.2f} < {min_rr:.2f} ({asset_class}{profile_suffix})"
     if rr_cap_value - rr_epsilon > max_rr:
         return False, f"quality_rr {rr_cap_value:.2f} > {max_rr:.2f} ({asset_class})"
-    if str(signal.get("ml_recovery_reason") or "") == "ml_advisory_mode":
+    if str(signal.get("ml_recovery_reason") or "") in {"ml_advisory_mode", "segment_evidence_override"}:
         # Owner decision (2 Nov): the ML model scores but does not veto; the
         # setup-evidence filter decides. An ML floor here would restore the veto.
+        # Same for the class-evidence override (21 Dec 2026).
         pass
     elif recovery_mode:
         recovery_raw = _safe_float(
@@ -4675,6 +4682,42 @@ def main_loop(DRY_RUN: bool = False):
                         sig["ml_advisory"] = "below_threshold_advisory"
                         pipeline_stats["ml_advisory_passed"] = int(pipeline_stats.get("ml_advisory_passed") or 0) + 1
                         approved = True
+                    if not approved:
+                        # Owner decision (21 Dec 2026): stock/index setups the ML model refuses
+                        # pass only while their class's de-duplicated refused-setup record shows
+                        # a clear edge (engine.ml_evidence_override). Still logged as ml_filter so
+                        # the evidence keeps accumulating; every later gate applies; paper only.
+                        try:
+                            from engine import ml_evidence_override as _mlo
+
+                            _override_ok, _override_why = _mlo.decide(str(sig.get("asset") or ""))
+                        except Exception:
+                            _override_ok, _override_why = False, "error"
+                        if _override_ok:
+                            _log_decision(
+                                "rejected",
+                                sig,
+                                reason="ml_filter",
+                                meta={
+                                    "ml_probability": prob,
+                                    "ml_raw_probability": raw_prob,
+                                    "ml_threshold_raw": threshold,
+                                    "ml_features": (features if isinstance(features, dict) else {}),
+                                    "ml_challenger": challenger,
+                                    "ml_evidence_override": _override_why,
+                                },
+                            )
+                            sig["ml_recovery_mode"] = True
+                            sig["ml_recovery_reason"] = _mlo.REASON
+                            sig["ml_recovery_live_execution_allowed"] = False
+                            sig["ml_recovery_champion_raw_probability"] = raw_prob
+                            sig["ml_recovery_certified_threshold"] = float(threshold)
+                            sig["ml_evidence_override"] = _override_why
+                            sig["ml_advisory"] = "below_threshold_evidence_override"
+                            pipeline_stats["ml_evidence_override_passed"] = (
+                                int(pipeline_stats.get("ml_evidence_override_passed") or 0) + 1
+                            )
+                            approved = True
                     if not approved:
                         recovery_ok, recovery_details = _ml_starvation_recovery_decision(
                             sig,

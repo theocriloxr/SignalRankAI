@@ -79,4 +79,6 @@ def test_gold_card_states_micro_lot_risk():
 
 
 def test_crypto_card_has_no_lot_line():
-    assert _suggested_size_text({"asset": "BTCUSDT", "entry": 100.0, "stop_loss": 99.0}) is None
+    # 21 Dec 2026: crypto cards size for a $10 account instead of quoting MT5 lots.
+    text = _suggested_size_text({"asset": "BTCUSDT", "entry": 100.0, "stop_loss": 99.0})
+    assert "lot" not in text and "Small account" in text

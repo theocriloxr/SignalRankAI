@@ -174,7 +174,29 @@ def summary(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
             "overfit_gap": None if m.get("overfit_gap") is None else round(float(m["overfit_gap"]), 4),
             "expected_r": m.get("expected_r"), "balanced_accuracy": m.get("balanced_accuracy"),
         }
+        if r.get("reason") == "calibration":
+            out[r.get("name", key)]["calibration_failed_on"] = calibration_failures(m.get("calibration") or {})
     return out
+
+
+def calibration_failures(cal: dict[str, Any]) -> list[str]:
+    """Which calibration limit a model missed (21 Dec 2026): the crypto specialist passed every
+    quality check but calibration, and the status line could not say which part failed."""
+    out = []
+    try:
+        if int(cal.get("validation_rows") or 0) < int(cal.get("minimum_validation_rows") or 0):
+            out.append(f"rows {cal.get('validation_rows')}<{cal.get('minimum_validation_rows')}")
+        brier, max_brier = cal.get("calibrated_brier"), cal.get("maximum_brier")
+        if brier is not None and max_brier is not None and float(brier) > float(max_brier):
+            out.append(f"brier {float(brier):.3f}>{float(max_brier):.2f}")
+        ece, max_ece = cal.get("calibrated_ece"), cal.get("maximum_ece")
+        if ece is not None and max_ece is not None and float(ece) > float(max_ece):
+            out.append(f"ece {float(ece):.3f}>{float(max_ece):.2f} (raw {float(cal.get('raw_ece') or 0):.3f})")
+        if int(cal.get("positive_validation_rows") or 0) == 0 or int(cal.get("negative_validation_rows") or 0) == 0:
+            out.append("one_outcome_in_validation")
+    except (TypeError, ValueError):
+        out.append("unreadable")
+    return out or ["no_calibration_curve"]
 
 
 def payload(results: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:

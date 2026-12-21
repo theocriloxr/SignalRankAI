@@ -36,9 +36,10 @@ def recovery_delivery_allowed(
     """
     if not bool((signal or {}).get("ml_recovery_mode")):
         return True
-    if str((signal or {}).get("ml_recovery_reason") or "") == "ml_advisory_mode":
+    if str((signal or {}).get("ml_recovery_reason") or "") in {"ml_advisory_mode", "segment_evidence_override"}:
         # Owner decision (2 Nov): with the ML model advisory these are the normal
-        # signal flow, delivered to every tier marked PAPER ONLY.
+        # signal flow, delivered to every tier marked PAPER ONLY. Same for setups
+        # passed on their class's tracked evidence (owner, 21 Dec 2026).
         return True
     mode = str(os.getenv("ML_RECOVERY_DELIVERY_AUDIENCE") or "owner_admin").strip().lower()
     if mode in {"all", "public"}:

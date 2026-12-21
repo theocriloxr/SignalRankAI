@@ -39,6 +39,13 @@ UNVERIFIABLE_OUTCOME = "unverifiable"
 # those rows from stored candles.
 LABEL_SOURCE_CANDLES = "candles"
 LABEL_SOURCE_LIVE_PRICE = "live_price"
+# 21 Dec 2026: a row the tracker reached after its own timeframe's recent bars had moved
+# past it was stored as unverifiable and its evidence lost (200 5m bars cover under 17 h).
+# It is now judged on the next coarser series that still covers it; coarser bars can only
+# turn more outcomes into "ambiguous" (stop and target inside one bar), never a false label.
+LABEL_SOURCE_COARSE_CANDLES = "candles_coarse"
+COARSER_TIMEFRAME = {"1m": "1h", "3m": "1h", "5m": "1h", "15m": "1h", "30m": "4h", "1h": "4h",
+                     "2h": "1d", "4h": "1d"}
 
 
 def _timeframe_seconds(timeframe: Any) -> int:
@@ -394,11 +401,33 @@ class ShadowOutcomeWorker:
 
         series = dict(await asyncio.gather(*(fetch_series(k) for k in {_series_key(r) for r in rows})))
 
+        coarse_series: dict[tuple[str, str], list] = {}
+
+        async def coarse_label(row: dict[str, Any]) -> str | None:
+            coarse_tf = COARSER_TIMEFRAME.get(str(row.get("timeframe") or "").strip().lower())
+            if not coarse_tf or os.getenv("SHADOW_COARSE_FALLBACK_ENABLED", "1").strip().lower() in {"0", "false", "off"}:
+                return None
+            key = (str(row["asset"]), coarse_tf)
+            if key not in coarse_series:
+                try:
+                    coarse_series[key] = await async_get_candles(key[0], key[1]) or []
+                except Exception:
+                    coarse_series[key] = []
+            if not coarse_series[key]:
+                return None
+            # None from the labeller means covered but not resolved yet: retry on a later pass
+            return label_from_candles({**row, "timeframe": coarse_tf}, coarse_series[key]) or "pending"
+
         async def one(row: dict[str, Any]):
             async with semaphore:
                 candles = series.get(_series_key(row)) or []
                 historical = label_from_candles(row, candles)
                 if historical == UNVERIFIABLE_OUTCOME:
+                    coarse = await coarse_label(row)
+                    if coarse == "pending":
+                        return None
+                    if coarse and coarse != UNVERIFIABLE_OUTCOME:
+                        return {**row, "_label_source": LABEL_SOURCE_COARSE_CANDLES}, coarse
                     return {**row, "_label_source": LABEL_SOURCE_CANDLES}, UNVERIFIABLE_OUTCOME
                 if not candles and not self._live_price_can_judge(row):
                     # No candle history: a current price cannot tell which
@@ -599,3 +628,5 @@ shadow_outcome_worker = ShadowOutcomeWorker()
 expectancy_shadow_worker = ShadowOutcomeWorker(layer="expectancy")
 # Setups refused inside a high-impact release window (core/news_evidence.py, 10 Dec 2026).
 news_shadow_worker = ShadowOutcomeWorker(layer="news")
+# Delivered signals that ended at a time limit (engine/beyond_limit.py, 21 Dec 2026).
+beyond_limit_shadow_worker = ShadowOutcomeWorker(layer="beyond_limit")

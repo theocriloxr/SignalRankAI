@@ -272,6 +272,18 @@ class Worker:
                     logger.info("[worker] NewsShadowTracker started")
                 except Exception as e:
                     logger.warning("[worker] Failed to start news shadow tracker: %s", e)
+            if _env_bool_any(("BEYOND_LIMIT_TRACKING_ENABLED",), True):
+                try:
+                    from engine.shadow_outcome_worker import beyond_limit_shadow_worker
+
+                    _register_task(
+                        "beyond_limit_shadow_tracker",
+                        lambda: self._shadow_outcome_tracker_loop(beyond_limit_shadow_worker),
+                        restart_on_failure=True,
+                    )
+                    logger.info("[worker] BeyondLimitShadowTracker started")
+                except Exception as e:
+                    logger.warning("[worker] Failed to start beyond-limit shadow tracker: %s", e)
         else:
             logger.info("[worker] ShadowOutcomeTracker disabled for this worker instance")
 

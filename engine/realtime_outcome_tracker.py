@@ -1486,7 +1486,7 @@ async def _persist_outcome(signal_id: str, status: str, entry: float, price: flo
                         name: getattr(signal_row, name, None)
                         for name in (
                             "direction", "entry", "stop_loss", "take_profit", "asset",
-                            "timeframe", "ml_probability", "created_at",
+                            "timeframe", "ml_probability", "created_at", "strategy_name",
                         )
                     })
                     from db.models import SignalDelivery, SignalTrackingEvent
@@ -1747,6 +1747,20 @@ async def _persist_outcome(signal_id: str, status: str, entry: float, price: flo
 
             if terminal:
                 _EXCURSION_CACHE.pop(str(signal_id), None)
+
+            # 21 Dec 2026: follow signals that ended at a time limit to their stop or
+            # target (engine/beyond_limit.py). Observation only, never awaited here.
+            if status_l in {"expired", "missed_entry", "time_stop"} and signal_data is not None:
+                try:
+                    from engine import beyond_limit
+
+                    if beyond_limit.enabled():
+                        _limit_row = dict(vars(signal_data), signal_id=str(signal_id))
+                        asyncio.get_running_loop().create_task(
+                            beyond_limit.record(_limit_row, status_l, float(price or 0) or None)
+                        )
+                except Exception:
+                    logger.debug("[outcome_tracker] beyond-limit record skipped", exc_info=True)
 
             # NEW: Log to ML training data table for model retraining
             if terminal and status_l not in {"missed_entry", "expired"} and signal_data is not None:

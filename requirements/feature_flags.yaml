@@ -1,5 +1,5 @@
 {
-  "count": 170,
+  "count": 173,
   "flags": [
     {
       "dangerous": false,
@@ -192,6 +192,14 @@
       "required_safe_default": "0",
       "rollback": "set AUTO_TRADE_ENABLED=0 and redeploy",
       "safe_default_satisfied": true
+    },
+    {
+      "dangerous": false,
+      "name": "BEYOND_LIMIT_TRACKING_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
     },
     {
       "dangerous": false,
@@ -723,6 +731,14 @@
     },
     {
       "dangerous": false,
+      "name": "ML_EVIDENCE_OVERRIDE_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
       "name": "ML_LEGACY_RETRAIN_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
@@ -1149,6 +1165,14 @@
       "dangerous": false,
       "name": "SEND_OUTCOME_NOTIFICATIONS_ENABLED",
       "production_example_default": "1",
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
+      "name": "SHADOW_COARSE_FALLBACK_ENABLED",
+      "production_example_default": null,
       "required_safe_default": null,
       "rollback": "restore previous environment value and redeploy",
       "safe_default_satisfied": null

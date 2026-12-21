@@ -739,6 +739,11 @@ def _execution_status_line(signal: DictType[str, Any]) -> str:
             "floor, so live broker execution is disabled"
         )
     if bool(signal.get("ml_recovery_mode")):
+        if str(signal.get("ml_recovery_reason") or "") == "segment_evidence_override":
+            return (
+                "Execution: PAPER ONLY — the ML model is out of date; this setup type's refused "
+                "setups kept winning when tracked, so it passed on that evidence"
+            )
         if str(signal.get("ml_recovery_reason") or "") == "ml_advisory_mode":
             return (
                 "Execution: PAPER ONLY — passed the setup-evidence filter; the ML model "
@@ -802,7 +807,8 @@ def _suggested_size_text(signal: DictType[str, Any]) -> Optional[str]:
         (signal.get("risk_profile") or {}).get("risk_pct") if isinstance(signal.get("risk_profile"), dict) else signal.get("risk_pct")
     )
     if equity is None or risk_pct is None:
-        return _micro_lot_risk_text(signal.get("asset") or signal.get("symbol"), risk_distance)
+        asset = signal.get("asset") or signal.get("symbol")
+        return _micro_lot_risk_text(asset, risk_distance, entry) or _small_account_text(asset, entry, risk_distance)
     risk_amount = equity * (risk_pct / 100.0)
     size = risk_amount / risk_distance
     if size <= 0:
@@ -817,22 +823,66 @@ def _suggested_size_text(signal: DictType[str, Any]) -> Optional[str]:
 _USD_CONTRACT = {"XAUUSD": 100.0, "GOLD": 100.0, "XAGUSD": 5000.0, "SILVER": 5000.0}
 
 
-def _micro_lot_risk_text(asset: Any, risk_distance: float) -> Optional[str]:
+def _micro_lot_risk_text(asset: Any, risk_distance: float, entry: Optional[float] = None) -> Optional[str]:
     symbol = str(asset or "").upper().replace("/", "").replace("_", "")
     contract = _USD_CONTRACT.get(symbol)
+    per_unit_usd = 1.0
     if contract is None and len(symbol) == 6 and symbol.endswith("USD") and symbol[:3] in {
         "EUR", "GBP", "AUD", "NZD"
     }:
         contract = 100_000.0
+    elif contract is None and len(symbol) == 6 and symbol.startswith("USD") and symbol[3:] in {"JPY", "CHF", "CAD"}:
+        # Profit is in the quote currency; one quote unit is worth 1/price dollars (21 Dec 2026).
+        if not entry or entry <= 0:
+            return None
+        contract, per_unit_usd = 100_000.0, 1.0 / float(entry)
     if contract is None or risk_distance <= 0:
         return None
-    risk_usd = risk_distance * contract * 0.01
+    risk_usd = risk_distance * contract * 0.01 * per_unit_usd
     if risk_usd <= 0:
         return None
-    return (
+    text = (
         f"0.01 lot risks about ${risk_usd:,.2f} to the stop. "
         f"For 2% risk, use 0.01 lot only with a balance of ${risk_usd / 0.02:,.0f} or more"
     )
+    if risk_usd > SMALL_ACCOUNT_USD * 0.10:
+        # 0.01 lot is the smallest size most MT5 brokers allow; below that balance the trade
+        # cannot be sized down, so a small account should skip it rather than over-risk.
+        text += f". Too large for a ${SMALL_ACCOUNT_USD:,.0f} account: skip it, or use a cent account"
+    return text
+
+
+# Small accounts (owner, 21 Dec 2026: "account for little money traders ... as low as $10").
+SMALL_ACCOUNT_USD = 10.0
+SMALL_ACCOUNT_RISK = 0.02
+EXCHANGE_MIN_ORDER_USD = 5.0  # typical spot minimum order (Binance/OKX/Bybit are about $1-$5)
+
+
+def _small_account_text(asset: Any, entry: Optional[float], risk_distance: float) -> Optional[str]:
+    """Position size for a $10 account at 2% risk where fractional sizes exist (crypto, stocks)."""
+    if not entry or entry <= 0 or risk_distance <= 0:
+        return None
+    try:
+        from services.asset_mapper import classify_asset
+
+        klass = str(classify_asset(str(asset or "")) or "").lower()
+    except Exception:
+        klass = "crypto" if str(asset or "").upper().endswith("USDT") else ""
+    if klass not in {"crypto", "stock", "stocks", "equity"}:
+        return None
+    risk_usd = SMALL_ACCOUNT_USD * SMALL_ACCOUNT_RISK
+    units = risk_usd / risk_distance
+    notional = units * float(entry)
+    unit_text = f"{units:.6f}".rstrip("0").rstrip(".") if units < 1 else f"{units:,.2f}"
+    text = (f"Small account: on ${SMALL_ACCOUNT_USD:,.0f} at {SMALL_ACCOUNT_RISK:.0%} risk (${risk_usd:.2f}), "
+            f"size {unit_text} units (about ${notional:,.2f} position)")
+    if notional > SMALL_ACCOUNT_USD:
+        text += f"; that needs {notional / SMALL_ACCOUNT_USD:.1f}x leverage, so keep leverage low or skip"
+    elif notional < EXCHANGE_MIN_ORDER_USD:
+        min_risk = EXCHANGE_MIN_ORDER_USD / float(entry) * risk_distance
+        text += (f"; below the usual ${EXCHANGE_MIN_ORDER_USD:.0f} minimum order, where the minimum risks "
+                 f"${min_risk:.2f} ({min_risk / SMALL_ACCOUNT_USD:.0%})")
+    return text
 
 
 # ---------------------------------------------------------------------------

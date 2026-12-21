@@ -350,6 +350,12 @@ async def _refresh() -> None:
             _OUTCOMES_AT = time.monotonic()
             try:
                 _OUTCOMES = {**(await _compute_outcomes()), "computed_at": time.time()}
+                try:
+                    from engine.ml_evidence_override import publish as _publish_ml_evidence
+
+                    _publish_ml_evidence(_OUTCOMES)
+                except Exception:
+                    logger.debug("[signal_funnel] ml evidence publish failed", exc_info=True)
             except Exception as exc:
                 _OUTCOMES = {**_OUTCOMES, "error": type(exc).__name__}
         _CACHE["refused_setup_outcomes"] = _OUTCOMES

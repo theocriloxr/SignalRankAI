@@ -96,6 +96,11 @@ The current release candidate also includes:
 - Crypto markets with no usable candles for 5 cycles in a row are skipped for 15 min, doubling to 6 h; one success clears it (`NO_CANDLE_BACKOFF_*`). XMRUSDT had 1,902 failed scans in 33 h.
 - Funnel evidence on refused setups counts each distinct setup once and reports `n_logged` and `distinct_days`; no verdict under 10 days.
 - Website lockfile: cross-spawn 7.1.2, semver 6.3.2 and 7.8.6 (npm advisories). One moderate lint-only advisory (minimatch under typescript-eslint) needs a major lint upgrade.
+- Signals that expired, missed entry or hit their time stop are still tracked to stop or target (`engine/beyond_limit.py`, `BEYOND_LIMIT_TRACKING_ENABLED`), reported as `beyond_limit_*` in the refused-setup outcomes. Shadow rows without candles on their own timeframe are labelled from the next coarser series (`SHADOW_COARSE_FALLBACK_ENABLED`).
+- Owner decision: stock and index setups refused by the stale ML model pass only while their class's de-duplicated refused-setup record shows a clear edge (blocking-winners verdict, ≥10 market days, ≥100 setups, mean R > 0, snapshot < 6 h old); otherwise the ML veto stays. Paper-only, delivered to all tiers, every other gate unchanged (`ML_EVIDENCE_OVERRIDE_*`, `engine/ml_evidence_override.py`).
+- Specialist status names the calibration limit missed (`calibration_failed_on`).
+- Small accounts: crypto/stock cards size for a $10 account at 2% risk (leverage and exchange-minimum warnings); MT5 cards say when 0.01 lot is too large for $10; USDJPY/USDCHF/USDCAD now included.
+- `docs/institutional_research_blueprint.md`: the pasted institutional roadmap filtered against the codebase.
 
 ## Certification boundary
 

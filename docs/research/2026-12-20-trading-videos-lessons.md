@@ -92,3 +92,16 @@ re-read after the fix before any change to the ML gate.
 **ML model.** Serving model trained 29 Sep (82 days, stale after 14). The latest
 retrain candidate overfits (train AUC 0.713, validation 0.589, gap 0.124) and was
 correctly not promoted; the crypto specialist failed calibration.
+
+## Update 21 Dec 2026 (evening): ML override, time limits, small accounts
+
+* Live evidence before the de-duplication fix reached production. Stocks were refused by
+  ml_filter on n=6,519 logged rows: win rate 30.5% against a 25.3% break-even, mean +0.20R,
+  verdict blocking_winners. Indices: n=2,180, +0.11R, undecided. Commodities (−0.26R) and FX
+  (−0.13R): protecting. The override does not use these numbers; it reads the de-duplicated
+  verdict live and needs 10 market days, so it stays off until the corrected evidence agrees.
+* Multiple testing in strategy discovery was checked and is already controlled (see
+  `docs/institutional_research_blueprint.md`).
+* ML: the 20 Dec candidate has validation AUC 0.589 (gap 0.124). The crypto specialist (AUC
+  0.62, gap 0.04, +0.19R) failed calibration only. No gate was lowered; the next run reports
+  which calibration limit it missed.

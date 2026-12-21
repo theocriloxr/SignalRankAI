@@ -438,6 +438,7 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
     shadow=None
     expectancy_shadow=None
     news_shadow=None
+    beyond_limit_shadow=None
     stop_task=None
     try:
         from engine.adaptive.lifecycle import adaptive_learning_loop, profile_health_loop
@@ -464,6 +465,11 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
             await news_shadow_worker.start()
             news_shadow = news_shadow_worker
             tasks.append(asyncio.create_task(_news_evidence_loop(stop), name="news-evidence"))
+        if _enabled("BEYOND_LIMIT_TRACKING_ENABLED", True) and _enabled("SHADOW_TRACKING_ENABLED", True):
+            # Signals that ended at a time limit, followed to stop/target (engine/beyond_limit.py).
+            from engine.shadow_outcome_worker import beyond_limit_shadow_worker
+            await beyond_limit_shadow_worker.start()
+            beyond_limit_shadow = beyond_limit_shadow_worker
         if _enabled("WEEKLY_SCORECARD_ENABLED", True):
             # Honest weekly scorecard to every channel (services/weekly_scorecard.py).
             from services.weekly_scorecard import weekly_scorecard_loop
@@ -595,6 +601,8 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
             await expectancy_shadow.stop()
         if news_shadow is not None:
             await news_shadow.stop()
+        if beyond_limit_shadow is not None:
+            await beyond_limit_shadow.stop()
 
 def run() -> None: asyncio.run(run_async())
 start=run
