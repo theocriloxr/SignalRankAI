@@ -155,7 +155,8 @@ async def test_a_signal_is_saved_delivered_once_tracked_and_reported(postgres_da
     stored = await _stored(_signal(asset))
     assert await bot.dispatch_signals_async([dict(stored)], telegram_id) == 1
     to_user = [m for m in network_edges.telegram.sent if m["chat_id"] == telegram_id]
-    signal_messages = [m for m in to_user if "SIGNAL" in m["text"] and asset in m["text"]]
+    # Cards since the Dec 2026 redesign read "<b>BUY 🟢 · ASSET · TF</b> / <i>VIP signal</i>".
+    signal_messages = [m for m in to_user if asset in m["text"] and ("SIGNAL" in m["text"] or " signal</i>" in m["text"])]
     assert len(signal_messages) == 1, [m["text"][:300] for m in to_user]
     after_delivery = len(to_user)  # the signal plus its execution-readiness note
     async with get_session() as session:

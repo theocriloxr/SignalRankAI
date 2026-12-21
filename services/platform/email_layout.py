@@ -52,6 +52,7 @@ class EmailContent:
     after: Sequence[str] = ()                       # paragraphs after the button
     notice: str = ""                                # amber safety/expiry note
     footer_reason: str = ""                         # why the user receives this
+    manage_link: str = ""                           # where to turn optional emails off (QA 21 Dec 2026)
     html_blocks: Sequence[str] = field(default=())  # pre-escaped HTML (our formatters only)
     plain_blocks: Sequence[str] = field(default=())
 
@@ -123,7 +124,9 @@ def render_email(content: EmailContent) -> tuple[str, str, str]:
         f'<tr><td style="background:{CARD};border:1px solid {BORDER};border-radius:12px;padding:28px 26px">{body_html}</td></tr>'
         f'<tr><td style="padding:16px 6px 0;font-size:12px;line-height:1.6;color:{MUTED}">'
         f"{_e(reason)}<br>"
-        f"We will never ask for your password, recovery codes, API keys or broker credentials.<br>"
+        + (f'<a href="{_e(content.manage_link)}" style="color:{MUTED}">Change or turn off these emails</a><br>'
+           if content.manage_link else "")
+        + f"We will never ask for your password, recovery codes, API keys or broker credentials.<br>"
         f'Questions? Reply to this email or write to <a href="mailto:{_e(support_email())}" style="color:{MUTED}">{_e(support_email())}</a>.<br>'
         f"Trading carries risk. {_e(name)} signals are information, not financial advice."
         "</td></tr></table></td></tr></table></body></html>"
@@ -145,6 +148,7 @@ def render_email(content: EmailContent) -> tuple[str, str, str]:
         "",
         "--",
         reason,
+        *([f"Change or turn off these emails: {content.manage_link}"] if content.manage_link else []),
         "We will never ask for your password, recovery codes, API keys or broker credentials.",
         f"Questions? Reply to this email or write to {support_email()}.",
         f"Trading carries risk. {name} signals are information, not financial advice.",

@@ -397,7 +397,7 @@ async def process_event(event):
             "Use /signals for the latest trading ideas\\."
         )
         if conversion.get("welcome_days"):
-            msg += f"\n🎁 \+{int(conversion['welcome_days'])} bonus days for joining with a friend's invite\."
+            msg += f"\n🎁 \\+{int(conversion['welcome_days'])} bonus days for joining with a friend's invite\\."
         await bot.send_message(chat_id=int(telegram_user_id), text=msg, parse_mode="MarkdownV2")
     except Exception:
         pass

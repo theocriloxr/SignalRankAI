@@ -13,10 +13,14 @@ strategy, result and time.
 """
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from typing import Any
 
 from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
 
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _TTL_SECONDS = 300.0
@@ -101,15 +105,47 @@ async def build_track_record(session: Any, *, recent: int = 25) -> dict[str, Any
     }
 
 
+_LOCK: "asyncio.Lock | None" = None
+_REFRESH: "asyncio.Task | None" = None
+
+
+async def _compute(session_factory) -> dict[str, Any]:
+    global _LOCK
+    if _LOCK is None:
+        _LOCK = asyncio.Lock()
+    async with _LOCK:
+        hit = _CACHE.get("record")
+        if hit and time.monotonic() - hit[0] < _TTL_SECONDS:
+            return hit[1]  # another caller refreshed it while we waited
+        async with session_factory() as session:
+            record = await build_track_record(session)
+            await session.rollback()
+        _CACHE["record"] = (time.monotonic(), record)
+        return record
+
+
 async def cached_track_record(session_factory) -> dict[str, Any]:
+    """Public, unauthenticated, about 15 s to build on production (QA 21 Dec 2026).
+
+    One build at a time (concurrent cold requests used to each run the full query), and a
+    stale copy is served while a single background refresh runs, so no visitor waits for it.
+    """
+    global _REFRESH
     hit = _CACHE.get("record")
     if hit and time.monotonic() - hit[0] < _TTL_SECONDS:
         return hit[1]
-    async with session_factory() as session:
-        record = await build_track_record(session)
-        await session.rollback()
-    _CACHE["record"] = (time.monotonic(), record)
-    return record
+    if hit:
+        if _REFRESH is None or _REFRESH.done():
+            _REFRESH = asyncio.get_running_loop().create_task(_refresh_quietly(session_factory))
+        return hit[1]
+    return await _compute(session_factory)
+
+
+async def _refresh_quietly(session_factory) -> None:
+    try:
+        await _compute(session_factory)
+    except Exception as exc:  # the stale copy keeps being served
+        logger.warning("[public_track_record] background refresh failed: %s", type(exc).__name__)
 
 
 def weekly_scorecard_text(record: dict[str, Any]) -> str:

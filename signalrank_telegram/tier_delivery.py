@@ -126,6 +126,23 @@ class TierDeliveryManager:
         
         return True
 
+    def asset_class_allowed(self, user_tier: str, signal: Dict) -> bool:
+        """Whether the tier's plan covers this signal's asset class (QA 21 Dec 2026).
+
+        The website already refused, e.g., stock signals for FREE (crypto and FX only), but
+        Telegram dispatch checked only the score, so paid classes reached free users there.
+        An unknown class is allowed, as on the website.
+        """
+        try:
+            from services.platform.signal_delivery import _normalized_asset_class
+
+            klass = _normalized_asset_class(dict(signal or {}))
+        except Exception:
+            return True
+        if not klass:
+            return True
+        return klass in set(get_entitlements(user_tier).allowed_asset_classes)
+
     async def should_send_signal_async(self, user_tier: str, score: float, user_id: Optional[str | int] = None, session=None) -> bool:
         """Async variant of should_send_signal for async contexts."""
         import logging

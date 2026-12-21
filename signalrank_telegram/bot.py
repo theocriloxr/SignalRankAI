@@ -4744,6 +4744,12 @@ async def dispatch_signals_async(strategy_signals, user_id, regime=None):
                         _sig.get("signal_id") or _sig.get("id") or "pending",
                     )
                     continue
+                if not delivery_mgr.asset_class_allowed(routing_tier, _sig):
+                    logger.info(
+                        "[dispatch] plan excludes asset class user=%s tier=%s asset=%s",
+                        user_id, routing_tier, _sig.get("asset") or _sig.get("symbol"),
+                    )
+                    continue
                 _score = _delivery_score(_sig)
                 if delivery_mgr.should_send_signal(routing_tier, _score, user_id=None):
                     gated_signals.append(_sig)

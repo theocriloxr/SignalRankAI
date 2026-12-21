@@ -209,6 +209,7 @@ def test_railway_app_links_prefer_the_current_service_domain(monkeypatch) -> Non
     monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "current-staging.up.railway.app")
     monkeypatch.setenv("APP_BASE_URL", "https://production.example")
     monkeypatch.delenv("STAGING_APP_BASE_URL", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)  # APP_ENV=test (isolated-DB runs) outranks ENVIRONMENT
     monkeypatch.setenv("ENVIRONMENT", "staging")
     assert public_app_base_url() == "https://current-staging.up.railway.app"
     monkeypatch.setenv("ENVIRONMENT", "production")

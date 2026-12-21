@@ -7736,7 +7736,13 @@ async def delete_alert(alert_id: str, user: dict[str, Any] = Depends(current_use
 
 @router.post("/analytics/events", status_code=202)
 async def analytics_event(request: Request, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
-    payload = await request.json()
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        # QA 21 Dec 2026: an empty or non-object body raised a 500.
+        raise HTTPException(status_code=422, detail="Event body must be a JSON object")
     event_name = str(payload.get("event_name") or "").strip().lower()
     if not event_name or len(event_name) > 96:
         raise HTTPException(status_code=422, detail="Invalid event name")

@@ -102,6 +102,9 @@ The current release candidate also includes:
 - Specialist status names the calibration limit missed (`calibration_failed_on`).
 - Small accounts: crypto/stock cards size for a $10 account at 2% risk (leverage and exchange-minimum warnings); MT5 cards say when 0.01 lot is too large for $10; USDJPY/USDCHF/USDCAD now included.
 - `docs/institutional_research_blueprint.md`: the pasted institutional roadmap filtered against the codebase.
+- `docs/FRD.md`: functional requirements document; QA against it in `docs/QA_REPORT_20261221.md`. Fixes found by that QA:
+  "sign out everywhere" failed on PostgreSQL (500, nothing revoked); Telegram delivered stock, index and commodity signals to FREE users (plan is crypto and FX); the public track record rebuilt for ~15 s on a visitor's request and concurrent cold requests each rebuilt it; `/analytics/events` returned 500 on a non-object body; optional alert emails had no link to turn them off; invalid escape sequences in the Paystack welcome message.
+- Test coverage: about 220 real-PostgreSQL platform tests had been skipped in local runs (no isolated `DATABASE_URL`); they now run in QA and two stale tests were corrected.
 
 ## Certification boundary
 

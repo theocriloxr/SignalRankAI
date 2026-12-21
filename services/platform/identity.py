@@ -612,7 +612,10 @@ async def revoke_all_sessions(session: Any, *, user_id: int, except_session_id: 
     result = await session.execute(
         text(
             "UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,NOW()),revoke_reason='logout_all' "
-            "WHERE user_id=:uid AND revoked_at IS NULL AND (:except_sid IS NULL OR session_id<>:except_sid)"
+            "WHERE user_id=:uid AND revoked_at IS NULL "
+            # QA 21 Dec 2026: an untyped ":except_sid IS NULL" made PostgreSQL refuse the statement
+            # (could not determine data type of parameter), so "sign out everywhere" always failed.
+            "AND (CAST(:except_sid AS TEXT) IS NULL OR session_id<>CAST(:except_sid AS TEXT))"
         ),
         {"uid": int(user_id), "except_sid": except_session_id},
     )

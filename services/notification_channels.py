@@ -119,6 +119,7 @@ def render_signal_email(signal: dict[str, Any], tier: str) -> tuple[str, str, st
         button_label="Open signal",
         button_link=link,
         footer_reason="You receive this because email alerts are on in your notification settings.",
+        manage_link=_app_url("/app/notifications"),
     ))
     return subject, plain, wrapped
 
@@ -134,6 +135,7 @@ def render_event_email(title: str, body: str, link: str) -> tuple[str, str, str]
         button_label="Open SignalRankAI" if link else "",
         button_link=str(link or ""),
         footer_reason="You receive this because email alerts are on in your notification settings.",
+        manage_link=_app_url("/app/notifications"),
     ))
 
 
