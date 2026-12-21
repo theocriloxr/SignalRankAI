@@ -2249,6 +2249,26 @@ def _embargoed_windows(idx_tr, idx_cal, idx_te, timestamps, embargo_hours: float
     return tr, cal, te
 
 
+
+def unit_mean_weights(weights):
+    """Rescale fit weights to mean 1 (21 Dec 2026).
+
+    XGBoost's ``gamma`` and ``min_child_weight`` are absolute amounts of loss and hessian, so
+    they assume weights near 1. Production weights are mostly below 1 (shadow ~0.54, archive
+    0.25, paper ~0.35, times recency), which shrank every split's gain: the 21 Dec crypto and FX
+    class models made no split at all (validation AUC exactly 0.5, gap 0.0). Only relative
+    weights carry information, so the rescale keeps them and restores the intended strength of
+    the regularisers. ``ML_NORMALIZE_SAMPLE_WEIGHTS=0`` turns it off.
+    """
+    if weights is None or not _env_bool("ML_NORMALIZE_SAMPLE_WEIGHTS", True):
+        return weights
+    w = np.asarray(weights, dtype=np.float64)
+    mean = float(w.mean()) if w.size else 0.0
+    if not np.isfinite(mean) or mean <= 0:
+        return weights
+    return (w / mean).astype(np.float32)
+
+
 def _walk_forward_metrics(X_all, y_all, ordered_idx, timestamps, weights, *, params: dict, trees: int,
                           embargo_hours: float, folds: int = 3) -> dict[str, Any]:
     """Purged walk-forward stability check (11 Nov 2026).
@@ -2285,7 +2305,7 @@ def _walk_forward_metrics(X_all, y_all, ordered_idx, timestamps, weights, *, par
             continue
         model = xgb.XGBClassifier(**{**params, "n_estimators": max(10, int(trees)), "early_stopping_rounds": None})
         model.fit(X_all.iloc[train], y_tr,
-                  sample_weight=None if weights is None else np.asarray(weights)[train])
+                  sample_weight=None if weights is None else unit_mean_weights(np.asarray(weights)[train]))
         proba = model.predict_proba(X_all.iloc[test])[:, 1]
         threshold = float(np.quantile(proba, 0.7))  # the model's top 30 % of setups
         win_r = _tp1_win_r(X_all.iloc[test])
@@ -2649,7 +2669,7 @@ def train_model(X_train, y_train, feature_cols, sample_weights=None, timestamps=
         raise ValueError("Model-fit window must contain both outcome classes")
     w_tr = None
     if sample_weights is not None:
-        w_tr = np.asarray(sample_weights.iloc[idx_tr], dtype=np.float32)
+        w_tr = unit_mean_weights(np.asarray(sample_weights.iloc[idx_tr], dtype=np.float32))
 
     # Train model with a bounded minority-class correction computed only from
     # the model-fit window. This complements, rather than replaces, provenance

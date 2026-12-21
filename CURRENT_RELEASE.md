@@ -102,6 +102,9 @@ The current release candidate also includes:
 - Specialist status names the calibration limit missed (`calibration_failed_on`).
 - Small accounts: crypto/stock cards size for a $10 account at 2% risk (leverage and exchange-minimum warnings); MT5 cards say when 0.01 lot is too large for $10; USDJPY/USDCHF/USDCAD now included.
 - `docs/institutional_research_blueprint.md`: the pasted institutional roadmap filtered against the codebase.
+- ML sample weights are rescaled to mean 1 before every fit (`ml.train_model.unit_mean_weights`; `ML_NORMALIZE_SAMPLE_WEIGHTS=0` turns it off). Production weights below 1 shrank every split's gain under the edge model's absolute `gamma`/`min_child_weight`, so the 21 Dec crypto and FX class specialists made no split (validation AUC exactly 0.5). Gates unchanged.
+- Signal funnel outcome scan: a failed id chunk is retried once as two halves and failures are reported by type (`failed_reasons`); 17 of 26 chunks had failed silently in production.
+- Yahoo symbols: US2000 -> ^RUT, NTH25 -> ^AEX, SWI20 -> ^SSMI, XPTUSD -> PL=F (each returned nothing under its own name); a test now checks every registered index and commodity.
 - `docs/FRD.md`: functional requirements document; QA against it in `docs/QA_REPORT_20261221.md`. Fixes found by that QA:
   "sign out everywhere" failed on PostgreSQL (500, nothing revoked); Telegram delivered stock, index and commodity signals to FREE users (plan is crypto and FX); the public track record rebuilt for ~15 s on a visitor's request and concurrent cold requests each rebuilt it; `/analytics/events` returned 500 on a non-object body; optional alert emails had no link to turn them off; invalid escape sequences in the Paystack welcome message.
 - Test coverage: about 220 real-PostgreSQL platform tests had been skipped in local runs (no isolated `DATABASE_URL`); they now run in QA and two stale tests were corrected.

@@ -63,6 +63,13 @@ def _normalize_symbol(symbol: str) -> str:
         "EU50": "^STOXX50E",
         "AUS200": "^AXJO",
         "HK50": "^HSI",
+        # 21 Dec 2026: these four also reached Yahoo under their own names and returned nothing
+        # (production readyz: `empty_response:US2000` on every 1h/1d scan). Checked live on Yahoo.
+        "US2000": "^RUT",
+        "RUSSELL2000": "^RUT",
+        "NTH25": "^AEX",
+        "SWI20": "^SSMI",
+        "XPTUSD": "PL=F",
     }
     if s in overrides:
         return overrides[s]

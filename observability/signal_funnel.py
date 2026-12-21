@@ -208,16 +208,33 @@ async def _compute_outcomes() -> dict[str, Any]:
     low = max(0, top - span)
     rows: list[tuple] = []
     failed_chunks = 0
+    failed_reasons: dict[str, int] = defaultdict(int)
+    select = ("SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
+              "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
+              "CAST(created_at AS DATE) FROM decision_log WHERE id > :lo AND id <= :hi ")
+
+    async def read(label: str, where: str, lo: int, hi: int) -> list[tuple]:
+        """One id range; on failure, retried once as two halves (21 Dec 2026: 17 of 26 chunks
+        failed silently in production, mostly slot waits and slow scans, which thinned the
+        evidence the ML override reads). Returns [] and counts the reason if a half still fails."""
+        nonlocal failed_chunks
+        try:
+            return await _query(label, select + where, {"lo": lo, "hi": hi})
+        except Exception as exc:
+            first = type(exc).__name__
+        got: list[tuple] = []
+        mid = (lo + hi) // 2
+        for a, b in ((lo, mid), (mid, hi)):
+            try:
+                got += await _query(label, select + where, {"lo": a, "hi": b})
+            except Exception as exc:
+                failed_chunks += 1
+                failed_reasons[f"{first}/{type(exc).__name__}"] += 1
+        return got
+
     while low < top:
         high = min(top, low + chunk)
-        try:
-            rows += await _query("outcomes", (
-            "SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
-            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
-            "CAST(created_at AS DATE) FROM decision_log "
-            "WHERE id > :lo AND id <= :hi AND meta->>'actual_outcome' IS NOT NULL"), {"lo": low, "hi": high})
-        except Exception:
-            failed_chunks += 1  # one slow chunk must not discard the rest
+        rows += await read("outcomes", "AND meta->>'actual_outcome' IS NOT NULL", low, high)
         low = high
     # 21 Dec 2026: 600k ids is about nine calendar days, so stocks and indices (five sessions a
     # week) could never show the ten market days a verdict needs. Older rows are read for
@@ -227,18 +244,11 @@ async def _compute_outcomes() -> dict[str, Any]:
     high = max(0, top - span)
     while high > floor:
         lo = max(floor, high - 100_000)
-        try:
-            rows += await _query("outcomes_noncrypto", (
-            "SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
-            "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
-            "CAST(created_at AS DATE) FROM decision_log "
-            "WHERE id > :lo AND id <= :hi AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
-            "AND meta->>'actual_outcome' IS NOT NULL"), {"lo": lo, "hi": high})
-        except Exception:
-            failed_chunks += 1
+        rows += await read("outcomes_noncrypto", "AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
+                           "AND meta->>'actual_outcome' IS NOT NULL", lo, high)
         high = lo
     return {"tracked_rows": len(rows), "ids_scanned": span, "noncrypto_ids_scanned": max(0, top - floor),
-            "failed_chunks": failed_chunks, "by_class": gate_outcomes(rows),
+            "failed_chunks": failed_chunks, "failed_reasons": dict(failed_reasons), "by_class": gate_outcomes(rows),
             "discovered": discovered_forward(rows)}
 
 

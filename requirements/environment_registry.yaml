@@ -17174,7 +17174,7 @@
       "name": "YFINANCE_HISTORY_CACHE_SCALE",
       "production_example_default": null,
       "read_locations": [
-        "data/connectors/yfinance_adapter.py:101"
+        "data/connectors/yfinance_adapter.py:108"
       ],
       "required_by_code": true,
       "sensitive": false

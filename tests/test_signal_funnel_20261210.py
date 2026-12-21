@@ -179,3 +179,26 @@ def test_outcomes_read_older_non_crypto_rows(monkeypatch):
     older = [c for c in calls if c[0] == "outcomes_noncrypto"]
     assert len(older) == 2 and all("NOT LIKE '%USDT'" in c[1] for c in older)
     assert older[-1][2]["lo"] == 500_000 and out["noncrypto_ids_scanned"] == 500_000
+
+
+def test_failed_chunk_is_retried_in_halves(monkeypatch):
+    """21 Dec 2026: 17 of 26 chunks failed silently in production; a failure now retries as halves."""
+    calls = []
+
+    async def fake_query(label, sql, params=None):
+        if label == "outcomes_window":
+            return [(100_000,)]
+        calls.append((params["lo"], params["hi"]))
+        if params["hi"] - params["lo"] == 50_000 and params["lo"] == 50_000:
+            raise TimeoutError("slot")
+        if params["lo"] == 75_000:
+            raise TimeoutError("still slow")
+        return [("AAPL", "ml_filter", "tp1", "long", 100.0, 99.0, "102", None, "x", "2026-12-15")]
+
+    monkeypatch.setattr(sf, "_query", fake_query)
+    monkeypatch.setenv("SIGNAL_FUNNEL_OUTCOME_IDS", "100000")
+    monkeypatch.setenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "0")
+    out = asyncio.run(sf._compute_outcomes())
+    assert (50_000, 75_000) in calls and (75_000, 100_000) in calls
+    assert out["tracked_rows"] == 2  # first chunk plus the half that recovered
+    assert out["failed_chunks"] == 1 and out["failed_reasons"] == {"TimeoutError/TimeoutError": 1}

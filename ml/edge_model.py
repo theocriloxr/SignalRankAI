@@ -182,6 +182,7 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
     import pandas as pd
     import xgboost as xgb
     from sklearn.isotonic import IsotonicRegression
+    from ml.train_model import unit_mean_weights
 
     out: dict[str, Any] = {"folds": []}
     n = len(ordered_idx)
@@ -208,7 +209,7 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
         if len(set(y.iloc[fit])) < 2:
             continue
         model = xgb.XGBClassifier(**{**params, "n_estimators": int(trees), "early_stopping_rounds": None})
-        fit_kwargs = {} if weights is None else {"sample_weight": weights[fit]}
+        fit_kwargs = {} if weights is None else {"sample_weight": unit_mean_weights(weights[fit])}
         model.fit(X.iloc[fit], y.iloc[fit], **fit_kwargs)
         p = model.predict_proba(X.iloc[test])[:, 1]
         if len(set(y.iloc[cal])) == 2:

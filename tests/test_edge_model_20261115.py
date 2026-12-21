@@ -159,7 +159,7 @@ def test_walk_forward_edge_trains_folds_as_shipped(monkeypatch):
     for rows, w in seen:
         replay = rows[rows >= own_n]
         assert len(replay) == extra_n // 2 and (replay < own_n + extra_n // 2).all()
-        assert w is not None and np.allclose(w, weights[rows])
+        assert w is not None and np.allclose(w, weights[rows] / weights[rows].mean())  # rescaled to mean 1 (21 Dec 2026)
 
 
 def test_replay_includes_the_broker_universe(monkeypatch):

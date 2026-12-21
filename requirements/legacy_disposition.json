@@ -1,5 +1,5 @@
 {
-  "file_count": 2870,
+  "file_count": 2872,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 149,
+      "line_count": 152,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "73d16727ff107f46f88642e740ba07053655bc7adbe8e01a45da5ac2f56594de",
-      "size_bytes": 14724
+      "sha256": "3b25f3e82f5d92048332b1313175c9e6c86940c8eae9f3e99b8b528f15c62191",
+      "size_bytes": 15450
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -3939,11 +3939,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 224,
+      "line_count": 231,
       "path": "data/connectors/yfinance_adapter.py",
       "reason": "production/build source",
-      "sha256": "f56213d286c1f2b79367ad43793687723eebb856293f6f8a4194bce2a7a2f1c1",
-      "size_bytes": 8723
+      "sha256": "1da1b0e687f1ff11c4222a4f21b030ce16731fc5382b8562845322256151ee03",
+      "size_bytes": 9052
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13363,11 +13363,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 246,
+      "line_count": 247,
       "path": "ml/edge_model.py",
       "reason": "production/build source",
-      "sha256": "ff1e9bdf52d74fa3be100fa54af52a01e9c021fab0d8e53ce450ee14532b2344",
-      "size_bytes": 12326
+      "sha256": "87136c4b1d85294ff2864e4a39f9744f08b22967a9e97805dd1e75130b4f6f1f",
+      "size_bytes": 12394
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13547,11 +13547,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 3672,
+      "line_count": 3692,
       "path": "ml/train_model.py",
       "reason": "production/build source",
-      "sha256": "0ec3b58a867c0b4696f64a3c3a5ae7cc653faf5c3fe391915541d35861a221d4",
-      "size_bytes": 174221
+      "sha256": "50a91dc8a4961e223d574c9e5bdc582a4bb19e55a5a4d95ba91359775122e9cd",
+      "size_bytes": 175195
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13795,11 +13795,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 410,
+      "line_count": 420,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "2c07fdfd8486551a2b0608b4596586675232630697b07f966786aa5baf151d6d",
-      "size_bytes": 21431
+      "sha256": "5e0bd06f8336630b0b3acfbba5890f632ace6d9e02722dca746af1b74c04edf1",
+      "size_bytes": 21924
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14606,7 +14606,7 @@
       "line_count": 17207,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "eb743fe80c775232e19506269c5136ec12fdaab0254be209ca3a0f25da99ceb7",
+      "sha256": "f8cf2f13c4ca5aad60c4e460e92ea5c15f6b9dc04bbf924985337b5bc1465c75",
       "size_bytes": 501374
     },
     {
@@ -19206,8 +19206,8 @@
       "line_count": 173,
       "path": "tests/test_edge_model_20261115.py",
       "reason": "automated test evidence",
-      "sha256": "fd66e607d16d5dc9ac458f9cfd28a621781362418eaf047afb1c336b8d133f7e",
-      "size_bytes": 8515
+      "sha256": "45d2ec930799bcdd4f79ecb69d12e865b0884da45ce105621831fa6cd7635438",
+      "size_bytes": 8574
     },
     {
       "disposition": "TEST_ONLY",
@@ -20128,6 +20128,14 @@
       "reason": "automated test evidence",
       "sha256": "42e8305c3bf14076cdad4fc739dcd14d9ba9b1c912086a288284c415ac372d4d",
       "size_bytes": 2645
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 44,
+      "path": "tests/test_ml_weight_scale_20261221.py",
+      "reason": "automated test evidence",
+      "sha256": "e24632a27af3d6c5254875d07dc411768b774415f964d4a1e6ac94c8d2bb3b94",
+      "size_bytes": 1599
     },
     {
       "disposition": "TEST_ONLY",
@@ -21499,11 +21507,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 181,
+      "line_count": 204,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "1287384c146e08489dfe802fabf5be03804ab46194b6df772b6306eb6db5e524",
-      "size_bytes": 9131
+      "sha256": "56f7621f5eee9464cbcc5c3f36573abb082f971bc238495a49453abb74d58fe4",
+      "size_bytes": 10250
     },
     {
       "disposition": "TEST_ONLY",
@@ -22523,6 +22531,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 24,
+      "path": "tests/test_yfinance_symbols_20261221.py",
+      "reason": "automated test evidence",
+      "sha256": "d9b4f4ccd08fa96c501474552063c07e7c2e9f4f962d171d42df730312266da7",
+      "size_bytes": 915
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 282,
       "path": "tests/test_zone_rejection_strategy_20261028.py",
       "reason": "automated test evidence",
@@ -22976,6 +22992,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 889,
     "PRESERVE_BEHAVIOUR": 1453,
-    "TEST_ONLY": 527
+    "TEST_ONLY": 529
   }
 }
