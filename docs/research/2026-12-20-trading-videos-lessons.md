@@ -77,7 +77,9 @@ candle close, judge streaks on a meaningful sample). One new testable claim:
 |---|---|---|---|
 | Previous-day volume POC retest in the 20-day trend direction (stop 0.25 daily ATR, target prior-day extreme) | SPY, QQQ 1h, 730 days, last 30% held out | -0.03R to -0.36R in 3 of 4 segments, no better than random levels near the prior close | rejected, not built |
 
-Versions tried in total, both sessions: five.
+| "A 4h candle with no wick gets revisited" (open retraded within 2 days) | OKX crypto 8 coins; Yahoo EURUSD/GBPUSD/gold (4h built from 1h) | no-wick 65.6% vs wicked 75.3% (crypto, n=975/3,678); 67.7% vs 73.5% (FX/gold, n=982/2,697): the claim is backwards | rejected |
+
+Versions tried in total, both sessions: six.
 
 **Evidence quality fix.** The funnel's "how refused setups turned out" counted the same
 setup once per engine cycle (every 2-3 minutes) while it stayed refused, so n was
