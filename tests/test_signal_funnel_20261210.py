@@ -161,44 +161,59 @@ def test_gate_outcomes_counts_each_refused_setup_once_and_needs_days():
     assert gate_outcomes(spread)["stocks"]["ml_filter"]["verdict"] == "blocking_winners"
 
 
-def test_outcomes_read_older_non_crypto_rows(monkeypatch):
-    """21 Dec 2026: stocks need ten market days, more than the newest 600k ids hold."""
-    calls = []
-
+def _fake(calls, fail=lambda lo, hi: False, top=1_000_000):
     async def fake_query(label, sql, params=None):
-        calls.append((label, sql, params))
         if label == "outcomes_window":
-            return [(1_000_000,)]
-        day = "2026-12-01" if label == "outcomes_noncrypto" else "2026-12-15"
-        return [("AAPL", "ml_filter", "tp1", "long", 100.0 + (params["lo"] / 1e6), 99.0, "102", None, "x", day)]
+            return [(top,)]
+        calls.append((label, sql, params["lo"], params["hi"]))
+        if fail(params["lo"], params["hi"]):
+            raise TimeoutError("slot")
+        out = []
+        for rid in (params["lo"] + 1, params["hi"]):
+            out.append(("AAPL", "ml_filter", "tp1", "long", 100.0, 99.0, "102", None, "x", "2026-12-15", rid))
+            if "NOT LIKE '%USDT'" not in sql:
+                out.append(("BTCUSDT", "ml_filter", "tp1", "long", 100.0, 99.0, "102", None, "x", "2026-12-15", rid))
+        return out
+    return fake_query
 
-    monkeypatch.setattr(sf, "_query", fake_query)
+
+@pytest.fixture(autouse=False)
+def fresh_cache(monkeypatch):
+    monkeypatch.setattr(sf, "_BLOCK_CACHE", {})
     monkeypatch.setenv("SIGNAL_FUNNEL_OUTCOME_IDS", "300000")
     monkeypatch.setenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "500000")
+    monkeypatch.setenv("SIGNAL_FUNNEL_FRESH_IDS", "100000")
+
+
+def test_outcomes_read_older_non_crypto_rows(monkeypatch, fresh_cache):
+    """21 Dec 2026: stocks need ten market days, more than the newest 600k ids hold."""
+    calls = []
+    monkeypatch.setattr(sf, "_query", _fake(calls))
     out = asyncio.run(sf._compute_outcomes())
     older = [c for c in calls if c[0] == "outcomes_noncrypto"]
-    assert len(older) == 2 and all("NOT LIKE '%USDT'" in c[1] for c in older)
-    assert older[-1][2]["lo"] == 500_000 and out["noncrypto_ids_scanned"] == 500_000
+    assert len(older) == 4 and all("NOT LIKE '%USDT'" in c[1] for c in older)
+    assert min(c[2] for c in calls) == 500_000 and out["noncrypto_ids_scanned"] == 500_000
+    # 10 blocks x 2 ids; crypto only from the newest 300k ids (6 blocks x 2 ids)
+    assert out["tracked_rows"] == 20 + 12  # crypto ids above the 700k window line only
 
 
-def test_failed_chunk_is_retried_in_halves(monkeypatch):
-    """21 Dec 2026: 17 of 26 chunks failed silently in production; a failure now retries as halves."""
+def test_settled_blocks_are_reused_and_failures_fall_back(monkeypatch, fresh_cache):
+    """21 Dec 2026: 17 of 26 chunks timed out in production; old blocks are now kept."""
     calls = []
+    monkeypatch.setattr(sf, "_query", _fake(calls))
+    first = asyncio.run(sf._compute_outcomes())
+    calls.clear()
+    monkeypatch.setattr(sf, "_query", _fake(calls, fail=lambda lo, hi: lo >= 900_000))
+    second = asyncio.run(sf._compute_outcomes())
+    assert {c[2] for c in calls} >= {900_000, 950_000}  # the fresh blocks are always re-read
+    assert all(c[2] >= 900_000 for c in calls)  # settled blocks came from the cache
+    assert second["reused_blocks"] == 8 and second["stale_blocks"] == 2 and second["failed_chunks"] == 0
+    assert second["tracked_rows"] == first["tracked_rows"]
 
-    async def fake_query(label, sql, params=None):
-        if label == "outcomes_window":
-            return [(100_000,)]
-        calls.append((params["lo"], params["hi"]))
-        if params["hi"] - params["lo"] == 50_000 and params["lo"] == 50_000:
-            raise TimeoutError("slot")
-        if params["lo"] == 75_000:
-            raise TimeoutError("still slow")
-        return [("AAPL", "ml_filter", "tp1", "long", 100.0, 99.0, "102", None, "x", "2026-12-15")]
 
-    monkeypatch.setattr(sf, "_query", fake_query)
-    monkeypatch.setenv("SIGNAL_FUNNEL_OUTCOME_IDS", "100000")
-    monkeypatch.setenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "0")
+def test_failed_block_without_a_copy_is_counted(monkeypatch, fresh_cache):
+    calls = []
+    monkeypatch.setattr(sf, "_query", _fake(calls, fail=lambda lo, hi: lo >= 950_000))
     out = asyncio.run(sf._compute_outcomes())
-    assert (50_000, 75_000) in calls and (75_000, 100_000) in calls
-    assert out["tracked_rows"] == 2  # first chunk plus the half that recovered
     assert out["failed_chunks"] == 1 and out["failed_reasons"] == {"TimeoutError/TimeoutError": 1}
+    assert (sf._BLOCK_CACHE.get(("outcomes", 950_000))) is None

@@ -199,25 +199,43 @@ def gate_outcomes(rows: list[tuple], *, min_n: int = 20) -> dict[str, Any]:
     return dict(out)
 
 
+#: (label, block start) -> (monotonic fetch time, rows with id as the last column).
+_BLOCK_CACHE: dict[tuple[str, int], tuple[float, list[tuple]]] = {}
+_BLOCK = 50_000
+
+
 async def _compute_outcomes() -> dict[str, Any]:
-    """Tracked outcomes of refused setups over the newest ``SIGNAL_FUNNEL_OUTCOME_IDS`` ids."""
+    """Tracked outcomes of refused setups over the newest ``SIGNAL_FUNNEL_OUTCOME_IDS`` ids.
+
+    21 Dec 2026: re-reading 2M ids every cycle failed in production (17 of 26 chunks timed out
+    waiting for the busy analytics lane, even split in halves). Ids are now read in fixed
+    50k blocks and each block's rows are kept: blocks older than the newest
+    ``SIGNAL_FUNNEL_FRESH_IDS`` are re-read only every ``SIGNAL_FUNNEL_BLOCK_REUSE_SECONDS``, and
+    a block that still fails falls back to its last good copy (``stale_blocks``).
+    """
     span = int(os.getenv("SIGNAL_FUNNEL_OUTCOME_IDS", "600000") or 600000)
-    chunk = 50_000
+    extended = int(os.getenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "2000000") or 0)
+    fresh_ids = int(os.getenv("SIGNAL_FUNNEL_FRESH_IDS", "200000") or 200000)
+    reuse = float(os.getenv("SIGNAL_FUNNEL_BLOCK_REUSE_SECONDS", "21600") or 21600)
     head = await _query("outcomes_window", "SELECT MAX(id) FROM decision_log")
     top = int((head[0][0] if head else 0) or 0)
     low = max(0, top - span)
-    rows: list[tuple] = []
+    # 21 Dec 2026: 600k ids is about nine calendar days, so stocks and indices (five sessions a
+    # week) could never show the ten market days a verdict needs. Older rows are read for
+    # non-crypto assets only (crypto is most of the volume), back to SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS.
+    floor = min(low, max(0, top - extended))
     failed_chunks = 0
+    stale_blocks = 0
+    reused_blocks = 0
     failed_reasons: dict[str, int] = defaultdict(int)
     select = ("SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
               "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
-              "CAST(created_at AS DATE) FROM decision_log WHERE id > :lo AND id <= :hi ")
+              "CAST(created_at AS DATE), id FROM decision_log WHERE id > :lo AND id <= :hi "
+              "AND meta->>'actual_outcome' IS NOT NULL ")
+    noncrypto = "AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
 
-    async def read(label: str, where: str, lo: int, hi: int) -> list[tuple]:
-        """One id range; on failure, retried once as two halves (21 Dec 2026: 17 of 26 chunks
-        failed silently in production, mostly slot waits and slow scans, which thinned the
-        evidence the ML override reads). Returns [] and counts the reason if a half still fails."""
-        nonlocal failed_chunks
+    async def fetch(label: str, where: str, lo: int, hi: int) -> list[tuple]:
+        """One block; on failure retried once as two halves. Raises if a half still fails."""
         try:
             return await _query(label, select + where, {"lo": lo, "hi": hi})
         except Exception as exc:
@@ -228,27 +246,45 @@ async def _compute_outcomes() -> dict[str, Any]:
             try:
                 got += await _query(label, select + where, {"lo": a, "hi": b})
             except Exception as exc:
-                failed_chunks += 1
-                failed_reasons[f"{first}/{type(exc).__name__}"] += 1
+                raise RuntimeError(f"{first}/{type(exc).__name__}") from exc
         return got
 
-    while low < top:
-        high = min(top, low + chunk)
-        rows += await read("outcomes", "AND meta->>'actual_outcome' IS NOT NULL", low, high)
-        low = high
-    # 21 Dec 2026: 600k ids is about nine calendar days, so stocks and indices (five sessions a
-    # week) could never show the ten market days a verdict needs. Older rows are read for
-    # non-crypto assets only (crypto is most of the volume), back to SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS.
-    extended = int(os.getenv("SIGNAL_FUNNEL_NONCRYPTO_OUTCOME_IDS", "2000000") or 0)
-    floor = max(0, top - extended)
-    high = max(0, top - span)
-    while high > floor:
-        lo = max(floor, high - 100_000)
-        rows += await read("outcomes_noncrypto", "AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
-                           "AND meta->>'actual_outcome' IS NOT NULL", lo, high)
-        high = lo
+    rows: list[tuple] = []
+    now = time.monotonic()
+    start = (floor // _BLOCK) * _BLOCK
+    for block in range(start, top, _BLOCK):
+        crypto_too = block + _BLOCK > low  # this block reaches into the all-asset window
+        label = "outcomes" if crypto_too else "outcomes_noncrypto"
+        key = (label, block)
+        cached = _BLOCK_CACHE.get(key)
+        settled = block + _BLOCK <= top - fresh_ids
+        if cached and settled and now - cached[0] < reuse:
+            got = cached[1]
+            reused_blocks += 1
+        else:
+            try:
+                got = await fetch(label, "" if crypto_too else noncrypto, block, block + _BLOCK)
+                _BLOCK_CACHE[key] = (time.monotonic(), got)
+            except Exception as exc:
+                if cached:
+                    got = cached[1]
+                    stale_blocks += 1
+                else:
+                    got = []
+                    failed_chunks += 1
+                    failed_reasons[str(exc) or type(exc).__name__] += 1
+        for r in got:
+            rid = int(r[-1] or 0)
+            if rid <= floor or rid > top:
+                continue
+            if rid <= low and str(r[0] or "").upper().endswith(("USDT", "USDC")):
+                continue  # crypto only from the newest window, as before
+            rows.append(tuple(r[:-1]))
+    for key in [k for k in _BLOCK_CACHE if k[1] + _BLOCK <= floor]:
+        _BLOCK_CACHE.pop(key, None)
     return {"tracked_rows": len(rows), "ids_scanned": span, "noncrypto_ids_scanned": max(0, top - floor),
-            "failed_chunks": failed_chunks, "failed_reasons": dict(failed_reasons), "by_class": gate_outcomes(rows),
+            "failed_chunks": failed_chunks, "failed_reasons": dict(failed_reasons),
+            "reused_blocks": reused_blocks, "stale_blocks": stale_blocks, "by_class": gate_outcomes(rows),
             "discovered": discovered_forward(rows)}
 
 

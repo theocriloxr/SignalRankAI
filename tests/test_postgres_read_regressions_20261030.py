@@ -119,9 +119,15 @@ async def test_owner_and_admin_reports_count_recent_rows(postgres_database, monk
     await _user(subscribed="vip")
     strategy = f"regress-{uuid4().hex[:6]}"
     async with get_session() as session:
-        session.add(Signal(signal_id=str(uuid4()), asset="REGRESSUSDT", timeframe="1h", direction="long", entry=1.0,
-                           stop_loss=0.9, take_profit="[1.2]", score=80, strategy_name=strategy,
-                           strategy_group=strategy, strength=1, created_at=_naive_now()))
+        # The test database keeps rows between runs, so rank first whatever is already there.
+        from sqlalchemy import text
+        busiest = (await session.execute(text(
+            "SELECT COALESCE(MAX(c), 0) FROM (SELECT COUNT(*) AS c FROM signals "
+            "WHERE created_at > NOW() - INTERVAL '31 days' GROUP BY strategy_name) t"))).scalar() or 0
+        for _ in range(int(busiest) + 1):
+            session.add(Signal(signal_id=str(uuid4()), asset="REGRESSUSDT", timeframe="1h", direction="long",
+                               entry=1.0, stop_loss=0.9, take_profit="[1.2]", score=80, strategy_name=strategy,
+                               strategy_group=strategy, strength=1, created_at=_naive_now()))
         await session.commit()
 
     async def allowed(_user_id):

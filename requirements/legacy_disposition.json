@@ -334,8 +334,8 @@
       "line_count": 153,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "4cc1c830ef7d937aa61b1c4a783d1c1e417946b2f059b3a28bc3acd6efcc8f23",
-      "size_bytes": 15804
+      "sha256": "360d61d8c736729aadfaa26119b5c0ddd1095958d7f332ad3493f8909aafc89f",
+      "size_bytes": 16074
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -13795,11 +13795,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 420,
+      "line_count": 456,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "5e0bd06f8336630b0b3acfbba5890f632ace6d9e02722dca746af1b74c04edf1",
-      "size_bytes": 21924
+      "sha256": "08ff94c417efb5b003baa657e0e403b035a7e5199c55d9b1e0bcb649c03cec4b",
+      "size_bytes": 23644
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -20651,11 +20651,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 204,
+      "line_count": 210,
       "path": "tests/test_postgres_read_regressions_20261030.py",
       "reason": "automated test evidence",
-      "sha256": "723aa92b6317d7744a709446d951ca4372de9e11f0edf3486f50385b5c3221bf",
-      "size_bytes": 9832
+      "sha256": "c6d8c2efd4ab72ee0a11f5fa746330d6496bccc4044ef0ddc4ea920986057a02",
+      "size_bytes": 10248
     },
     {
       "disposition": "TEST_ONLY",
@@ -21507,11 +21507,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 204,
+      "line_count": 219,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "56f7621f5eee9464cbcc5c3f36573abb082f971bc238495a49453abb74d58fe4",
-      "size_bytes": 10250
+      "sha256": "4ead3633c831929cc9d4eebe9c511d05e45b3d80d1b32452585d512084625c2a",
+      "size_bytes": 11021
     },
     {
       "disposition": "TEST_ONLY",
