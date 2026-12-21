@@ -107,6 +107,38 @@ async def build_track_record(session: Any, *, recent: int = 25) -> dict[str, Any
 
 _LOCK: "asyncio.Lock | None" = None
 _REFRESH: "asyncio.Task | None" = None
+#: Shared copy for every worker process (21 Dec 2026): each process started with an empty cache,
+#: so the first visitor to each one waited for a cold build that took ~17 s on production and
+#: sometimes failed with 503. Kept for a day so a failed build still has something to serve.
+_SHARED_KEY = "signalrankai:public:track_record"
+_SHARED_TTL = 24 * 3600
+
+
+async def _shared_get() -> tuple[float, dict[str, Any]] | None:
+    try:
+        import json
+
+        from core.redis_state import state
+
+        raw = await state.cache_get(_SHARED_KEY)
+        if not raw:
+            return None
+        data = json.loads(raw)
+        return float(data["built_at"]), dict(data["record"])
+    except Exception:
+        return None
+
+
+async def _shared_set(record: dict[str, Any]) -> None:
+    try:
+        import json
+
+        from core.redis_state import state
+
+        await state.cache_set(_SHARED_KEY, json.dumps({"built_at": time.time(), "record": record}, default=str),
+                              ex=_SHARED_TTL)
+    except Exception:
+        logger.debug("[public_track_record] shared copy not stored", exc_info=True)
 
 
 async def _compute(session_factory) -> dict[str, Any]:
@@ -121,19 +153,30 @@ async def _compute(session_factory) -> dict[str, Any]:
             record = await build_track_record(session)
             await session.rollback()
         _CACHE["record"] = (time.monotonic(), record)
+        await _shared_set(record)
         return record
 
 
 async def cached_track_record(session_factory) -> dict[str, Any]:
     """Public, unauthenticated, about 15 s to build on production (QA 21 Dec 2026).
 
-    One build at a time (concurrent cold requests used to each run the full query), and a
-    stale copy is served while a single background refresh runs, so no visitor waits for it.
+    One build at a time per process, and a stale copy (this process's, else the shared Redis
+    copy any process built) is served while a single background refresh runs, so no visitor
+    waits for the build. Only with no copy anywhere does a request build it itself.
     """
     global _REFRESH
     hit = _CACHE.get("record")
     if hit and time.monotonic() - hit[0] < _TTL_SECONDS:
         return hit[1]
+    if not hit:
+        shared = await _shared_get()
+        if shared:
+            age = max(0.0, time.time() - shared[0])
+            # Keep the shared copy's age, so a stale one still triggers a refresh below.
+            hit = (time.monotonic() - age, shared[1])
+            _CACHE["record"] = hit
+            if age < _TTL_SECONDS:
+                return hit[1]
     if hit:
         if _REFRESH is None or _REFRESH.done():
             _REFRESH = asyncio.get_running_loop().create_task(_refresh_quietly(session_factory))

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import time
+
 import pytest
 
 from tests.test_multi_user_isolation_postgres_20261024 import (  # noqa: F401 - fixtures
@@ -98,6 +100,16 @@ async def test_public_track_record_builds_once_and_serves_stale_while_refreshing
     monkeypatch.setattr(tr, "_CACHE", {})
     monkeypatch.setattr(tr, "_LOCK", None)
     monkeypatch.setattr(tr, "_REFRESH", None)
+    shared = {}
+
+    async def shared_get():
+        return shared.get("x")
+
+    async def shared_set(record):
+        shared["x"] = (time.time(), record)
+
+    monkeypatch.setattr(tr, "_shared_get", shared_get)
+    monkeypatch.setattr(tr, "_shared_set", shared_set)
     results = await asyncio.gather(*(tr.cached_track_record(factory) for _ in range(20)))
     assert len(builds) == 1 and all(r == {"n": 1} for r in results)
 
@@ -106,6 +118,16 @@ async def test_public_track_record_builds_once_and_serves_stale_while_refreshing
     assert await tr.cached_track_record(factory) == {"n": 1}  # stale copy, no wait
     await tr._REFRESH
     assert len(builds) == 2 and tr._CACHE["record"][1] == {"n": 2}
+
+    # A new worker process (empty local cache) serves the shared copy without building.
+    monkeypatch.setattr(tr, "_CACHE", {})
+    assert await tr.cached_track_record(factory) == {"n": 2} and len(builds) == 2
+    # A stale shared copy is served at once and refreshed in the background.
+    monkeypatch.setattr(tr, "_CACHE", {})
+    shared["x"] = (time.time() - tr._TTL_SECONDS - 5, {"n": 2})
+    assert await tr.cached_track_record(factory) == {"n": 2}
+    await tr._REFRESH
+    assert len(builds) == 3 and shared["x"][1] == {"n": 3}
 
 
 def test_telegram_plan_gate_keeps_paid_asset_classes_from_free_users(monkeypatch):
