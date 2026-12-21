@@ -1,5 +1,5 @@
 {
-  "file_count": 2860,
+  "file_count": 2861,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 133,
+      "line_count": 140,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "ffc9dcc5ec07795cef5b2f48b6030eb0500dadff52281518f8b60aad05d4f392",
-      "size_bytes": 11968
+      "sha256": "d08b56cf1ef1b7fdb12ed016de145f0322acdd190be69d0bacc9d305121021ca",
+      "size_bytes": 12628
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -10683,11 +10683,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 61,
+      "line_count": 92,
       "path": "docs/research/2026-12-20-trading-videos-lessons.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "d6fa0b877db765d64eccfb542899d4441018ef34a8226df3f9488e6f355a32bf",
-      "size_bytes": 4159
+      "sha256": "6883d169eb0faa08794a51e432f319cd883e20db984728dd523587ee7b5aa75f",
+      "size_bytes": 6061
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -11307,11 +11307,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7387,
+      "line_count": 7430,
       "path": "engine/core.py",
       "reason": "production/build source",
-      "sha256": "54f4ea6f10996324c1c00c22b5db48092c591ec9d936ca689a4e8b9bc28eb76a",
-      "size_bytes": 371636
+      "sha256": "60f6146e6ce921f1fc5d8f7700f3938243c902c0726397c931a83013f01fa7ae",
+      "size_bytes": 373752
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -11438,15 +11438,15 @@
       "line_count": 409,
       "path": "engine/expectancy_gate.py",
       "reason": "production/build source",
-      "sha256": "de182c45f1dec3fe8a4e96c31db080ed17dcef7cd42cff45f90f0d8bbdd793fd",
-      "size_bytes": 14963
+      "sha256": "8e3c8db8b29b389cc0935fa803210cbab5a7040b4ec227125571d9513030b541",
+      "size_bytes": 15022
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 206,
       "path": "engine/expectancy_shadow.py",
       "reason": "production/build source",
-      "sha256": "5f9c8e77bfdbe774a787869b0c61f7dab3bb2d3e8203972b7bbf1b396b91d9bd",
+      "sha256": "3bc35d84893c5e59ff038ab8213ebc171d38ebebbb97adeda70266cffedeacec",
       "size_bytes": 8946
     },
     {
@@ -12198,7 +12198,7 @@
       "line_count": 6633,
       "path": "frontend/package-lock.json",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "b7766383ca602ea1e6e57adbdb7d39764045634bf7a484cd7bc891c51427ee62",
+      "sha256": "134c8ea5415aaad91478c46cc5a1f5d1bb06780aed3f36684c4ad51707438808",
       "size_bytes": 230320
     },
     {
@@ -13755,11 +13755,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 363,
+      "line_count": 385,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "3a31a6018b4406ad52709a1c9734adc6fd2f76b30fe1e2d573ff099966847919",
-      "size_bytes": 18626
+      "sha256": "c1919e21f9afbc13e2881cb97d21ffde6105d5678b24e62d72923dbb153a47d2",
+      "size_bytes": 19994
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14566,7 +14566,7 @@
       "line_count": 17167,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "db1006a5c92fddb90f62cb71852ee3934102d1694ffe466b9fa60200d61957d4",
+      "sha256": "23025d23be14e7f5c6a6e5d85de6a556bcbf8da6ab9d677b5ec7a267fcf2945a",
       "size_bytes": 500305
     },
     {
@@ -20195,6 +20195,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 38,
+      "path": "tests/test_no_candle_backoff_20261221.py",
+      "reason": "automated test evidence",
+      "sha256": "c4b47f9b4927a6d07717664bcee03bad84f080614657649723ccb004731a53f4",
+      "size_bytes": 1734
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 188,
       "path": "tests/test_notification_channels_20261108.py",
       "reason": "automated test evidence",
@@ -21427,11 +21435,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 142,
+      "line_count": 161,
       "path": "tests/test_signal_funnel_20261210.py",
       "reason": "automated test evidence",
-      "sha256": "215f79ccd11f0c1aa6ed90b4cb0e562d66c9b4f0a9f05c408a28fe040e74457e",
-      "size_bytes": 6799
+      "sha256": "428aa1ca50f02e42386c7f06059a9721c4e9587e322c71a9ee4a2cf17df1a7c2",
+      "size_bytes": 8151
     },
     {
       "disposition": "TEST_ONLY",
@@ -22896,6 +22904,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 886,
     "PRESERVE_BEHAVIOUR": 1451,
-    "TEST_ONLY": 522
+    "TEST_ONLY": 523
   }
 }

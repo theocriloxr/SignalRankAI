@@ -1479,8 +1479,8 @@
         "data/market_data.py:789",
         "db/migration_environment.py:9",
         "engine/admin_pulse.py:1169",
-        "engine/core.py:1334",
-        "engine/core.py:6336",
+        "engine/core.py:1369",
+        "engine/core.py:6379",
         "payments/paystack_policy.py:45",
         "railway_main.py:1195",
         "signalrank_telegram/bot.py:1841",
@@ -1635,7 +1635,7 @@
       "name": "ASSET_BLACKLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2140"
+        "engine/core.py:2175"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1664,7 +1664,7 @@
       "name": "ASSET_CLASSES_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2162"
+        "engine/core.py:2197"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1942,7 +1942,7 @@
       "name": "AUTO_ANALYST_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:7192",
+        "engine/core.py:7235",
         "services/automated_analyst.py:24"
       ],
       "required_by_code": true,
@@ -2933,7 +2933,7 @@
       "name": "CONFLUENCE_GATE_MIN",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:4314",
+        "engine/core.py:4357",
         "engine/threshold_optimizer.py:100"
       ],
       "required_by_code": true,
@@ -3306,7 +3306,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:171",
-        "engine/core.py:6612"
+        "engine/core.py:6655"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4325,7 +4325,7 @@
       "name": "DEFAULT_ACCOUNT_BALANCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5348"
+        "engine/core.py:5391"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4355,8 +4355,8 @@
       "name": "DEFAULT_RR",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2022",
-        "engine/core.py:5039"
+        "engine/core.py:2057",
+        "engine/core.py:5082"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4382,7 +4382,7 @@
       "production_example_default": "day",
       "read_locations": [
         "data/market_data.py:77",
-        "engine/core.py:2267"
+        "engine/core.py:2302"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4417,7 +4417,7 @@
       "name": "DELIVERY_AUDIENCE_ALLOWLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:6334",
+        "engine/core.py:6377",
         "payments/paystack_policy.py:71",
         "railway_main.py:2840",
         "railway_main.py:2955",
@@ -5432,7 +5432,7 @@
       "name": "ENGINE_ASSET_BLACKLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2140"
+        "engine/core.py:2175"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5477,7 +5477,7 @@
       "name": "ENGINE_DATABASE_UNIVERSE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3185"
+        "engine/core.py:3220"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5520,7 +5520,7 @@
       "name": "ENGINE_DIAGNOSTIC_DIR",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:452"
+        "engine/core.py:487"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5530,7 +5530,7 @@
       "name": "ENGINE_EMPTY_CYCLE_SLEEP_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2813"
+        "engine/core.py:2848"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5755,7 +5755,7 @@
         "data/fetcher_router.py:33",
         "data/market_data.py:790",
         "db/migration_environment.py:9",
-        "engine/core.py:1335",
+        "engine/core.py:1370",
         "payments/paystack_policy.py:46",
         "services/platform/identity.py:1153",
         "services/platform/identity.py:654",
@@ -6699,9 +6699,9 @@
       "production_example_default": null,
       "read_locations": [
         "engine/admin_pulse.py:344",
-        "engine/core.py:1732",
-        "engine/core.py:1757",
-        "engine/core.py:3538",
+        "engine/core.py:1767",
+        "engine/core.py:1792",
+        "engine/core.py:3578",
         "engine/shadow_outcome_worker.py:240",
         "railway_main.py:1198",
         "railway_main.py:3178",
@@ -7444,7 +7444,7 @@
       "name": "MARKET_CIRCUIT_BREAKER_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3023"
+        "engine/core.py:3058"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8365,7 +8365,7 @@
       "name": "ML_GATE_MODE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2491"
+        "engine/core.py:2526"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8375,7 +8375,7 @@
       "name": "ML_HARD_FILTER_MIN",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:4704"
+        "engine/core.py:4747"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8385,7 +8385,7 @@
       "name": "ML_HIGH_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5335"
+        "engine/core.py:5378"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8425,7 +8425,7 @@
       "name": "ML_MACRO_TREND_BARS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2915"
+        "engine/core.py:2950"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8479,7 +8479,7 @@
       "name": "ML_MEDIUM_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5337"
+        "engine/core.py:5380"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8725,7 +8725,7 @@
       "name": "ML_RISK_HIGH_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5336"
+        "engine/core.py:5379"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8735,7 +8735,7 @@
       "name": "ML_RISK_LOW_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5340"
+        "engine/core.py:5383"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8745,7 +8745,7 @@
       "name": "ML_RISK_MEDIUM_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5338"
+        "engine/core.py:5381"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10797,7 +10797,7 @@
       "read_locations": [
         "data/get_live_price.py:112",
         "data/get_live_price.py:656",
-        "engine/core.py:6353",
+        "engine/core.py:6396",
         "payments/paystack_policy.py:72",
         "railway_main.py:2916",
         "railway_main.py:589"
@@ -12168,7 +12168,7 @@
       "name": "PROFILE_DEMAND_LOAD_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3088"
+        "engine/core.py:3123"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12499,7 +12499,7 @@
       "name": "QUALITY_FX_ALLOWED_TIMEFRAMES",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:1603"
+        "engine/core.py:1638"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12582,9 +12582,9 @@
         "config.py:89",
         "core/health_notifications.py:25",
         "engine/admin_pulse.py:230",
-        "engine/core.py:1733",
-        "engine/core.py:1758",
-        "engine/core.py:3539",
+        "engine/core.py:1768",
+        "engine/core.py:1793",
+        "engine/core.py:3579",
         "engine/shadow_outcome_worker.py:239",
         "railway_main.py:1199",
         "web/app.py:599"
@@ -12603,9 +12603,9 @@
         "data/fetcher_router.py:31",
         "data/market_data.py:788",
         "data/pair_discovery.py:836",
-        "engine/core.py:1333",
-        "engine/core.py:2851",
-        "engine/core.py:3427",
+        "engine/core.py:1368",
+        "engine/core.py:2886",
+        "engine/core.py:3467",
         "payments/paystack_policy.py:44",
         "railway_main.py:1194",
         "signalrank_telegram/admin_commands.py:233",
@@ -12642,7 +12642,7 @@
         "data/fetcher_router.py:30",
         "data/market_data.py:787",
         "data/pair_discovery.py:836",
-        "engine/core.py:1332",
+        "engine/core.py:1367",
         "payments/paystack_policy.py:43",
         "railway_main.py:1193",
         "services/platform/identity.py:1153",
@@ -12675,9 +12675,9 @@
         "config.py:90",
         "engine/adaptive/learning.py:539",
         "engine/admin_pulse.py:344",
-        "engine/core.py:1732",
-        "engine/core.py:1757",
-        "engine/core.py:3538",
+        "engine/core.py:1767",
+        "engine/core.py:1792",
+        "engine/core.py:3578",
         "engine/shadow_outcome_worker.py:240",
         "railway_main.py:1198",
         "railway_main.py:3178",
@@ -12733,8 +12733,8 @@
         "core/tier_constants.py:147",
         "data/pair_discovery.py:835",
         "db/session.py:26",
-        "engine/core.py:2851",
-        "engine/core.py:3427",
+        "engine/core.py:2886",
+        "engine/core.py:3467",
         "railway_main.py:1461",
         "railway_main.py:1537",
         "signalrank_telegram/admin_commands.py:233",
@@ -15513,7 +15513,7 @@
         "data/fetcher.py:2152",
         "engine/admin_pulse.py:1053",
         "engine/admin_pulse.py:843",
-        "engine/core.py:1932",
+        "engine/core.py:1967",
         "engine/signal_deduplicator.py:1107",
         "railway_main.py:2902",
         "railway_main.py:3407",
@@ -16054,8 +16054,8 @@
       "production_example_default": null,
       "read_locations": [
         "data/startup_selfcheck.py:56",
-        "engine/core.py:2786",
-        "engine/core.py:3114"
+        "engine/core.py:2821",
+        "engine/core.py:3149"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16595,7 +16595,7 @@
       "name": "VOLATILITY_WIDEN_ATR_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5053"
+        "engine/core.py:5096"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16605,7 +16605,7 @@
       "name": "VOLATILITY_WIDEN_SL_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5055"
+        "engine/core.py:5098"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16615,7 +16615,7 @@
       "name": "VOLATILITY_WIDEN_TP_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5056"
+        "engine/core.py:5099"
       ],
       "required_by_code": true,
       "sensitive": false

@@ -141,7 +141,7 @@ def realized_r(direction: Any, entry: Any, stop: Any, take_profit: Any, outcome:
 
 def summarize(r_values: Sequence[float]) -> dict[str, Any]:
     """Stricter-than-live qualification of shadow evidence."""
-    live_minimum = int(_number("EXPECTANCY_MIN_SAMPLE", 10, 1, 10000))
+    live_minimum = int(_number("EXPECTANCY_MIN_SAMPLE", 30, 1, 10000))
     multiplier = _number("EXPECTANCY_SHADOW_SAMPLE_MULTIPLIER", 2.0, 1.0, 20.0)
     required = int(math.ceil(live_minimum * multiplier))
     haircut = _number("EXPECTANCY_SHADOW_COST_R", 0.05, 0.0, 1.0)

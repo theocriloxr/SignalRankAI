@@ -141,17 +141,27 @@ async def _compute() -> dict[str, Any]:
 
 
 def gate_outcomes(rows: list[tuple], *, min_n: int = 20) -> dict[str, Any]:
-    """Pure. ``rows``: (asset, reason, outcome, direction, entry, stop, take_profit, shadow_r).
+    """Pure. ``rows``: (asset, reason, outcome, direction, entry, stop, take_profit, shadow_r[, strategy, day]).
 
     How setups refused by each gate actually turned out (tracked to stop or target). A gate whose
     refused setups win clearly above break-even is blocking winners; one below is protecting.
     Grouped per class and normalised reason; cells under ``min_n`` are omitted.
+
+    21 Dec 2026: a setup refused on many cycles is logged once per cycle with the same levels and
+    the same outcome. Counting each copy made n look up to hundreds of times larger than the
+    evidence and the 99% bounds far too tight. Each distinct setup (asset, direction, entry, stop)
+    now counts once; ``n_logged`` keeps the raw count and ``distinct_days`` shows how many market
+    days the evidence spans (outcomes on one day move together, so few days is weak evidence).
     """
     from engine.expectancy_shadow import realized_r
     from services.strategy_scorecard import wilson_interval
 
-    grouped: dict[tuple[str, str], list[float]] = defaultdict(list)
-    for asset, reason, outcome, direction, entry, stop, take_profit, shadow_r in rows:
+    grouped: dict[tuple[str, str], dict[tuple, float]] = defaultdict(dict)
+    logged: dict[tuple[str, str], int] = defaultdict(int)
+    days: dict[tuple[str, str], set] = defaultdict(set)
+    for row in rows:
+        asset, reason, outcome, direction, entry, stop, take_profit, shadow_r = row[:8]
+        day = row[9] if len(row) > 9 else None
         try:
             r = float(shadow_r) if shadow_r not in (None, "") else realized_r(direction, entry, stop, take_profit,
                                                                               str(outcome or ""))
@@ -159,9 +169,18 @@ def gate_outcomes(rows: list[tuple], *, min_n: int = 20) -> dict[str, Any]:
             r = None
         if r is None or r != r:
             continue
-        grouped[(asset_class(asset), normalise_reason(reason).split(":")[0][:40])].append(float(r))
+        cell = (asset_class(asset), normalise_reason(reason).split(":")[0][:40])
+        try:
+            setup = (str(asset).upper(), str(direction or "").lower(), round(float(entry), 8), round(float(stop), 8))
+        except (TypeError, ValueError):
+            setup = (str(asset).upper(), str(direction or "").lower(), str(entry), str(stop))
+        logged[cell] += 1
+        grouped[cell].setdefault(setup, float(r))
+        if day is not None:
+            days[cell].add(str(day))
     out: dict[str, Any] = defaultdict(dict)
-    for (klass, reason), values in grouped.items():
+    for (klass, reason), setups in grouped.items():
+        values = list(setups.values())
         n = len(values)
         if n < min_n:
             continue
@@ -169,9 +188,12 @@ def gate_outcomes(rows: list[tuple], *, min_n: int = 20) -> dict[str, Any]:
         avg_win = sum(wins) / len(wins) if wins else 0.0
         lower, upper = wilson_interval(len(wins), n, 2.576)
         breakeven = 1.0 / (1.0 + avg_win) if avg_win > 0 else 1.0
-        verdict = ("blocking_winners" if lower > breakeven + 0.02 and sum(values) > 0 else
-                   "protecting" if upper < breakeven - 0.02 and sum(values) < 0 else "undecided")
-        out[klass][reason] = {"n": n, "win_rate": round(len(wins) / n, 4), "mean_r": round(sum(values) / n, 4),
+        n_days = len(days[(klass, reason)])
+        enough_days = n_days == 0 or n_days >= int(os.getenv("SIGNAL_FUNNEL_MIN_DAYS", "10") or 10)
+        verdict = ("blocking_winners" if lower > breakeven + 0.02 and sum(values) > 0 and enough_days else
+                   "protecting" if upper < breakeven - 0.02 and sum(values) < 0 and enough_days else "undecided")
+        out[klass][reason] = {"n": n, "n_logged": logged[(klass, reason)], "distinct_days": n_days,
+                              "win_rate": round(len(wins) / n, 4), "mean_r": round(sum(values) / n, 4),
                               "breakeven": round(breakeven, 4), "win_lower_99": round(lower, 4),
                               "win_upper_99": round(upper, 4), "verdict": verdict}
     return dict(out)
@@ -197,7 +219,7 @@ async def _compute_outcomes() -> dict[str, Any]:
         except Exception:
             failed_chunks += 1  # one slow chunk must not discard the rest
         low = high
-    return {"tracked_rows": len(rows), "ids_scanned": span, "failed_chunks": failed_chunks, "by_class": gate_outcomes([r[:8] for r in rows]),
+    return {"tracked_rows": len(rows), "ids_scanned": span, "failed_chunks": failed_chunks, "by_class": gate_outcomes(rows),
             "discovered": discovered_forward(rows)}
 
 

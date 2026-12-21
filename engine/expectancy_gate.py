@@ -97,7 +97,7 @@ async def get_live_performance_context(
         result["cache_hit"] = True
         return result
 
-    min_samples = _env_int("EXPECTANCY_MIN_SAMPLE", 10, minimum=1, maximum=10000)
+    min_samples = _env_int("EXPECTANCY_MIN_SAMPLE", 30, minimum=1, maximum=10000)  # owner, 21 Dec 2026: 10 benched good strategies on noise
     context: dict[str, Any] = {
         "actionable": False,
         "asset": asset_key,

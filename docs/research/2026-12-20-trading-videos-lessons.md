@@ -59,3 +59,34 @@ realised record over 10 resolved trades is blocked. A strategy that truly wins 4
 expectancy confidence interval rather than the point estimate, would stop good
 strategies being benched by noise. That is a gate-policy change and needs the owner's
 decision.
+
+## Update 21 Dec 2026
+
+**Owner decision applied:** `EXPECTANCY_MIN_SAMPLE` default raised from 10 to 30
+(`engine/expectancy_gate.py`, `engine/expectancy_shadow.py`; the shadow bootstrap
+therefore needs 60). If the server's environment file sets the variable explicitly,
+that value still wins and has to be changed there.
+
+**Audio.** The 30 retrievable Telegram videos were transcribed (faster-whisper
+`small.en`). The speech repeats the frame lessons (order blocks, liquidity raids,
+displacement/FVG, inverse FVG, internal range liquidity, power of three at the New York
+open, kill zones, change in state of delivery, HTF bias with LTF entry, wait for the
+candle close, judge streaks on a meaningful sample). One new testable claim:
+
+| Setup | Data | Result | Status |
+|---|---|---|---|
+| Previous-day volume POC retest in the 20-day trend direction (stop 0.25 daily ATR, target prior-day extreme) | SPY, QQQ 1h, 730 days, last 30% held out | -0.03R to -0.36R in 3 of 4 segments, no better than random levels near the prior close | rejected, not built |
+
+Versions tried in total, both sessions: five.
+
+**Evidence quality fix.** The funnel's "how refused setups turned out" counted the same
+setup once per engine cycle (every 2-3 minutes) while it stayed refused, so n was
+inflated and the 99% bounds far too tight. Each distinct setup now counts once, with
+`n_logged` and `distinct_days` shown, and no verdict is given on fewer than 10 market
+days. Before the fix, ML-refused stock setups read n=3,434, +0.24R; indices n=1,252,
++0.37R; crypto n=45,071, +0.09R (FX -0.03R, commodities -0.36R). These numbers must be
+re-read after the fix before any change to the ML gate.
+
+**ML model.** Serving model trained 29 Sep (82 days, stale after 14). The latest
+retrain candidate overfits (train AUC 0.713, validation 0.589, gap 0.124) and was
+correctly not promoted; the crypto specialist failed calibration.

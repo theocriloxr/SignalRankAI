@@ -407,6 +407,41 @@ def _provider_source_name(tf_data: dict[str, Any] | None) -> str:
     return source
 
 
+# 21 Dec 2026: XMRUSDT logged 1,902 no-usable-candle scans in 33 hours. No crypto
+# provider we reach serves it any more, yet it was fetched every cycle. A crypto
+# market with no usable candles for NO_CANDLE_BACKOFF_STREAK cycles in a row is
+# skipped for a hold that starts at NO_CANDLE_BACKOFF_BASE_SECONDS and doubles up
+# to NO_CANDLE_BACKOFF_MAX_SECONDS; one success clears it. Crypto only: FX, stock
+# and index markets close, and must be scanned again the moment they open.
+_NO_CANDLE_BACKOFF: dict[str, tuple[int, float]] = {}
+
+
+def _no_candle_backoff_active(asset: str, now: float | None = None) -> bool:
+    streak, until = _NO_CANDLE_BACKOFF.get(str(asset).upper(), (0, 0.0))
+    return until > (time.time() if now is None else now)
+
+
+def _note_no_candles(asset: str, now: float | None = None) -> None:
+    if not _env_bool("NO_CANDLE_BACKOFF_ENABLED", True) or not is_crypto(asset):
+        return
+    now = time.time() if now is None else now
+    key = str(asset).upper()
+    streak = _NO_CANDLE_BACKOFF.get(key, (0, 0.0))[0] + 1
+    limit = max(1, int(_env_float("NO_CANDLE_BACKOFF_STREAK", 5)))
+    until = 0.0
+    if streak >= limit:
+        base = max(60.0, _env_float("NO_CANDLE_BACKOFF_BASE_SECONDS", 900.0))
+        cap = max(base, _env_float("NO_CANDLE_BACKOFF_MAX_SECONDS", 21600.0))
+        until = now + min(cap, base * (2 ** min(10, streak - limit)))
+        logger.warning("[engine] no usable candles for %s in %s cycles; skipping it for %.0f s",
+                       key, streak, until - now)
+    _NO_CANDLE_BACKOFF[key] = (streak, until)
+
+
+def _note_candles_ok(asset: str) -> None:
+    _NO_CANDLE_BACKOFF.pop(str(asset).upper(), None)
+
+
 def _record_gate_failure(asset: str, gate: str, reason: str | None = None) -> None:
     asset_key = str(asset or "").upper().strip() or "UNKNOWN"
     gate_key = str(gate or "unknown").strip().lower() or "unknown"
@@ -3295,6 +3330,11 @@ def main_loop(DRY_RUN: bool = False):
             assets = _broker_prioritize(assets)
         except Exception as _broker_exc:
             logger.debug("[engine] broker universe unavailable: %s", _broker_exc)
+        _backed_off = [a for a in assets if _no_candle_backoff_active(a)]
+        if _backed_off:
+            assets = [a for a in assets if a not in set(_backed_off)]
+            logger.info("[engine] cycle=%s skipping %s market(s) with no usable candles: %s",
+                        cycle_no, len(_backed_off), ",".join(_backed_off[:10]))
         _profile_filtered_universe = list(assets)
         if not assets:
             logger.info(f"[engine] cycle={cycle_no} skipped=no_assets")
@@ -3878,7 +3918,10 @@ def main_loop(DRY_RUN: bool = False):
                     market_data if isinstance(market_data, dict) else {},
                 )
                 has_candles = bool(_asset_usability.get("usable"))
-                if not has_candles:
+                if has_candles:
+                    _note_candles_ok(asset)
+                else:
+                    _note_no_candles(asset)
                     logger.warning(f"[engine] No market data for asset={asset}")
                     pipeline_stats["no_candles"] += 1
                     pipeline_stats[f"no_candles_{_asset_class_key(asset)}"] = (

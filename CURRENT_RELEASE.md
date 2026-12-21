@@ -90,6 +90,13 @@ The current release candidate also includes:
 - New daily setup **IBS Reversion** for US index markets (bottom-fifth daily close, stop 2 ATR, target 1 ATR). Positive on SPY/QQQ/IWM/DIA including a 30% hold-out; its 0.5R target stays under the minimum R:R, so it is measured in shadow only.
 - Premium/VIP cards show what 0.01 lot risks to the stop and the balance needed for that to be a 2% risk, when the user has no balance on file.
 
+### 21 Dec 2026 (no schema change)
+
+- `EXPECTANCY_MIN_SAMPLE` default 10 -> 30 (owner decision): a strategy is no longer benched by a 10-trade losing run.
+- Crypto markets with no usable candles for 5 cycles in a row are skipped for 15 min, doubling to 6 h; one success clears it (`NO_CANDLE_BACKOFF_*`). XMRUSDT had 1,902 failed scans in 33 h.
+- Funnel evidence on refused setups counts each distinct setup once and reports `n_logged` and `distinct_days`; no verdict under 10 days.
+- Website lockfile: cross-spawn 7.1.2, semver 6.3.2 and 7.8.6 (npm advisories). One moderate lint-only advisory (minimatch under typescript-eslint) needs a major lint upgrade.
+
 ## Certification boundary
 
 This release candidate is **not** production/live-money certified until all

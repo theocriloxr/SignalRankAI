@@ -73,10 +73,11 @@ def test_compute_runs_on_real_postgres():
 
 
 def test_gate_outcomes_flags_gates_that_block_winners_or_protect():
-    win = [("EURUSD", "ml_filter", "tp3", "long", 1.0, 0.99, "1.02", None)] * 70
-    loss = [("EURUSD", "ml_filter", "sl", "long", 1.0, 0.99, "1.02", None)] * 30
-    bad = [("NAS100", "ultra:Score 70 < 80", "sl", "long", 100, 99, "102", None)] * 80
-    bad += [("NAS100", "ultra:Score 70 < 80", "tp3", "long", 100, 99, "102", None)] * 10
+    # distinct setups (each refused setup counts once, 21 Dec 2026)
+    win = [("EURUSD", "ml_filter", "tp3", "long", 1.0 + i / 1e4, 0.99, "1.02", None) for i in range(70)]
+    loss = [("EURUSD", "ml_filter", "sl", "long", 1.1 + i / 1e4, 0.99, "1.02", None) for i in range(30)]
+    bad = [("NAS100", "ultra:Score 70 < 80", "sl", "long", 100 + i / 10, 99, "102", None) for i in range(80)]
+    bad += [("NAS100", "ultra:Score 70 < 80", "tp3", "long", 200 + i / 10, 99, "102", None) for i in range(10)]
     out = sf.gate_outcomes(win + loss + bad)
     assert out["fx"]["ml_filter"]["verdict"] == "blocking_winners"
     assert out["indices"]["ultra"]["verdict"] == "protecting"
@@ -140,3 +141,21 @@ def test_candles_by_class_flags_assets_below_the_discovered_minimum():
     out = sf.candles_by_class([("AAPL", "1h", 120, 150, 10), ("MSFT", "1h", 200, 200, 5), ("BTCUSDT", "1h", 200, 200, 7)])
     assert out["stocks"]["1h"]["assets_below_200"] == ["AAPL"] and out["stocks"]["1h"]["scans"] == 15
     assert out["crypto"]["1h"]["assets_below_200"] == []
+
+
+def test_gate_outcomes_counts_each_refused_setup_once_and_needs_days():
+    from observability.signal_funnel import gate_outcomes
+    # one winning setup re-refused on 50 cycles must not count as 50 wins
+    same = [("AAPL", "ml_filter", "tp1", "long", "100", "99", "[102]", "2.0", "s", "2026-12-18")] * 50
+    losers = [("AAPL", "ml_filter", "sl", "long", str(110 + i), str(109 + i), "[112]", "-1.0", "s", "2026-12-18")
+              for i in range(25)]
+    cell = gate_outcomes(same + losers)["stocks"]["ml_filter"]
+    assert cell["n"] == 26 and cell["n_logged"] == 75 and cell["distinct_days"] == 1
+    assert cell["mean_r"] < 0
+    # clear winners on a single day stay "undecided": one day is one market move
+    wins = [("AAPL", "ml_filter", "tp1", "long", str(100 + i), str(99 + i), "[102]", "2.0", "s", "2026-12-18")
+            for i in range(60)]
+    assert gate_outcomes(wins)["stocks"]["ml_filter"]["verdict"] == "undecided"
+    spread = [("AAPL", "ml_filter", "tp1", "long", str(100 + i), str(99 + i), "[102]", "2.0", "s", f"2026-11-{i % 20 + 1:02d}")
+              for i in range(60)]
+    assert gate_outcomes(spread)["stocks"]["ml_filter"]["verdict"] == "blocking_winners"
