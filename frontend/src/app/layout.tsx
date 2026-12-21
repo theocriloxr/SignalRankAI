@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { siteOrigin } from "../lib/site-url.ts";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/tokens.css";
@@ -9,9 +10,20 @@ import "../styles/marketing.css";
 import "../styles/workspace.css";
 
 export const metadata: Metadata = {
+  // Absolute canonical and social URLs (21 Dec 2026: canonicals were relative, which search engines ignore).
+  metadataBase: new URL(siteOrigin()),
   title: { default: "SignalRankAI — Multi-Asset Trading Intelligence", template: "%s · SignalRankAI" },
   description: "Evidence-driven multi-asset trading intelligence, paper trading, and broker-ready workflows.",
   applicationName: "SignalRankAI",
+  // Link previews (21 Dec 2026: shared links had no card). The image is app/opengraph-image.tsx.
+  openGraph: {
+    type: "website",
+    siteName: "SignalRankAI",
+    title: "SignalRankAI — Multi-Asset Trading Intelligence",
+    description: "Trading signals across crypto, FX, stocks, indices and commodities, with every delivered call tracked to its result.",
+    locale: "en_US",
+  },
+  twitter: { card: "summary_large_image" },
   // The real SignalRank mark everywhere a browser or phone shows an icon. Until
   // 8 Nov 2026 /favicon.ico was the stock Next.js icon, which browser tabs used.
   icons: {

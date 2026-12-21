@@ -6,7 +6,7 @@ export const coreEditorialSlugs = ["pricing", "methodology", "risk", "security",
 // Single-segment pages served by their own route folder.
 const ownRoutes = ["login", "magic-login", "recover", "track-record", "retained-workspace",
   "frontend-health", "frontend_health", "manifest.webmanifest", "app", "api", "brand",
-  "sw.js", "retained-session-compat-v1.js", "robots.txt", "sitemap.xml", "favicon.ico"];
+  "sw.js", "retained-session-compat-v1.js", "robots.txt", "sitemap.xml", "favicon.ico", "opengraph-image"];
 
 export const workspaceSections = ["signals", "markets", "research", "watchlists", "alerts", "notifications",
   "paper", "portfolio", "performance", "journal", "analyze", "brokers",

@@ -398,6 +398,12 @@ def format_report(snapshot: dict[str, Any], *, per_class: int = 3) -> list[str]:
             lines.append("Refusals that blocked winners (candidates to change, with your approval):")
             for klass, gate, cell in sorted(winners, key=lambda w: -w[2]["mean_r"])[:6]:
                 lines.append(f"- {klass} / {gate[:40]}: {cell['n']} setups, {cell['mean_r']:+.2f}R each")
+    override = snapshot.get("ml_evidence_override") or {}
+    if override:
+        lines.append("")
+        lines.append("ML evidence override (lets ML-refused setups through, paper only):")
+        for klass, row in sorted(override.items()):
+            lines.append(f"- {klass}: {'ON' if row.get('on') else 'off'} ({row.get('why')})")
     disc = snapshot.get("discovered_strategies") or {}
     if disc.get("mode"):
         lines.append("")
@@ -424,6 +430,12 @@ async def _refresh() -> None:
             except Exception as exc:
                 _OUTCOMES = {**_OUTCOMES, "error": type(exc).__name__}
         _CACHE["refused_setup_outcomes"] = _OUTCOMES
+        try:
+            from engine.ml_evidence_override import status as _override_status
+
+            _CACHE["ml_evidence_override"] = _override_status(_OUTCOMES)
+        except Exception:
+            logger.debug("[signal_funnel] ml evidence status failed", exc_info=True)
     except Exception as exc:
         _CACHE = {**_CACHE, "error": type(exc).__name__}
         logger.info("[signal_funnel] refresh failed: %s", type(exc).__name__)

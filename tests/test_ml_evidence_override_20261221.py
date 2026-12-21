@@ -69,3 +69,16 @@ def test_specialist_summary_names_the_calibration_limit_missed():
     out = summary({"c": {"name": "crypto", "rows": 10, "passed": False, "reason": "calibration",
                          "metrics": {"auc": 0.62, "calibration": cal}}})
     assert out["crypto"]["calibration_failed_on"] == ["ece 0.140>0.10 (raw 0.200)"]
+
+
+def test_status_reports_each_class_verdict(monkeypatch):
+    now = time.time()
+    outcomes = {"computed_at": now, "by_class": {
+        "stocks": {"ml_filter": GOOD}, "fx": {"ml_filter": GOOD},
+        "crypto": {"ml_filter": {**GOOD, "verdict": "undecided"}}}}
+    out = mlo.status(outcomes, now)
+    assert out["stocks"]["on"] is True
+    assert out["fx"] == {"on": False, "why": "class_fx_not_enabled"}
+    assert out["crypto"] == {"on": False, "why": "verdict_undecided"}
+    monkeypatch.setenv("ML_EVIDENCE_OVERRIDE_ENABLED", "0")
+    assert mlo.status(outcomes, now)["stocks"] == {"on": False, "why": "disabled"}

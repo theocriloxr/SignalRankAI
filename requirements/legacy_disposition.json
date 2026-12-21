@@ -1,5 +1,5 @@
 {
-  "file_count": 2872,
+  "file_count": 2877,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 154,
+      "line_count": 156,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "fa770eae1eb8fb92047d391d4977c340ae003f6b4094c6436aa06663787e21b7",
-      "size_bytes": 16374
+      "sha256": "b7c13878f38dc43aaa39518f006701bea416c83446d22267ef060b34554692a7",
+      "size_bytes": 16991
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -11539,11 +11539,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 129,
+      "line_count": 150,
       "path": "engine/ml_evidence_override.py",
       "reason": "production/build source",
-      "sha256": "494aa1e5d2c70228e3b585de929086fc8441035346a3c6f941aefbf6aacffa5e",
-      "size_bytes": 5525
+      "sha256": "ffbbaff851c7c28c6817cdf7866ad18cc1b165716d17c4f373bc39baa358c242",
+      "size_bytes": 6473
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12246,8 +12246,8 @@
       "line_count": 42,
       "path": "frontend/package.json",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "17dd85dd5960ff9779fada486fedda80fd98974f49af84898a0e6bd939d2aa92",
-      "size_bytes": 1685
+      "sha256": "26718ed10b36406e40b1647046f5518e8183f580f332ae7cabdb15a662114598",
+      "size_bytes": 1706
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12427,6 +12427,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 39,
+      "path": "frontend/scripts/seo.test.mjs",
+      "reason": "repository asset explicitly retained; no generated-state signature detected",
+      "sha256": "b71d855ef30f8b9338d2db2a4a4296ddd325dcbd16a08790f99ba41821150e20",
+      "size_bytes": 1931
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 66,
       "path": "frontend/scripts/server-boundaries.test.mjs",
       "reason": "repository asset explicitly retained; no generated-state signature detected",
@@ -12515,11 +12523,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 41,
+      "line_count": 53,
       "path": "frontend/src/app/layout.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "55d3f5afe5d894ad40de55f44a50b5c067b29222a0065294ed14aadf684ebb6d",
-      "size_bytes": 2018
+      "sha256": "679df405e165e957bc8283e2a97e7605501c19f99a8e61e1b5c888534cab0a3f",
+      "size_bytes": 2651
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12563,6 +12571,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 35,
+      "path": "frontend/src/app/opengraph-image.tsx",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "efe2086be1b8651b7c86712c901b3a4c924a6cbb04f9608c0b9d1c3540861f6a",
+      "size_bytes": 1788
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 112,
       "path": "frontend/src/app/page.tsx",
       "reason": "configuration, data, or product asset retained",
@@ -12584,6 +12600,22 @@
       "reason": "configuration, data, or product asset retained",
       "sha256": "6eee92992e90c9d3b8b946c99b55eb3009d0b37ea7883afe837ac5c324ea53cf",
       "size_bytes": 2948
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 17,
+      "path": "frontend/src/app/robots.ts",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "d12940fcbcf003edbffbd91d96ef7c8dfccd4dc5e019c6e0946e7ecebbf2b38f",
+      "size_bytes": 604
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 25,
+      "path": "frontend/src/app/sitemap.ts",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "0633f9c2427e06b5f4f39698eaba3483dc1242ee9cb24eadc072a4bc5d7b4d75",
+      "size_bytes": 1342
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13038,8 +13070,8 @@
       "line_count": 37,
       "path": "frontend/src/lib/known-routes.ts",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "2113e6778a26cbdd314ddbe4889d5c0146da854df4fcf31f591f6d5af4e7abf6",
-      "size_bytes": 1944
+      "sha256": "70c59785242b2e652de14d73b93a6c4094179c2d2ccb89c87d3d49b153e35d8e",
+      "size_bytes": 1963
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13088,6 +13120,14 @@
       "reason": "configuration, data, or product asset retained",
       "sha256": "1c506cacf61dc5f1e0c1708b816fb25ec4d47f86683dc7f5b1dcc593fff0ea7f",
       "size_bytes": 1885
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 19,
+      "path": "frontend/src/lib/site-url.ts",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "4be02cddfeefc16e3d5a7ef30ed9c04ed31d7c2e603fc93de307ba77ae281b5a",
+      "size_bytes": 764
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13795,11 +13835,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 456,
+      "line_count": 468,
       "path": "observability/signal_funnel.py",
       "reason": "production/build source",
-      "sha256": "08ff94c417efb5b003baa657e0e403b035a7e5199c55d9b1e0bcb649c03cec4b",
-      "size_bytes": 23644
+      "sha256": "e407ce2f2b986fa7dabe73e6335e3e1dc1c20844b304a205404290867e357f91",
+      "size_bytes": 24258
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19979,11 +20019,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 71,
+      "line_count": 84,
       "path": "tests/test_ml_evidence_override_20261221.py",
       "reason": "automated test evidence",
-      "sha256": "d7d062b74b92c641ff9ab4bfa63e0a1724c593e5de0492088455da05711f11db",
-      "size_bytes": 3456
+      "sha256": "8169bd2104847fcbf511489814f7d69ae47d1707edbdf5ce7df0e6e442967aa8",
+      "size_bytes": 4078
     },
     {
       "disposition": "TEST_ONLY",
@@ -22991,7 +23031,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 889,
-    "PRESERVE_BEHAVIOUR": 1453,
+    "PRESERVE_BEHAVIOUR": 1458,
     "TEST_ONLY": 529
   }
 }

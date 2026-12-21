@@ -126,4 +126,25 @@ def decide(asset: str, now: float | None = None) -> tuple[bool, str]:
     return evaluate((snap.get("cells") or {}).get(klass), snap.get("computed_at"), now)
 
 
-__all__ = ["REASON", "REDIS_KEY", "classes", "decide", "enabled", "evaluate", "publish"]
+def status(outcomes: Mapping[str, Any] | None, now: float | None = None) -> dict[str, Any]:
+    """Per class: whether the override is on right now and why, for readyz and the owner report.
+
+    21 Dec 2026: the owner asked repeatedly whether signals were flowing; readyz showed the
+    evidence but not the verdict the engine draws from it. Same ``evaluate`` the engine uses.
+    """
+    outcomes = outcomes or {}
+    computed_at = outcomes.get("computed_at")
+    out: dict[str, Any] = {}
+    for klass, reasons in sorted((outcomes.get("by_class") or {}).items()):
+        cell = reasons.get("ml_filter") if isinstance(reasons, Mapping) else None
+        if not enabled():
+            on, why = False, "disabled"
+        elif klass not in classes():
+            on, why = False, f"class_{klass}_not_enabled"
+        else:
+            on, why = evaluate(cell, computed_at, now)
+        out[klass] = {"on": on, "why": why}
+    return out
+
+
+__all__ = ["REASON", "REDIS_KEY", "classes", "decide", "enabled", "evaluate", "publish", "status"]
