@@ -230,7 +230,8 @@ async def _compute_outcomes() -> dict[str, Any]:
     failed_reasons: dict[str, int] = defaultdict(int)
     select = ("SELECT asset, reason, meta->>'actual_outcome', meta->>'direction', meta->>'entry', "
               "meta->>'stop_loss', meta->>'take_profit', meta->>'shadow_r', meta->>'strategy_name', "
-              "CAST(created_at AS DATE), id FROM decision_log WHERE id > :lo AND id <= :hi "
+              "CAST(created_at AS DATE), meta->>'desk_call_agreement', id FROM decision_log "
+              "WHERE id > :lo AND id <= :hi "
               "AND meta->>'actual_outcome' IS NOT NULL ")
     noncrypto = "AND asset NOT LIKE '%USDT' AND asset NOT LIKE '%USDC' "
 
@@ -285,7 +286,67 @@ async def _compute_outcomes() -> dict[str, Any]:
     return {"tracked_rows": len(rows), "ids_scanned": span, "noncrypto_ids_scanned": max(0, top - floor),
             "failed_chunks": failed_chunks, "failed_reasons": dict(failed_reasons),
             "reused_blocks": reused_blocks, "stale_blocks": stale_blocks, "by_class": gate_outcomes(rows),
-            "discovered": discovered_forward(rows)}
+            "discovered": discovered_forward(rows), "desk_call": desk_call_forward(rows)}
+
+
+ICC_STRATEGIES = ("ICC Continuation", "ICC + Desk Call")
+
+
+def desk_call_forward(rows: list[tuple], *, min_n: int = 10) -> dict[str, Any]:
+    """Pure. Tracked results by desk-call agreement and for the two ICC strategies (22 Dec 2026).
+
+    Answers the one-week review asked for on 15 Dec: does trading with the desk's daily call
+    (``desk_call_agreement`` agree) beat trading against it, across every strategy, and does
+    "ICC + Desk Call" beat plain "ICC Continuation"? Rows as gate_outcomes, with the desk tag
+    at index 10. Setups are de-duplicated as in gate_outcomes; 95 % Wilson bounds on win rate.
+    """
+    from engine.expectancy_shadow import realized_r
+    from services.strategy_scorecard import wilson_interval
+
+    grouped: dict[str, dict[tuple, float]] = defaultdict(dict)
+    days: dict[str, set] = defaultdict(set)
+    for row in rows:
+        asset, _reason, outcome, direction, entry, stop, take_profit, shadow_r = row[:8]
+        strategy = str(row[8] or "") if len(row) > 8 else ""
+        day = row[9] if len(row) > 9 else None
+        desk = str(row[10] or "") if len(row) > 10 else ""
+        if not desk and strategy not in ICC_STRATEGIES:
+            continue
+        try:
+            r = float(shadow_r) if shadow_r not in (None, "") else realized_r(direction, entry, stop, take_profit,
+                                                                              str(outcome or ""))
+        except Exception:
+            r = None
+        if r is None or r != r:
+            continue
+        try:
+            setup = (str(asset).upper(), str(direction or "").lower(), round(float(entry), 8), round(float(stop), 8),
+                     strategy)
+        except (TypeError, ValueError):
+            setup = (str(asset).upper(), str(direction or "").lower(), str(entry), str(stop), strategy)
+        cells = []
+        if desk:
+            cells += [f"agreement:{desk}", f"agreement:{desk}|{asset_class(asset)}"]
+        if strategy in ICC_STRATEGIES:
+            cells.append(f"strategy:{strategy}")
+        for cell in cells:
+            grouped[cell].setdefault(setup, float(r))
+            if day is not None:
+                days[cell].add(str(day))
+    out: dict[str, Any] = {}
+    for cell, setups in sorted(grouped.items()):
+        values = list(setups.values())
+        n = len(values)
+        if n < min_n:
+            continue
+        wins = [v for v in values if v > 0]
+        avg_win = sum(wins) / len(wins) if wins else 0.0
+        lower, upper = wilson_interval(len(wins), n, 1.96)
+        out[cell] = {"n": n, "distinct_days": len(days[cell]), "win_rate": round(len(wins) / n, 4),
+                     "win_lower_95": round(lower, 4), "win_upper_95": round(upper, 4),
+                     "mean_r": round(sum(values) / n, 4),
+                     "breakeven": round(1.0 / (1.0 + avg_win), 4) if avg_win > 0 else 1.0}
+    return out
 
 
 def discovered_forward(rows: list[tuple]) -> dict[str, Any]:
@@ -404,6 +465,15 @@ def format_report(snapshot: dict[str, Any], *, per_class: int = 3) -> list[str]:
         lines.append("ML evidence override (lets ML-refused setups through, paper only):")
         for klass, row in sorted(override.items()):
             lines.append(f"- {klass}: {'ON' if row.get('on') else 'off'} ({row.get('why')})")
+    desk = outcomes.get("desk_call") or {}
+    main = {k: v for k, v in desk.items() if "|" not in k}
+    if main:
+        lines.append("")
+        lines.append("Desk call check (shadow): tracked results with vs against the desk's daily call:")
+        for key, cell in sorted(main.items()):
+            lines.append(f"- {key.split(':', 1)[1]}: {cell['n']} setups over {cell['distinct_days']} days, "
+                         f"win {cell['win_rate'] * 100:.1f}% (95% {cell['win_lower_95'] * 100:.0f}-"
+                         f"{cell['win_upper_95'] * 100:.0f}%), {cell['mean_r']:+.2f}R each")
     disc = snapshot.get("discovered_strategies") or {}
     if disc.get("mode"):
         lines.append("")

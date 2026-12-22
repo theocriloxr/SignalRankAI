@@ -217,3 +217,24 @@ def test_failed_block_without_a_copy_is_counted(monkeypatch, fresh_cache):
     out = asyncio.run(sf._compute_outcomes())
     assert out["failed_chunks"] == 1 and out["failed_reasons"] == {"TimeoutError/TimeoutError": 1}
     assert (sf._BLOCK_CACHE.get(("outcomes", 950_000))) is None
+
+
+def test_desk_call_forward_compares_agreement_and_icc_strategies():
+    """22 Dec 2026: the one-week desk-call review needs agree vs against and ICC vs ICC + Desk Call."""
+    rows = []
+    for i in range(12):  # 12 agreeing setups: 8 wins at +2R
+        rows.append(("EURUSD", "ml_filter", "tp1", "long", 1.1 + i / 1000, 1.09, "1.12",
+                     2.0 if i < 8 else -1.0, "ICC + Desk Call", f"2026-12-{10 + i % 5}", "agree"))
+    for i in range(12):  # 12 against: 2 wins
+        rows.append(("EURUSD", "ml_filter", "sl", "short", 1.2 + i / 1000, 1.21, "1.18",
+                     2.0 if i < 2 else -1.0, "ICC Continuation", "2026-12-15", "against"))
+    rows.append(rows[0])  # the same setup logged again must not count twice
+    rows.append(("BTCUSDT", "ml_filter", "tp1", "long", 1, 0.9, "1.2", 2.0, "Trend", "2026-12-15", None))
+    out = sf.desk_call_forward(rows)
+    assert out["agreement:agree"]["n"] == 12 and out["agreement:agree"]["win_rate"] == round(8 / 12, 4)
+    assert out["agreement:against"]["mean_r"] == round((2 * 2 - 10) / 12, 4)
+    assert out["agreement:agree|fx"]["n"] == 12
+    assert out["strategy:ICC + Desk Call"]["distinct_days"] == 5
+    assert out["strategy:ICC Continuation"]["n"] == 12
+    assert not any(k.startswith("agreement:None") for k in out)
+    assert out["agreement:agree"]["win_lower_95"] < out["agreement:agree"]["win_rate"] < out["agreement:agree"]["win_upper_95"]
