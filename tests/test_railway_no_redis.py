@@ -52,7 +52,13 @@ class TestRailwayWebhookNoRedis(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(data.get("queued"))
             self.assertFalse(data.get("bot_ready"))
 
-            status = await client.get("/telegram/webhook_status")
+            # Queue detail is for the operator (pentest 22 Dec 2026): the public answer is ok/bot_ready only.
+            public = (await client.get("/telegram/webhook_status")).json()
+            self.assertEqual(set(public), {"ok", "bot_ready"})
+            env = patch.dict("os.environ", {"READYZ_DETAIL_TOKEN": "o" * 32})
+            env.start()
+            self.addCleanup(env.stop)
+            status = await client.get("/telegram/webhook_status", headers={"X-Readyz-Token": "o" * 32})
             self.assertEqual(status.status_code, 200)
             body = status.json()
             self.assertTrue(body.get("ok"))

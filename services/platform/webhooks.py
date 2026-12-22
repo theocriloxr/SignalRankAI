@@ -72,7 +72,11 @@ async def queue_user_webhook_event(
 
 async def _resolve_public_host(hostname: str) -> set[str]:
     loop = asyncio.get_running_loop()
-    infos = await loop.run_in_executor(None, lambda: socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM))
+    try:
+        infos = await loop.run_in_executor(None, lambda: socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM))
+    except (OSError, UnicodeError) as exc:
+        # A name that does not resolve was a 500 (pentest 22 Dec 2026); it is the caller's input.
+        raise ValueError("webhook_host_unresolved") from exc
     addresses = {str(info[4][0]) for info in infos if info and info[4]}
     if not addresses:
         raise ValueError("webhook_host_unresolved")

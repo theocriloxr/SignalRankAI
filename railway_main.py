@@ -2264,7 +2264,88 @@ import logging
 # Web app import - SQLAlchemy PostgreSQL dialect is already pre-validated at module load time (top of file)
 from web.app import app as _web_app
 
-app = FastAPI(lifespan=lifespan)
+def _public_docs_enabled() -> bool:
+    """API docs and the OpenAPI schema map every route for an attacker; off in staging/production."""
+    environment = str(os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or os.getenv("RAILWAY_ENVIRONMENT_NAME") or "").lower()
+    return environment not in {"production", "prod", "staging"}
+
+
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url="/docs" if _public_docs_enabled() else None,
+    redoc_url="/redoc" if _public_docs_enabled() else None,
+    openapi_url="/openapi.json" if _public_docs_enabled() else None,
+)
+
+
+def _ops_detail_allowed(request: Request | None) -> bool:
+    """Diagnostic detail for /readyz and /telegram/webhook_status only to the operator.
+
+    22 Dec 2026 (pentest): /readyz returned ~30 kB to anyone: table and column names, AI
+    model names, payout and broker activation checks, the per-class strategy evidence and
+    the server address. Anonymous callers now get the verdict and each check's ok flag
+    (all that the site's status page, deploy smoke and health scripts read); the detail
+    needs ``X-Readyz-Token`` matching READYZ_DETAIL_TOKEN (or METRICS_SCRAPE_TOKEN).
+    READYZ_PUBLIC_DETAIL=1 restores the old behaviour.
+    """
+    if request is None:
+        return True
+    if str(os.getenv("READYZ_PUBLIC_DETAIL") or "").strip().lower() in {"1", "true", "yes", "on"}:
+        return True
+    supplied = str(request.headers.get("x-readyz-token") or "").strip().encode()
+    if not supplied:
+        return False
+    for name in ("READYZ_DETAIL_TOKEN", "METRICS_SCRAPE_TOKEN"):
+        expected = str(os.getenv(name) or "").strip()
+        if len(expected) >= 16 and hmac.compare_digest(supplied, expected.encode()):
+            return True
+    return False
+
+
+def _public_readiness(payload: dict[str, object]) -> dict[str, object]:
+    checks = payload.get("checks") if isinstance(payload.get("checks"), dict) else {}
+    identity = payload.get("release_identity") if isinstance(payload.get("release_identity"), dict) else {}
+    return {
+        "status": payload.get("status"),
+        "ready": payload.get("ready"),
+        "release_identity": {"confirmed": bool(identity.get("confirmed"))},
+        "checks": {
+            str(name): {"ok": bool(value.get("ok"))} if isinstance(value, dict) else bool(value)
+            for name, value in checks.items()
+        },
+    }
+
+
+_HTML_DEFAULT_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def _edge_security_headers(request: Request, call_next):
+    """Baseline headers for everything this process answers, routes outside the web app included.
+
+    22 Dec 2026 (pentest): the legal pages and /app-assets came straight from here without
+    nosniff, framing protection or HSTS (the web app's middleware covers only its own
+    routes). Route-specific headers win; HTML without a policy gets a strict default one.
+    """
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    content_type = str(headers.get("content-type") or "").lower()
+    if content_type.startswith("text/html"):
+        headers.setdefault("X-Frame-Options", "DENY")
+        headers.setdefault("Content-Security-Policy", _HTML_DEFAULT_CSP)
+    forwarded = str(request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if request.url.scheme == "https" or forwarded == "https":
+        headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if "server" in headers:
+        del headers["server"]
+    return response
 
 from utils.middleware import CorrelationIdMiddleware
 app.add_middleware(CorrelationIdMiddleware)
@@ -3099,6 +3180,11 @@ class _EngineHeartbeatMissing(Exception):
 
 @app.get("/ready")
 @app.get("/readyz")
+async def _readyz_route(request: Request, response: Response) -> dict[str, object]:
+    payload = await _readyz_endpoint(response)
+    return payload if _ops_detail_allowed(request) else _public_readiness(payload)
+
+
 async def _readyz_endpoint(response: Response) -> dict[str, object]:
     """Dependency admission check for Railway traffic routing."""
     state_url = str(
@@ -3662,10 +3748,9 @@ def _webhook_rejection(
         client_host,
         diagnostics,
     )
-    return JSONResponse(
-        status_code=status_code,
-        content={"ok": False, "error": reason, "diagnostics": diagnostics},
-    )
+    # The queue diagnostics stay in the log: callers rejected here are unauthenticated
+    # (pentest 22 Dec 2026), so the response carries only the reason.
+    return JSONResponse(status_code=status_code, content={"ok": False, "error": reason})
 
 
 @app.post("/telegram/webhook")
@@ -3812,8 +3897,10 @@ def _log_webhook_enqueue_task_error(task: asyncio.Task) -> None:
 
 
 @app.get("/telegram/webhook_status")
-async def _telegram_webhook_status() -> dict:
-    """Runtime diagnostics for Telegram webhook delivery."""
+async def _telegram_webhook_status(request: Request = None) -> dict:  # type: ignore[assignment]
+    """Runtime diagnostics for Telegram webhook delivery (detail for the operator only)."""
+    if not _ops_detail_allowed(request):
+        return {"ok": True, "bot_ready": bool(_bot_ready)}
     info = await _safe_get_webhook_info()
     return {
         "ok": True,
@@ -3847,13 +3934,20 @@ async def tradingview_webhook(payload: dict, secret: str = Header(None)):
     """
     import os
     
-    # 1. Security Check
-    expected_secret = os.getenv("TV_WEBHOOK_SECRET", "")
-    if expected_secret and (secret != expected_secret):
+    # 1. Security Check. 22 Dec 2026 (pentest): with no TV_WEBHOOK_SECRET set (production)
+    # the check was skipped and anyone could post alerts into the ranking path; it now fails
+    # closed, compares in constant time and no longer logs the caller's raw body.
+    expected_secret = os.getenv("TV_WEBHOOK_SECRET", "").strip()
+    if not expected_secret:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not hmac.compare_digest(str(secret or "").encode(), expected_secret.encode()):
         raise HTTPException(status_code=403, detail="Unauthorized")
-    
-    # 2. Log the incoming webhook
-    logger.info("[tradingview] webhook received: %s", payload)
+
+    # 2. Log the incoming webhook (named fields only, length-capped)
+    logger.info(
+        "[tradingview] webhook received ticker=%r action=%r",
+        str(payload.get("ticker", ""))[:32], str(payload.get("action", ""))[:16],
+    )
     
     # 3. Extract signal data
     symbol = payload.get("ticker", "")

@@ -86,11 +86,13 @@ export function TrackRecord() {
     </section>)}</div> : <p className="tr-empty">No signal closed in this period.</p>}
     <h2 className="tr-sub">Latest closed calls</h2>
     {recent.length ? <div className="tr-table-wrap"><table className="tr-table">
-      <thead><tr><th>Instrument</th><th>Side</th><th>Chart</th><th>Strategy</th><th>Result</th><th>Closed</th></tr></thead>
+      <thead><tr><th scope="col">Instrument</th><th scope="col">Result</th><th scope="col">Side</th><th scope="col">Chart</th><th scope="col">Strategy</th><th scope="col">Closed</th></tr></thead>
       <tbody>{recent.map((r, i) => <tr key={i}>
-        <th>{String(r.asset ?? "")}</th><td>{String(r.direction ?? "").toUpperCase()}</td><td>{String(r.timeframe ?? "")}</td>
-        <td>{String(r.strategy ?? "")}</td>
+        {/* Result second (22 Dec 2026): on phones the table scrolls and the last columns start off-screen. */}
+        <th scope="row">{String(r.asset ?? "")}</th>
         <td className={Number(r.r) >= 0 ? "tr-up" : "tr-down"}>{signed(r.r)}</td>
+        <td>{String(r.direction ?? "").toUpperCase()}</td><td>{String(r.timeframe ?? "")}</td>
+        <td>{String(r.strategy ?? "")}</td>
         <td>{timeLabel(r.closed_at)}</td></tr>)}</tbody>
     </table></div> : <p className="tr-empty">No closed calls yet.</p>}
   </div>;

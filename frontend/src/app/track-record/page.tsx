@@ -20,6 +20,6 @@ export default function TrackRecordPage() {
       <TrackRecord/>
       <p className="tr-note">Past results do not guarantee future results. Signals are research to help your own decisions, not financial advice. We never hold or trade your money.</p>
     </main>
-    <SiteCredit/>
+    <div className="mk-container"><SiteCredit navigation/></div>
   </>;
 }

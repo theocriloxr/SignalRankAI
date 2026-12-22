@@ -57,7 +57,16 @@ from utils.timeutils import now_utc_naive
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="SignalRankAI API", version=CODE_VERSION)
+_DOCS_ENABLED = str(
+    os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or os.getenv("RAILWAY_ENVIRONMENT_NAME") or ""
+).lower() not in {"production", "prod", "staging"}  # the schema maps every route for an attacker
+app = FastAPI(
+    title="SignalRankAI API",
+    version=CODE_VERSION,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
+)
 
 from utils.middleware import CorrelationIdMiddleware
 
@@ -327,14 +336,14 @@ def _request_client_ip(request: Request) -> str:
 
 
 def rate_limit_key(request: Request, category: str = "general") -> str:
-    """Rate-limit key without storing raw IP or user-agent values."""
-    fingerprint = "|".join(
-        [
-            _request_client_ip(request),
-            str(request.headers.get("user-agent") or ""),
-            str(category or "general"),
-        ]
-    )
+    """Rate-limit key without storing the raw IP.
+
+    22 Dec 2026 (pentest): the key also hashed the User-Agent, which the client sets, so
+    changing it on every request gave a fresh budget: password spraying across accounts
+    and sign-in / reset email floods were limited only by the per-account checks. The
+    trusted client IP alone is the key.
+    """
+    fingerprint = "|".join([_request_client_ip(request), str(category or "general")])
     digest = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:32]
     return f"api_rate:{category}:{digest}"
 

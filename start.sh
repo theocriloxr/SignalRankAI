@@ -126,7 +126,8 @@ _start_frontdoor() {
     exec uvicorn railway_main:app \
         --host 0.0.0.0 \
         --port "${_app_port}" \
-        --workers 1
+        --workers 1 \
+        --no-server-header
 }
 
 _start_monolith() {
@@ -138,7 +139,8 @@ _start_monolith() {
     exec uvicorn railway_main:app \
         --host 0.0.0.0 \
         --port "${PORT:-8000}" \
-        --workers 1
+        --workers 1 \
+        --no-server-header
 }
 
 _on_railway="false"

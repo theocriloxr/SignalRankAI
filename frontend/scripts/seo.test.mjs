@@ -37,3 +37,11 @@ test("sitemap lists only real public pages, absolute and unique", () => {
 test("metadata routes are not treated as unknown pages", () => {
   for (const path of ["/robots.txt", "/sitemap.xml", "/opengraph-image"]) assert.equal(isUnknownPagePath(path), false, path);
 });
+
+test("security.txt follows RFC 9116", async () => {
+  const { securityTxt } = await import("../src/lib/security-txt.ts");
+  const body = securityTxt("https://www.signalrank.criloxsolutions.com", new Date("2026-12-22T00:00:00Z"));
+  assert.match(body, /^Contact: mailto:/m);
+  assert.match(body, /^Expires: 2027-06-20T00:00:00\.000Z$/m);
+  assert.match(body, /^Canonical: https:\/\/www\.signalrank\.criloxsolutions\.com\/\.well-known\/security\.txt$/m);
+});
