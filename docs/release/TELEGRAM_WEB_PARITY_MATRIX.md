@@ -192,6 +192,10 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/auth/magic-link/complete` | — |
 | POST | `/auth/magic-link/request` | — |
 | POST | `/auth/mfa/complete` | — |
+| GET | `/auth/oauth/providers` | — |
+| GET | `/auth/oauth/{provider}/callback` | — |
+| POST | `/auth/oauth/{provider}/callback` | — |
+| GET | `/auth/oauth/{provider}/start` | `/start` |
 | POST | `/auth/password-reset/complete` | — |
 | POST | `/auth/password-reset/request` | — |
 | POST | `/auth/refresh` | — |
@@ -327,4 +331,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 134 commands (52 without a web section), 17 web sections, 155 routes (96 without a name-matched command).
+Summary: 134 commands (52 without a web section), 17 web sections, 159 routes (99 without a name-matched command).

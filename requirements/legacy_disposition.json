@@ -1,5 +1,5 @@
 {
-  "file_count": 2881,
+  "file_count": 2887,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 160,
+      "line_count": 161,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "963dcf0a9b58922dff4d9126d4554b723f89067e12ecc713910e01f492442faa",
-      "size_bytes": 18364
+      "sha256": "70887f13176e3c1a8994a95c196a852eac9f9cc06276fd9bc2c2619a75780756",
+      "size_bytes": 18585
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -6395,6 +6395,14 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
+      "line_count": 34,
+      "path": "docs/SOCIAL_LOGIN_SETUP.md",
+      "reason": "documentation/specification/evidence",
+      "sha256": "465717c5cfe1d156f468cdaf755fe48f85cb7d238286fbe48c7142da47b3d0ef",
+      "size_bytes": 2096
+    },
+    {
+      "disposition": "DOCUMENTATION_ONLY",
       "line_count": 16,
       "path": "docs/STAGED_PUBLIC_TESTING_RELEASE_STATUS_2026-07-19.md",
       "reason": "documentation/specification/evidence",
@@ -7739,11 +7747,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 330,
+      "line_count": 334,
       "path": "docs/release/TELEGRAM_WEB_PARITY_MATRIX.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "390886868197bfd1750cb81f22da355381fcac5fdb0c32e5f00548b23b0502c5",
-      "size_bytes": 17229
+      "sha256": "fc48c8725d7caee9682a028dba7ff2829499b039b467e5421f7be40e9d9b4077",
+      "size_bytes": 17422
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -12254,8 +12262,8 @@
       "line_count": 42,
       "path": "frontend/package.json",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "19a10187932c9a67d05e891a596d54abb5711c4c67ee5e3e378d47f77de70ed7",
-      "size_bytes": 1706
+      "sha256": "967ce0dd4dbe2f4dd00905f7105eb496e5e127fbcb5bfde7fbb7066e78d70540",
+      "size_bytes": 1735
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12448,6 +12456,14 @@
       "reason": "repository asset explicitly retained; no generated-state signature detected",
       "sha256": "15610ae559f069cf2a8eba4eb174fff8b21598a710b272c23b14619f27aec8b8",
       "size_bytes": 4044
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 23,
+      "path": "frontend/scripts/social-auth.test.mjs",
+      "reason": "repository asset explicitly retained; no generated-state signature detected",
+      "sha256": "45b55610b1259220ea531e8145e9efdbf08dd450bd3f1226ce35510e58b84b79",
+      "size_bytes": 1377
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12659,11 +12675,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 181,
+      "line_count": 198,
       "path": "frontend/src/components/AccountEntry.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "73b50b1d730c585e9a1d08f9d2a93b9b20b0086c0ec3efe3522216e3638667b3",
-      "size_bytes": 11703
+      "sha256": "3c57eab9d96ee19befa2326ecb4f7b16e85900d748ffa5213cad17caba5654f2",
+      "size_bytes": 12816
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12947,6 +12963,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 58,
+      "path": "frontend/src/components/SocialSignIn.tsx",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "760fc1021b294ad3444e4834662f57784071e04151f27925b4f2f13a9a337a63",
+      "size_bytes": 3709
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 106,
       "path": "frontend/src/components/SupportCenter.tsx",
       "reason": "configuration, data, or product asset retained",
@@ -13155,6 +13179,14 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 30,
+      "path": "frontend/src/lib/social-auth.ts",
+      "reason": "configuration, data, or product asset retained",
+      "sha256": "ce3a21c389cfdbe3bf796501a8b26b78d9e3fd1ad2d2daa915779901fc786441",
+      "size_bytes": 1923
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
       "line_count": 77,
       "path": "frontend/src/lib/transport.ts",
       "reason": "configuration, data, or product asset retained",
@@ -13179,11 +13211,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 238,
+      "line_count": 244,
       "path": "frontend/src/styles/marketing.css",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "a134270daffec8e805b9dabc62b3a5cd8a6909a18a1d8c50a9aa6377cd7df7c2",
-      "size_bytes": 18914
+      "sha256": "d9d21d6a275571f09a9c00e12ffbdda3e2786179a56dc48cd52e2e5f36c72d2a",
+      "size_bytes": 19625
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14670,7 +14702,7 @@
       "line_count": 17253,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "a3288d14362636a983e1bd5e53b6405b8e98a71f10776c6418eca4ae6f6091fb",
+      "sha256": "e3aa69711ab6ee810e6d0ce8d26165244d593e55382edfef25ed8fd277dd4a0d",
       "size_bytes": 502539
     },
     {
@@ -16664,6 +16696,14 @@
       "reason": "production/build source",
       "sha256": "48b7134270428c11aed5881a1bfa32191d71b1ad6bf0e2c5e475f5e665790d02",
       "size_bytes": 4976
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 384,
+      "path": "services/platform/social_auth.py",
+      "reason": "production/build source",
+      "sha256": "609733860c2ffdd0f3095c70d8e7d6e49ae9accf23f8525e76be9a4ed0ca5e9b",
+      "size_bytes": 18097
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21683,6 +21723,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 258,
+      "path": "tests/test_social_login_20261222.py",
+      "reason": "automated test evidence",
+      "sha256": "807f7e2969734d8d8cb7bc0da175f46913b2e9996bd5a40ad3c596fe9dd2bd0d",
+      "size_bytes": 13442
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 74,
       "path": "tests/test_stage1_commercial_safety.py",
       "reason": "automated test evidence",
@@ -22827,19 +22875,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 1439,
+      "line_count": 1444,
       "path": "web/app.py",
       "reason": "production/build source",
-      "sha256": "f12634748002433670e72e37dfdf8dc1e8662e5c4589e4cff67518101fcae249",
-      "size_bytes": 56927
+      "sha256": "e71d16ce3cb7c9545a7e2063046b52174df06b79717764c7f3ae2e65395c59d9",
+      "size_bytes": 57281
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7776,
+      "line_count": 7886,
       "path": "web/platform_api.py",
       "reason": "production/build source",
-      "sha256": "95309579a2405ea6c4c615d28e08ca763f8fac94d4c61b3df3514e1a86c1891b",
-      "size_bytes": 327722
+      "sha256": "bf9742b1d6c97ff4ce14fa9fa0f3c480c6857e6d5e377ff5ba3f69e6e5900d37",
+      "size_bytes": 333179
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -23062,8 +23110,8 @@
   },
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
-    "DOCUMENTATION_ONLY": 890,
-    "PRESERVE_BEHAVIOUR": 1460,
-    "TEST_ONLY": 530
+    "DOCUMENTATION_ONLY": 891,
+    "PRESERVE_BEHAVIOUR": 1464,
+    "TEST_ONLY": 531
   }
 }

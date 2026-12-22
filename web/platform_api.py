@@ -1005,6 +1005,115 @@ async def _create_login_response(
     return payload
 
 
+# --- Sign in with Google / Apple / Microsoft (22 Dec 2026) -------------------------------
+def _social_login_providers() -> list[dict[str, str]]:
+    from services.platform.social_auth import configured_providers
+
+    return configured_providers()
+
+
+_OAUTH_COOKIE_PATH = "/api/v1/platform/auth/oauth"
+
+
+def _oauth_safe_next(value: str | None) -> str:
+    target = str(value or "").strip()
+    if not target.startswith("/") or target.startswith("//") or "\\" in target or len(target) > 300:
+        return "/app"
+    return target
+
+
+def _oauth_redirect(location: str, *, clear_state: bool = True) -> Response:
+    from fastapi.responses import RedirectResponse
+
+    redirect = RedirectResponse(location, status_code=303)
+    redirect.headers["Cache-Control"] = "no-store"
+    redirect.headers["Referrer-Policy"] = "no-referrer"
+    if clear_state:
+        redirect.delete_cookie("sr_oauth", path=_OAUTH_COOKIE_PATH, secure=_cookie_secure(), httponly=True,
+                               samesite="none" if _cookie_secure() else "lax")
+    return redirect
+
+
+@router.get("/auth/oauth/providers")
+async def oauth_providers() -> dict[str, Any]:
+    from services.platform.social_auth import configured_providers
+
+    return {"providers": configured_providers()}
+
+
+@router.get("/auth/oauth/{provider}/start")
+async def oauth_start(provider: str, request: Request, intent: str = "login", consent: int = 0,
+                      marketing: int = 0, next: str | None = None) -> Response:
+    from services.platform import social_auth
+
+    mode = "register" if intent == "register" else "login"
+    try:
+        url, sealed = social_auth.begin(provider, base_url=_app_base_url(request), return_to=_oauth_safe_next(next),
+                                        consent=bool(consent) and mode == "register", marketing=bool(marketing))
+    except social_auth.SocialAuthError as exc:
+        return _oauth_redirect(f"/login?mode={mode}&oauth_error={exc}")
+    redirect = _oauth_redirect(url, clear_state=False)
+    # SameSite=None: Apple returns with a cross-site POST. The value is signed and only
+    # useful together with the matching state the provider echoes back.
+    redirect.set_cookie("sr_oauth", sealed, max_age=social_auth.STATE_TTL_SECONDS, path=_OAUTH_COOKIE_PATH,
+                        secure=_cookie_secure(), httponly=True, samesite="none" if _cookie_secure() else "lax")
+    return redirect
+
+
+async def _oauth_callback(provider: str, request: Request, params: dict[str, str]) -> Response:
+    from services.platform import social_auth
+
+    try:
+        data = social_auth.check_callback_state(provider, request.cookies.get("sr_oauth"), params.get("state"))
+    except social_auth.SocialAuthError as exc:
+        return _oauth_redirect(f"/login?oauth_error={exc}")
+    mode = "register" if data.get("c") else "login"
+    if params.get("error"):
+        code = "cancelled" if params["error"] in {"access_denied", "user_cancelled_authorize"} else "provider_error"
+        return _oauth_redirect(f"/login?mode={mode}&oauth_error={code}")
+    try:
+        tokens = await social_auth.exchange_code(provider, code=str(params.get("code") or ""),
+                                                 verifier=str(data.get("v") or ""), base_url=_app_base_url(request))
+        claims = await social_auth.verify_id_token(provider, str(tokens["id_token"]), nonce=str(data.get("n") or ""))
+        profile = social_auth.profile_from_claims(provider, claims, params.get("user"))
+        async with get_session() as session:
+            user_id, _created = await social_auth.resolve_social_account(
+                session, provider, profile, consent=bool(data.get("c")), marketing=bool(data.get("m")),
+                terms_version=CURRENT_PLATFORM_TERMS_VERSION, ip_address=_client_ip(request))
+            await session.commit()
+    except social_auth.SocialAuthError as exc:
+        target = "register" if str(exc) == "consent_required" else mode
+        return _oauth_redirect(f"/login?mode={target}&oauth_error={exc}")
+    except Exception as exc:
+        logger.warning("[oauth] %s sign-in failed error=%s", provider, type(exc).__name__)
+        return _oauth_redirect(f"/login?mode={mode}&oauth_error=unavailable")
+    landing = _oauth_redirect(str(data.get("r") or "/app"))
+    try:
+        result = await _create_login_response(landing, request, user_id=user_id, client_type="web", device_id=None)
+    except HTTPException:
+        return _oauth_redirect("/login?oauth_error=account_unavailable")
+    if result.get("mfa_required"):
+        # The fragment never reaches a server or a Referer header.
+        return _oauth_redirect(f"/login?returnTo={quote(str(data.get('r') or '/app'), safe='')}#mfa={result['mfa_token']}")
+    return landing
+
+
+@router.get("/auth/oauth/{provider}/callback")
+async def oauth_callback_get(provider: str, request: Request) -> Response:
+    return await _oauth_callback(provider, request, {k: str(v) for k, v in request.query_params.items()})
+
+
+@router.post("/auth/oauth/{provider}/callback")
+async def oauth_callback_post(provider: str, request: Request) -> Response:
+    from urllib.parse import parse_qsl
+
+    body = await request.body()
+    if len(body) > 64 * 1024:
+        return _oauth_redirect("/login?oauth_error=provider_error")
+    params = dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
+    return await _oauth_callback(provider, request, params)
+
+
 @router.get("/public/track-record")
 async def public_track_record() -> dict[str, Any]:
     """Live record of delivered signals, misses included; no login needed (9 Nov 2026)."""
@@ -1142,7 +1251,8 @@ async def capabilities() -> dict[str, Any]:
             "telegram_mini_app",
             "totp_mfa",
         ],
-        "planned_login_methods": ["google", "apple", "passkey", "institutional_sso"],
+        "planned_login_methods": ["passkey", "institutional_sso"],
+        "social_login_providers": _social_login_providers(),
         "clients": ["telegram", "web", "pwa", "android", "ios", "api"],
         "live_execution_enabled": False,
     }

@@ -462,6 +462,11 @@ async def platform_csrf_middleware(request: Request, call_next):
     # required instead, so a foreign page cannot sign a visitor in.
     if unsafe and has_auth_cookie and request.url.path in _PUBLIC_AUTH_PATHS and _same_site_request(request):
         return await call_next(request)
+    # Apple returns sign-in results with a cross-site form POST. That request carries no
+    # authority of its own: the signed state cookie and the provider's state must match.
+    if (unsafe and request.url.path.startswith("/api/v1/platform/auth/oauth/")
+            and request.url.path.endswith("/callback")):
+        return await call_next(request)
     # Refresh and some account endpoints can still consume cookies when an
     # Authorization header is present. Header presence is not proof that the
     # request is independent of ambient cookie authority.

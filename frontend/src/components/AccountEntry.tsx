@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { SiteCredit } from "./SiteCredit";
 import { AuthAside, BrandLink } from "./AuthFrame";
@@ -10,6 +10,8 @@ import { PasswordField, passwordMeetsRules } from "./ui/PasswordField";
 import client from "../lib/client";
 import { record } from "../lib/presentation";
 import { safeReturnPath } from "../lib/return-path";
+import { mfaTokenFromHash, socialErrorMessage } from "../lib/social-auth";
+import { SocialSignIn } from "./SocialSignIn";
 
 /** Plain words for the account service's refusal codes (services/platform/identity, web/platform_api). */
 const AUTH_ERRORS: Record<string, string> = {
@@ -53,7 +55,20 @@ export function AccountEntry() {
   const [token, setToken] = useState("");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(socialErrorMessage(searchParams.get("oauth_error")));
+  const formRef = useRef<HTMLFormElement>(null);
+  // A provider sign-in on an account with two-step verification comes back with the
+  // challenge in the URL fragment: ask for the authenticator code here.
+  useEffect(() => {
+    const challenge = mfaTokenFromHash(window.location.hash);
+    if (!challenge) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // After hydration (the server can't see the fragment), so the first render matches.
+    const timer = window.setTimeout(() => {
+      setToken(challenge); setStage("mfa"); setMessage("Enter the code from your authenticator app.");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   async function verifyAuthenticatedSession() {
     const me = await client.GET("/api/v1/platform/me");
@@ -147,7 +162,9 @@ export function AccountEntry() {
           : mode === "register" ? "Start your research and paper trading workspace."
           : mode === "telegram" ? "In the SignalRankAI bot send /app or /login_code, then enter the one-time code (or open the link) and choose your web sign-in details."
           : "Sign in to continue where you left off."}</p>
-        <form method="post" onSubmit={submit} className="ui-form">
+        {stage==="credentials"&&mode!=="telegram"&&<SocialSignIn mode={mode} form={()=>formRef.current}
+          returnTo={safeReturnPath(searchParams.get("returnTo"))} onBlocked={setMessage}/>}
+        <form ref={formRef} method="post" onSubmit={submit} className="ui-form">
           {stage==="mfa"?<label className="ui-field">Authenticator code<input className="ui-input mono" name="code" inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={8} required autoFocus /></label>:
           <>
             {mode==="telegram"&&<label className="ui-field">One-time code<input className="ui-input mono" name="token_or_code" autoComplete="one-time-code" required maxLength={256}

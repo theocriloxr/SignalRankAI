@@ -169,6 +169,12 @@ html:has(.mk-menu[open]) { overflow: hidden; }
 .auth-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .auth-tabs button { height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: var(--space-2); }
 @media (max-width: 420px) { .auth-tabs button { font-size: var(--text-xs); } }
+.auth-social { display: grid; gap: var(--space-3); }
+.auth-social-btn { justify-content: center; gap: var(--space-3); background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong, var(--border)); font-weight: 600; }
+.auth-social-btn:hover { background: var(--surface-2, var(--surface)); border-color: var(--text-3, var(--border)); }
+.auth-social-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.auth-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-1) 0 0; color: var(--text-3, var(--text-2)); font-size: var(--text-sm); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .auth-links { display: grid; gap: var(--space-2); justify-items: start; font-size: var(--text-sm); }
 .auth-links button, .auth-links a { background: none; border: 0; padding: 4px 0; color: var(--text-2); font-weight: 550; }
 .auth-links button:hover, .auth-links a:hover { color: var(--brand); }
