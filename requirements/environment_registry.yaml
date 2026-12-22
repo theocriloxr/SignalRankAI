@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1466,
+  "variable_count": 1469,
   "variables": [
     {
       "declared_defaults": {},
@@ -16419,12 +16419,42 @@
     },
     {
       "declared_defaults": {},
+      "name": "TV_ALERTS_MAX_PER_HOUR",
+      "production_example_default": null,
+      "read_locations": [
+        "railway_main.py:3974"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "TV_WEBHOOK_ALLOWED_IPS",
+      "production_example_default": null,
+      "read_locations": [
+        "railway_main.py:3966"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "TV_WEBHOOK_ENFORCE_IPS",
+      "production_example_default": null,
+      "read_locations": [
+        "railway_main.py:3962"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
       "name": "TV_WEBHOOK_SECRET",
       "production_example_default": null,
       "read_locations": [
         "config.py:76",
-        "railway_main.py:3940",
-        "railway_main.py:4044"
+        "railway_main.py:3991",
+        "railway_main.py:4032"
       ],
       "required_by_code": true,
       "sensitive": true

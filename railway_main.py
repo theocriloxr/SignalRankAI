@@ -3916,125 +3916,113 @@ async def _telegram_webhook_status(request: Request = None) -> dict:  # type: ig
 # TradingView Webhook Endpoint
 # ============================================================================
 
-@app.post("/webhook/tradingview")
-async def tradingview_webhook(payload: dict, secret: str = Header(None)):
-    """
-    Receive TradingView alerts and process them through the signal ranking engine.
-    
-    Payload expected from TradingView:
-    {
-        "ticker": "BTCUSDT",
-        "action": "buy",
-        "price": 68000,
-        "timeframe": "1h",
-        "indicator": "RSI_Breakout"
+_TV_DEFAULT_IPS = ("52.89.214.238", "34.212.75.30", "54.218.53.128", "52.32.178.7")  # TradingView's published webhook senders
+_TV_ACTIONS = {"buy", "sell", "long", "short", "close", "exit", "close_long", "close_short", "alert"}
+
+
+def _tv_clean(value: object, limit: int, pattern: str = r"[^A-Za-z0-9 :._/+#%()=,@!?'-]") -> str:
+    import re
+
+    return re.sub(pattern, "", str(value if value is not None else ""))[:limit].strip()
+
+
+def parse_tradingview_alert(raw: bytes) -> dict[str, object]:
+    """Validated alert fields from a TradingView webhook body (JSON). Raises ValueError."""
+    if len(raw) > 16 * 1024:
+        raise ValueError("payload_too_large")
+    try:
+        payload = json.loads(raw.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("payload_not_json") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("payload_not_object")
+    ticker = _tv_clean(payload.get("ticker") or payload.get("symbol"), 32, r"[^A-Za-z0-9:._/!-]").upper()
+    action = _tv_clean(payload.get("action") or payload.get("side"), 16, r"[^A-Za-z_]").lower()
+    if not ticker or action not in _TV_ACTIONS:
+        raise ValueError("missing_or_invalid_ticker_or_action")
+    price = payload.get("price")
+    try:
+        price_value = float(price) if price not in (None, "") else None
+        if price_value is not None and not (price_value == price_value and 0 < price_value < 1e12):
+            price_value = None
+    except (TypeError, ValueError):
+        price_value = None
+    return {
+        "ticker": ticker,
+        "action": action,
+        "price": price_value,
+        "timeframe": _tv_clean(payload.get("timeframe") or payload.get("interval"), 8, r"[^A-Za-z0-9]"),
+        "indicator": _tv_clean(payload.get("indicator") or payload.get("strategy"), 60),
+        "note": _tv_clean(payload.get("message") or payload.get("comment"), 300),
+        "secret": str(payload.get("secret") or payload.get("passphrase") or ""),
     }
-    
-    Security: Requires TV_WEBHOOK_SECRET header matching the configured secret.
+
+
+def _tv_sender_allowed(request: Request) -> bool:
+    if str(os.getenv("TV_WEBHOOK_ENFORCE_IPS") or "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return True
+    from core.client_ip import client_ip
+
+    allowed = {ip.strip() for ip in (os.getenv("TV_WEBHOOK_ALLOWED_IPS") or ",".join(_TV_DEFAULT_IPS)).split(",") if ip.strip()}
+    return (client_ip(request) or "") in allowed
+
+
+def _tv_hourly_budget_ok() -> bool:
+    try:
+        from core.redis_state import state
+
+        limit = max(1, int(os.getenv("TV_ALERTS_MAX_PER_HOUR", "60") or 60))
+        bucket = int(time.time() // 3600)
+        return int(state.incr_sync(f"tradingview_alerts:{bucket}", ex=3700) or 0) <= limit
+    except Exception:
+        return True
+
+
+@app.post("/webhook/tradingview")
+async def tradingview_webhook(request: Request):
+    """TradingView alert -> the owner's Telegram (22 Dec 2026).
+
+    TradingView cannot send custom headers, so the secret travels in the alert message
+    (``"secret": "..."``); an ``X-TradingView-Secret`` / ``secret`` header also works. Fails
+    closed without TV_WEBHOOK_SECRET; constant-time compare; the secret is never logged or
+    echoed. Alerts go to the owners only, are never signals and never reach subscribers.
+    Optional: TV_WEBHOOK_ENFORCE_IPS=1 accepts only TradingView's published sender addresses.
     """
-    import os
-    
-    # 1. Security Check. 22 Dec 2026 (pentest): with no TV_WEBHOOK_SECRET set (production)
-    # the check was skipped and anyone could post alerts into the ranking path; it now fails
-    # closed, compares in constant time and no longer logs the caller's raw body.
     expected_secret = os.getenv("TV_WEBHOOK_SECRET", "").strip()
     if not expected_secret:
         raise HTTPException(status_code=404, detail="Not Found")
-    if not hmac.compare_digest(str(secret or "").encode(), expected_secret.encode()):
+    if not _tv_sender_allowed(request):
         raise HTTPException(status_code=403, detail="Unauthorized")
+    try:
+        alert = parse_tradingview_alert(await request.body())
+    except ValueError as exc:
+        # Checked after the secret below would leak nothing either way, but an unauthenticated
+        # caller learns only "bad request".
+        logger.info("[tradingview] rejected body: %s", exc)
+        raise HTTPException(status_code=400, detail="invalid_payload") from exc
+    supplied = str(request.headers.get("x-tradingview-secret") or request.headers.get("secret") or alert.pop("secret") or "")
+    alert.pop("secret", None)
+    if len(expected_secret) < 16 or not hmac.compare_digest(supplied.strip().encode(), expected_secret.encode()):
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    logger.info("[tradingview] alert ticker=%s action=%s timeframe=%s", alert["ticker"], alert["action"], alert["timeframe"])
+    if not _tv_hourly_budget_ok():
+        return {"status": "accepted", "delivered": 0, "reason": "hourly_limit"}
+    price = f" @ {alert['price']:g}" if alert["price"] is not None else ""
+    lines = [f"TradingView alert: {alert['ticker']} {str(alert['action']).upper()}{price}"
+             + (f" ({alert['timeframe']})" if alert["timeframe"] else "")]
+    if alert["indicator"]:
+        lines.append(f"Indicator: {alert['indicator']}")
+    if alert["note"]:
+        lines.append(str(alert["note"]))
+    lines.append("From your TradingView alert, not a SignalRank signal. Not sent to subscribers.")
+    from observability.owner_alerts import send_owner_alert
 
-    # 2. Log the incoming webhook (named fields only, length-capped)
-    logger.info(
-        "[tradingview] webhook received ticker=%r action=%r",
-        str(payload.get("ticker", ""))[:32], str(payload.get("action", ""))[:16],
+    delivered = await asyncio.to_thread(
+        send_owner_alert, "tradingview_alert",
+        {k: alert[k] for k in ("ticker", "action", "timeframe", "price", "indicator")},
+        "\n".join(lines), ttl_seconds=60,
     )
-    
-    # 3. Extract signal data
-    symbol = payload.get("ticker", "")
-    action = payload.get("action", "").upper()
-    price = payload.get("price", 0)
-    timeframe = payload.get("timeframe", "1h")
-    indicator = payload.get("indicator", "unknown")
-    
-    if not symbol or not action:
-        return {"status": "invalid_payload", "message": "Missing ticker or action"}
-    
-    # 4. Determine asset class
-    from data.fetcher import get_asset_type
-    asset_class = get_asset_type(symbol)
-    
-    # 5. Hydrate with macro context (news, VIX, DXY) if Gemini is available
-    hydrated_payload = {
-        "signal": {
-            "ticker": symbol,
-            "action": action,
-            "indicator": indicator,
-            "timeframe": timeframe,
-            "entry": price,
-        },
-        "macro_context": {},
-        "technical_stats": {},
-    }
-    
-    # Try to get cached macro data
-    try:
-        from core.redis_cache import cache_get
-        cached_news = await cache_get("macro:vix_level")
-        cached_dxy = await cache_get("macro:dxy_trend")
-        if cached_news or cached_dxy:
-            hydrated_payload["macro_context"] = {
-                "vix_level": cached_news,
-                "dxy_trend": cached_dxy,
-            }
-    except Exception:
-        pass  # Cache miss is OK
-    
-    # 6. Send to Gemini for signal ranking (if available)
-    gemini_result = None
-    try:
-        from engine.ranking import analyze_signal_for_tradingview
-        gemini_result = await analyze_signal_for_tradingview(hydrated_payload)
-    except Exception as e:
-        logger.warning("[tradingview] Gemini ranking failed: %s", e)
-    
-    # 7. Process the signal
-    if gemini_result:
-        score = gemini_result.get("score", 0)
-        verdict = gemini_result.get("verdict", "REJECT")
-        
-        logger.info(
-            "[tradingview] Signal processed: ticker=%s action=%s score=%s verdict=%s",
-            symbol, action, score, verdict
-        )
-        
-        # Send high-quality signals to Telegram
-        if score > 75 and verdict in ("RANK_A", "RANK_B"):
-            try:
-                from signalrank_telegram.bot import send_signal_alert
-                await send_signal_alert(
-                    ticker=symbol,
-                    action=action,
-                    score=score,
-                    verdict=verdict,
-                    reason=gemini_result.get("reasoning", ""),
-                )
-            except Exception as e:
-                logger.warning("[tradingview] Telegram notification failed: %s", e)
-        
-        return {
-            "status": "processed",
-            "score": score,
-            "verdict": verdict,
-            "reasoning": gemini_result.get("reasoning", ""),
-        }
-    
-    # Fallback: basic signal processing if Gemini not available
-    return {
-        "status": "received",
-        "ticker": symbol,
-        "action": action,
-        "asset_class": asset_class,
-    }
+    return {"status": "accepted", "delivered": int(delivered or 0)}
 
 
 @app.get("/webhook/tradingview_status")

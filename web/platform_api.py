@@ -7513,6 +7513,9 @@ async def create_organization_invitation(
     expires_at = datetime.utcnow() + timedelta(days=7)
     async with get_session() as session:
         role = await _organization_role(session, organization_id, int(user["id"]))
+        if not role:
+            # Non-members get the same answer as for a missing organisation (pentest 22 Dec 2026).
+            raise HTTPException(status_code=404, detail="Organization not found")
         if role not in {"owner", "administrator"}:
             raise HTTPException(status_code=403, detail="Organization administrator required")
         await session.execute(
