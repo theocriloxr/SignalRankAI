@@ -44,4 +44,6 @@ def test_every_delete_statement_is_bounded_by_id(monkeypatch):
     import inspect
 
     src = inspect.getsource(sm.run_learning_history_retention_once)
+    src = inspect.getsource(sm)
     assert src.count("AND id < CAST(:max_id AS BIGINT)") == 3
+    assert src.count("AND id < CAST(:hi AS BIGINT)") == 3

@@ -1,5 +1,5 @@
 {
-  "file_count": 2887,
+  "file_count": 2888,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -4843,11 +4843,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 229,
+      "line_count": 297,
       "path": "db/storage_maintenance.py",
       "reason": "production/build source",
-      "sha256": "12e27076dc1b17c4f630d3c747f495f03096552b3601776c8ddfb88136bbf839",
-      "size_bytes": 8944
+      "sha256": "c7b6c780367087e3759497a9d5f0364d7d6990c60e6ac9544ee563e46a0a23bb",
+      "size_bytes": 11583
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14702,7 +14702,7 @@
       "line_count": 17253,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "544beb186c83c5b5b8f7bc4332cb83e97b51aab69b2683c81bedd707a1cd152f",
+      "sha256": "7f72cb4e64c1139fa66111c9a9655031f11e269b218e53fb7a45b313317d4c73",
       "size_bytes": 502539
     },
     {
@@ -21331,11 +21331,19 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 47,
+      "line_count": 49,
       "path": "tests/test_retention_pk_bound_20261102.py",
       "reason": "automated test evidence",
-      "sha256": "352fb8941d13664d1c8ce18a9ddd9fcfa0132d8363a305cd66784d822331db10",
-      "size_bytes": 1184
+      "sha256": "12ce45ad36c03682690dcfa43a46bc905721e41c32ac5aa13323724b7fcfeb66",
+      "size_bytes": 1274
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 179,
+      "path": "tests/test_retention_windows_20261224.py",
+      "reason": "automated test evidence",
+      "sha256": "7da3853db9824998218485d27ba28100f6a3231a5f819d52d98623768371b9c5",
+      "size_bytes": 6214
     },
     {
       "disposition": "TEST_ONLY",
@@ -23112,6 +23120,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 891,
     "PRESERVE_BEHAVIOUR": 1464,
-    "TEST_ONLY": 531
+    "TEST_ONLY": 532
   }
 }
