@@ -7,6 +7,7 @@ identity instead of maintaining parallel user stores.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -1516,7 +1517,19 @@ async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> 
         engine_cycle = {"status": "unavailable", "error": f"{type(exc).__name__}: {exc}"}
 
     kill = await redis_state.get_killswitch()
+    # 24 Dec 2026: the full /readyz detail (signal funnel, ML gates, rejection reasons) for a
+    # signed-in owner, so diagnosis does not depend on server access or READYZ_DETAIL_TOKEN.
+    readiness: dict[str, Any] | None = None
+    try:
+        import sys
+
+        front = sys.modules.get("railway_main")
+        if front is not None and hasattr(front, "_readyz_endpoint"):
+            readiness = await asyncio.wait_for(front._readyz_endpoint(Response()), timeout=25.0)
+    except Exception as exc:
+        readiness = {"status": "unavailable", "error": type(exc).__name__}
     return {
+        "readiness": readiness,
         "authority": authority,
         "environment": environment,
         "database": {"ok": db_ok, "error": db_error},

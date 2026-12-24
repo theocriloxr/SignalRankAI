@@ -14702,7 +14702,7 @@
       "line_count": 17253,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "e3aa69711ab6ee810e6d0ce8d26165244d593e55382edfef25ed8fd277dd4a0d",
+      "sha256": "544beb186c83c5b5b8f7bc4332cb83e97b51aab69b2683c81bedd707a1cd152f",
       "size_bytes": 502539
     },
     {
@@ -21723,11 +21723,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 258,
+      "line_count": 284,
       "path": "tests/test_social_login_20261222.py",
       "reason": "automated test evidence",
-      "sha256": "807f7e2969734d8d8cb7bc0da175f46913b2e9996bd5a40ad3c596fe9dd2bd0d",
-      "size_bytes": 13442
+      "sha256": "a30d1999af392d4cea80ed9391a62240f5869c7421d972932991124fd3d658bf",
+      "size_bytes": 14524
     },
     {
       "disposition": "TEST_ONLY",
@@ -22883,11 +22883,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 7886,
+      "line_count": 7899,
       "path": "web/platform_api.py",
       "reason": "production/build source",
-      "sha256": "bf9742b1d6c97ff4ce14fa9fa0f3c480c6857e6d5e377ff5ba3f69e6e5900d37",
-      "size_bytes": 333179
+      "sha256": "7b4078d7fd8b70857293e54b24181d3cafe9f7138260ff8564b3d4558057b0c1",
+      "size_bytes": 333804
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",

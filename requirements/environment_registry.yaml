@@ -1336,7 +1336,7 @@
         "services/platform/identity.py:177",
         "services/platform/identity.py:435",
         "services/platform/identity.py:557",
-        "web/platform_api.py:856"
+        "web/platform_api.py:857"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -1358,7 +1358,7 @@
       "name": "APP_ALLOWED_HOSTS",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:829"
+        "web/platform_api.py:830"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1427,7 +1427,7 @@
         "signalrank_telegram/platform_parity_commands.py:23",
         "signalrank_telegram/workspace_commands.py:40",
         "web/app.py:162",
-        "web/platform_api.py:801"
+        "web/platform_api.py:802"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1439,8 +1439,8 @@
       "name": "APP_COOKIE_DOMAIN",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:846",
-        "web/platform_api.py:875"
+        "web/platform_api.py:847",
+        "web/platform_api.py:876"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1452,7 +1452,7 @@
       "name": "APP_COOKIE_SECURE",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:841"
+        "web/platform_api.py:842"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1592,7 +1592,7 @@
       "read_locations": [
         "services/platform/identity.py:434",
         "services/platform/identity.py:533",
-        "web/platform_api.py:854"
+        "web/platform_api.py:855"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -2173,7 +2173,7 @@
       "name": "BINANCE_REQUIRE_IP_BINDING",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:5761"
+        "web/platform_api.py:5774"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2304,8 +2304,8 @@
       "read_locations": [
         "signalrank_telegram/commands.py:4777",
         "signalrank_telegram/commands.py:8325",
-        "web/platform_api.py:4032",
-        "web/platform_api.py:4118"
+        "web/platform_api.py:4045",
+        "web/platform_api.py:4131"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2623,7 +2623,7 @@
       "production_example_default": null,
       "read_locations": [
         "services/broker_verification.py:78",
-        "web/platform_api.py:5746"
+        "web/platform_api.py:5759"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5932,7 +5932,7 @@
       "name": "EXECUTION_TERMS_VERSION",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:6963"
+        "web/platform_api.py:6976"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6292,7 +6292,7 @@
       "production_example_default": null,
       "read_locations": [
         "signalrank_telegram/owner_commands.py:457",
-        "web/platform_api.py:2319"
+        "web/platform_api.py:2332"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6692,7 +6692,7 @@
       "production_example_default": null,
       "read_locations": [
         "web/app.py:612",
-        "web/platform_api.py:1387"
+        "web/platform_api.py:1388"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6702,7 +6702,7 @@
       "name": "GIT_COMMIT",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:1388"
+        "web/platform_api.py:1389"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7721,10 +7721,10 @@
         "railway_main.py:587",
         "railway_main.py:624",
         "services/broker_connections.py:206",
-        "web/platform_api.py:5810",
-        "web/platform_api.py:5846",
-        "web/platform_api.py:5915",
-        "web/platform_api.py:6923",
+        "web/platform_api.py:5823",
+        "web/platform_api.py:5859",
+        "web/platform_api.py:5928",
+        "web/platform_api.py:6936",
         "worker/worker.py:374"
       ],
       "required_by_code": true,
@@ -7835,10 +7835,10 @@
         "services/broker_connections.py:206",
         "signalrank_telegram/admin_commands.py:254",
         "signalrank_telegram/commands.py:2817",
-        "web/platform_api.py:5810",
-        "web/platform_api.py:5846",
-        "web/platform_api.py:5915",
-        "web/platform_api.py:6923",
+        "web/platform_api.py:5823",
+        "web/platform_api.py:5859",
+        "web/platform_api.py:5928",
+        "web/platform_api.py:6936",
         "worker/worker.py:374"
       ],
       "required_by_code": true,
@@ -8648,7 +8648,7 @@
         "signalrank_telegram/admin_commands.py:113",
         "signalrank_telegram/bot.py:10179",
         "signalrank_telegram/commands.py:863",
-        "web/platform_api.py:2212",
+        "web/platform_api.py:2225",
         "worker/ai_feedback.py:151"
       ],
       "required_by_code": true,
@@ -11334,7 +11334,7 @@
       "read_locations": [
         "payments/checkout.py:98",
         "payments/paystack.py:12",
-        "web/platform_api.py:7319"
+        "web/platform_api.py:7332"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11503,7 +11503,7 @@
         "services/subscription_cancellation.py:25",
         "web/app.py:1091",
         "web/app.py:1126",
-        "web/platform_api.py:7315"
+        "web/platform_api.py:7328"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -12687,7 +12687,7 @@
         "signalrank_telegram/bot.py:2721",
         "signalrank_telegram/bot.py:2747",
         "web/app.py:61",
-        "web/platform_api.py:1389"
+        "web/platform_api.py:1390"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12698,7 +12698,7 @@
       "production_example_default": null,
       "read_locations": [
         "web/app.py:612",
-        "web/platform_api.py:1387"
+        "web/platform_api.py:1388"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12720,7 +12720,7 @@
         "railway_main.py:3430",
         "services/account_policies.py:674",
         "web/app.py:611",
-        "web/platform_api.py:1388"
+        "web/platform_api.py:1389"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12754,8 +12754,8 @@
         "railway_main.py:1318",
         "railway_main.py:421",
         "railway_main.py:591",
-        "web/platform_api.py:801",
-        "web/platform_api.py:809"
+        "web/platform_api.py:802",
+        "web/platform_api.py:810"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13031,7 +13031,7 @@
         "db/pg_features.py:3347",
         "db/pg_features.py:3481",
         "db/pg_features.py:3685",
-        "web/platform_api.py:4034"
+        "web/platform_api.py:4047"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13044,7 +13044,7 @@
         "db/pg_features.py:3348",
         "db/pg_features.py:3482",
         "db/pg_features.py:3686",
-        "web/platform_api.py:4045"
+        "web/platform_api.py:4058"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13056,7 +13056,7 @@
       "read_locations": [
         "db/pg_features.py:3907",
         "signalrank_telegram/commands.py:8393",
-        "web/platform_api.py:4048"
+        "web/platform_api.py:4061"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13070,7 +13070,7 @@
         "db/pg_features.py:3721",
         "db/pg_features.py:3908",
         "signalrank_telegram/commands.py:8395",
-        "web/platform_api.py:4050"
+        "web/platform_api.py:4063"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13082,7 +13082,7 @@
       "read_locations": [
         "db/pg_features.py:3934",
         "signalrank_telegram/commands.py:8394",
-        "web/platform_api.py:4049"
+        "web/platform_api.py:4062"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14385,7 +14385,7 @@
       "name": "SENSITIVE_ACTION_RECENT_AUTH_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:953"
+        "web/platform_api.py:954"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14563,7 +14563,7 @@
       "production_example_default": null,
       "read_locations": [
         "core/client_ip.py:57",
-        "web/platform_api.py:1573"
+        "web/platform_api.py:1586"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -14598,7 +14598,7 @@
       "read_locations": [
         "core/env.py:154",
         "railway_main.py:1566",
-        "web/platform_api.py:1389"
+        "web/platform_api.py:1390"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14948,7 +14948,7 @@
       "production_example_default": "10",
       "read_locations": [
         "signalrank_telegram/commands.py:6850",
-        "web/platform_api.py:5375"
+        "web/platform_api.py:5388"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14963,7 +14963,7 @@
       "production_example_default": "2000",
       "read_locations": [
         "signalrank_telegram/commands.py:6884",
-        "web/platform_api.py:5414"
+        "web/platform_api.py:5427"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15155,7 +15155,7 @@
       "production_example_default": null,
       "read_locations": [
         "web/app.py:163",
-        "web/platform_api.py:809"
+        "web/platform_api.py:810"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15579,9 +15579,9 @@
         "services/dead_letter_queue.py:287",
         "services/waitlist_jobs.py:28",
         "services/weekly_scorecard.py:129",
-        "web/platform_api.py:2744",
-        "web/platform_api.py:2776",
-        "web/platform_api.py:4123",
+        "web/platform_api.py:2757",
+        "web/platform_api.py:2789",
+        "web/platform_api.py:4136",
         "worker/market_monitor.py:165",
         "worker/worker.py:1384"
       ],
@@ -15593,8 +15593,8 @@
       "name": "TELEGRAM_BOT_USERNAME",
       "production_example_default": null,
       "read_locations": [
-        "web/platform_api.py:4032",
-        "web/platform_api.py:4118"
+        "web/platform_api.py:4045",
+        "web/platform_api.py:4131"
       ],
       "required_by_code": true,
       "sensitive": false

@@ -256,3 +256,29 @@ def test_full_google_flow_on_postgres(monkeypatch, google):
         # 7. Google says the email is NOT verified: it can't claim an existing account.
         res = run(client, sub=f"other-{tag}", email=victim, verified=False)
         assert res.headers["location"].endswith("oauth_error=email_in_use")
+
+
+def test_owner_diagnostics_include_full_readiness(monkeypatch):
+    """24 Dec 2026: owners can read the readyz detail from the signed-in diagnostics page."""
+    import sys
+    import types
+
+    import pytest as _pytest
+    from fastapi import HTTPException
+
+    import web.platform_api as api
+
+    fake = types.ModuleType("railway_main")
+
+    async def _readyz_endpoint(response):
+        return {"status": "ready", "checks": {"signal_funnel": {"ok": True, "by_class": {"crypto": {"issued": 0}}}}}
+
+    fake._readyz_endpoint = _readyz_endpoint
+    monkeypatch.setitem(sys.modules, "railway_main", fake)
+    monkeypatch.setattr(api, "_platform_operator_authority", lambda user: "OWNER")
+    out = asyncio.run(api.operator_diagnostics(user={"id": 1}))
+    assert out["readiness"]["checks"]["signal_funnel"]["by_class"]["crypto"]["issued"] == 0
+    monkeypatch.setattr(api, "_platform_operator_authority", lambda user: None)
+    with _pytest.raises(HTTPException) as refused:
+        asyncio.run(api.operator_diagnostics(user={"id": 2}))
+    assert refused.value.status_code == 403
