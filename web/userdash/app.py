@@ -4,22 +4,19 @@ The previous implementation accepted an arbitrary integer user ID as a login.
 That is an IDOR/account-takeover vulnerability and is intentionally removed.
 All users must authenticate through the unified FastAPI platform application.
 """
+
 from __future__ import annotations
 
 import os
-from flask import Flask, abort, redirect
+from flask import Flask, redirect
 
 app = Flask(__name__)
 
 
 def _platform_url() -> str:
-    base = str(
-        os.getenv("RAILWAY_PUBLIC_DOMAIN")
-        or os.getenv("APP_BASE_URL")
-        or os.getenv("STAGING_APP_BASE_URL")
-        or os.getenv("WEBHOOK_BASE_URL")
-        or "/app"
-    ).rstrip("/")
+    from core.app_url import public_app_base_url
+
+    base = (public_app_base_url() or "/app").rstrip("/")
     if base != "/app" and not base.startswith(("http://", "https://")):
         base = f"https://{base}"
     return base if base.endswith("/app") else f"{base}/app"

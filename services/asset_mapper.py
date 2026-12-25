@@ -14,6 +14,7 @@ Usage:
 
     asset_class  = classify_asset("BTCUSDT")        # -> "crypto"
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -227,20 +228,44 @@ _INDEX_MAP: Dict[str, Dict[str, str]] = {
 
 # Additional registry-backed instruments that previously drifted into the US
 # equity default or had no deterministic provider mapping.
-_INDEX_MAP.update({
-    "JP225": {"yfinance": "^N225", "polygon": None, "twelvedata": "N225", "mt5": "JP225"},
-    "FRA40": {"yfinance": "^FCHI", "polygon": None, "twelvedata": "CAC", "mt5": "FRA40"},
-    "EU50": {"yfinance": "^STOXX50E", "polygon": None, "twelvedata": "STOXX50E", "mt5": "EU50"},
-    "AUS200": {"yfinance": "^AXJO", "polygon": None, "twelvedata": "ASX200", "mt5": "AUS200"},
-    "HK50": {"yfinance": "^HSI", "polygon": None, "twelvedata": "HSI", "mt5": "HK50"},
-})
-_COMMODITY_MAP.update({
-    "WTI": {"yfinance": "CL=F", "polygon": None, "twelvedata": "WTI/USD", "mt5": "USOIL"},
-    "BRENT": {"yfinance": "BZ=F", "polygon": None, "twelvedata": "XBR/USD", "mt5": "UKOIL"},
-})
-_CRYPTO_MAP.update({
-    "XAUTUSDT": {"binance": "XAUTUSDT", "coingecko": "tether-gold", "yfinance": "XAUT-USD", "polygon": None, "twelvedata": "XAUT/USD", "mt5": "XAUTUSD"},
-})
+_INDEX_MAP.update(
+    {
+        "JP225": {"yfinance": "^N225", "polygon": None, "twelvedata": "N225", "mt5": "JP225"},
+        "US2000": {"yfinance": "^RUT", "polygon": None, "twelvedata": "RUT", "mt5": "US2000"},
+        "FRA40": {"yfinance": "^FCHI", "polygon": None, "twelvedata": "CAC", "mt5": "FRA40"},
+        "EU50": {"yfinance": "^STOXX50E", "polygon": None, "twelvedata": "STOXX50E", "mt5": "EU50"},
+        "AUS200": {"yfinance": "^AXJO", "polygon": None, "twelvedata": "ASX200", "mt5": "AUS200"},
+        "HK50": {"yfinance": "^HSI", "polygon": None, "twelvedata": "HSI", "mt5": "HK50"},
+        "NTH25": {"yfinance": "^AEX", "polygon": None, "twelvedata": "AEX", "mt5": "NTH25"},
+        "SWI20": {"yfinance": "^SSMI", "polygon": None, "twelvedata": "SMI", "mt5": "SWI20"},
+    }
+)
+_STOCK_MAP.update(
+    {
+        sym: {"yfinance": yf, "polygon": None, "twelvedata": sym, "mt5": sym}
+        for sym, yf in (("ADS", "ADS.DE"), ("BAYN", "BAYN.DE"), ("BMW", "BMW.DE"), ("MBG", "MBG.DE"),
+                        ("VOW3", "VOW3.DE"), ("MC", "MC.PA"))
+    }
+)
+_COMMODITY_MAP.update(
+    {
+        "WTI": {"yfinance": "CL=F", "polygon": None, "twelvedata": "WTI/USD", "mt5": "USOIL"},
+        "BRENT": {"yfinance": "BZ=F", "polygon": None, "twelvedata": "XBR/USD", "mt5": "UKOIL"},
+        "XPTUSD": {"yfinance": "PL=F", "polygon": "C:XPTUSD", "twelvedata": "XPT/USD", "mt5": "XPTUSD"},
+    }
+)
+_CRYPTO_MAP.update(
+    {
+        "XAUTUSDT": {
+            "binance": "XAUTUSDT",
+            "coingecko": "tether-gold",
+            "yfinance": "XAUT-USD",
+            "polygon": None,
+            "twelvedata": "XAUT/USD",
+            "mt5": "XAUTUSD",
+        },
+    }
+)
 
 # Combined lookup: canonical -> providers
 _ALL_MAPS: Dict[str, Dict[str, str]] = {}
@@ -299,6 +324,20 @@ def classify_asset(symbol: str) -> str:
     return resolve_asset_spec(symbol).asset_class
 
 
+# 26 Nov 2026: OANDA v20 CFD instruments (free practice API, real-time with tick times). Free
+# Yahoo index data is delayed 15 min and CME futures 10 min, so the 15-30 s final-send age
+# limit refused every index, oil and gold quote.
+_OANDA_CFD = {
+    "GER40": "DE30_EUR", "GER30": "DE30_EUR", "UK100": "UK100_GBP", "US30": "US30_USD",
+    "US500": "SPX500_USD", "NAS100": "NAS100_USD", "US100": "NAS100_USD", "US2000": "US2000_USD",
+    "JP225": "JP225_USD", "HK50": "HK33_HKD", "EU50": "EU50_EUR", "FRA40": "FR40_EUR",
+    "AUS200": "AU200_AUD", "NTH25": "NL25_EUR", "SWI20": "CH20_CHF",
+    "WTI": "WTICO_USD", "USOUSD": "WTICO_USD", "USOIL": "WTICO_USD", "BRENT": "BCO_USD", "UKOUSD": "BCO_USD",
+    "NATGAS": "NATGAS_USD", "XAUUSD": "XAU_USD", "XAGUSD": "XAG_USD", "XPTUSD": "XPT_USD",
+    "COPPER": "XCU_USD",
+}
+
+
 def map_symbol(symbol: str, provider: str) -> Optional[str]:
     """Map a canonical symbol to the provider-specific format.
 
@@ -343,9 +382,11 @@ def map_symbol(symbol: str, provider: str) -> Optional[str]:
         return s
     if p == "oanda":
         cls = classify_asset(s)
-        if cls == "forex" and len(s) == 6:
+        if s in _OANDA_CFD:
+            return _OANDA_CFD[s]
+        if cls in {"forex", "commodity"} and len(s) == 6:
             return f"{s[:3]}_{s[3:]}"
-        return s
+        return None if cls in {"index", "stock"} else s
     if p == "fmp":
         cls = classify_asset(s)
         if cls == "forex":
@@ -442,7 +483,6 @@ def get_instrument_spec(symbol: str) -> InstrumentSpec:
         final_quote_kinds=final_quote_kinds,
         provider_symbols=get_all_providers_for_asset(spec.canonical_symbol),
     )
-
 
 
 __all__ = [

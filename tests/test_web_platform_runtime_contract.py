@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_JS = (ROOT / "web/platform_app/app.js").read_text(encoding="utf-8")
 APP_HTML = (ROOT / "web/platform_app/index.html").read_text(encoding="utf-8")
 API = (ROOT / "web/platform_api.py").read_text(encoding="utf-8")
+FEEDBACK_SERVICE = (ROOT / "services/platform/signal_feedback.py").read_text(encoding="utf-8")
 
 
 def test_multi_element_dom_operations_use_query_selector_all_helper():
@@ -122,10 +123,12 @@ def test_signal_feedback_is_delivery_scoped_and_canonical():
         API.index('@router.get("/live-price")')
     ]
     assert '_assert_command(user, "feedback")' in section
-    assert "signal_deliveries" in section
-    assert "sent_ok=TRUE" in section
-    assert "record_user_event" in section
-    assert '"source": "web"' in section
+    # The delivery scope and ledger write live in the service Telegram also uses.
+    assert "record_signal_feedback(" in section
+    assert 'source="web"' in section
+    assert "signal_deliveries" in FEEDBACK_SERVICE
+    assert "sent_ok=TRUE" in FEEDBACK_SERVICE
+    assert "record_user_event" in FEEDBACK_SERVICE
     assert "/feedback" in APP_JS
     assert 'id="signalFeedbackForm"' in APP_JS
     assert "wrong_outcome" in APP_JS
@@ -168,9 +171,10 @@ def test_feedback_accepts_either_authorized_signal_receipt():
         API.index('@router.post("/signals/{signal_id}/feedback"'):
         API.index('@router.get("/live-price")')
     ]
-    assert "signal_deliveries" in section
-    assert "notification_events" in section
-    assert "record_user_event" in section
+    assert "record_signal_feedback(" in section
+    assert "signal_deliveries" in FEEDBACK_SERVICE
+    assert "notification_events" in FEEDBACK_SERVICE
+    assert "record_user_event" in FEEDBACK_SERVICE
 
 
 
@@ -202,7 +206,7 @@ def test_web_execution_settings_resolve_saved_provider_before_live_validation():
     ]
     assert "effective_provider" in section
     assert "current.execution_provider" in section
-    assert 'effective_provider != "bybit"' in section
+    assert 'effective_provider not in {\"bybit\", \"binance\"}' in section
 
 
 
@@ -275,9 +279,27 @@ def test_web_delivery_priority_matches_authoritative_telegram_receipts():
     assert 'label="platform.web_signal_fanout.snapshot"' in fanout
     assert 'label="platform.web_signal_fanout.persist"' in fanout
 
-def test_web_health_probe_counts_rows_instead_of_returning_signal_id() -> None:
+def test_web_liveness_is_process_only_and_readiness_checks_dependencies() -> None:
     app = (ROOT / "web/app.py").read_text(encoding="utf-8")
-    assert "select(func.count()).select_from(Signal)" in app
-    assert "active_signals = int(result.scalar_one() or 0)" in app
-    assert "select(Signal.signal_id)" not in app[app.index("async def health()"):app.index('@app.get("/metrics"')]
+    health = app[app.index('@app.get("/health"'):app.index('@app.get("/ready"')]
+    ready = app[app.index('@app.get("/ready"'):app.index('@app.get("/version"')]
+    assert "get_session(" not in health
+    assert "cache_stats(" not in health
+    assert 'label="web.readiness"' in ready
+    assert "select(1)" in ready
+    assert "state.ping()" in ready
+    assert "status_code=503" in ready
+
+
+def test_web_signal_fanout_materializes_orm_rows_before_session_rollback() -> None:
+    fanout = (ROOT / "services/platform/signal_delivery.py").read_text(encoding="utf-8")
+    snapshot = fanout[
+        fanout.index("async def _snapshot_candidates"):
+        fanout.index("async def deliver_recent_web_signals")
+    ]
+    materialize = snapshot.index("signal_payloads = [_signal_payload(signal) for signal in signal_rows]")
+    rollback = snapshot.index("await session.rollback()")
+    returned = snapshot.index("return signal_payloads, users")
+    assert materialize < rollback < returned
+    assert "return [_signal_payload(signal) for signal in signal_rows]" not in snapshot
 

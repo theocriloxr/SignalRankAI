@@ -1,11 +1,9 @@
 from __future__ import annotations
-from utils.timeutils import now_utc_naive
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from uuid import uuid4
-import json
 import os
 import threading
 
@@ -113,7 +111,7 @@ class SignalController:
         Returns one representative signal per (asset, timeframe) pair, with the winning direction.
         """
         grouped: Dict[Tuple[str, str], List[Signal]] = {}
-        for s in (signals or []):
+        for s in signals or []:
             asset = str(s.get("asset") or s.get("symbol") or "").upper().strip()
             tf = str(s.get("timeframe") or "").lower().strip()
             direction = str(s.get("direction") or "").lower().strip()
@@ -130,9 +128,9 @@ class SignalController:
                 w = sig.get("weight")
                 if w is None:
                     w = 1.0
-                
+
                 base_conf = float(conf or 0.0) * float(w or 1.0)
-                
+
                 # Apply ML probability as a multiplier if available
                 ml_prob = sig.get("ml_probability")
                 if ml_prob is not None:
@@ -144,7 +142,7 @@ class SignalController:
                         base_conf = base_conf * ml_factor
                     except Exception:
                         pass
-                
+
                 return base_conf
             except Exception:
                 return 0.0
@@ -201,9 +199,7 @@ class SignalController:
                     ):
                         return winner, f"{provider}_ok:{confidence:.2f}"
                     return None, f"{provider}_ambiguous:{confidence:.2f}"
-                return None, str(
-                    (result or {}).get("error") if isinstance(result, dict) else "ai_unavailable"
-                )
+                return None, str((result or {}).get("error") if isinstance(result, dict) else "ai_unavailable")
             except Exception as exc:
                 self.audit_logger.debug(
                     "provider_neutral_inline failed asset=%s tf=%s error=%s",
@@ -271,8 +267,14 @@ class SignalController:
 
             # Add contributor metadata for debugging/analysis
             try:
-                best["contributors"] = [str(s.get("strategy_name") or s.get("strategy") or "").strip() for s in winning if (s.get("strategy_name") or s.get("strategy"))]
-                best["contributor_groups"] = [str(s.get("strategy_group") or "").strip().lower() for s in winning if s.get("strategy_group")]
+                best["contributors"] = [
+                    str(s.get("strategy_name") or s.get("strategy") or "").strip()
+                    for s in winning
+                    if (s.get("strategy_name") or s.get("strategy"))
+                ]
+                best["contributor_groups"] = [
+                    str(s.get("strategy_group") or "").strip().lower() for s in winning if s.get("strategy_group")
+                ]
                 best["direction_score_long"] = float(long_sum)
                 best["direction_score_short"] = float(short_sum)
                 best["num_strategies"] = len(winning)
@@ -284,13 +286,13 @@ class SignalController:
                         best["winning_avg_ml_prob"] = sum(winning_ml_probs) / len(winning_ml_probs)
                 best["ai_inline_reason"] = str(gemini_reason)
                 best["ai_inline_provider"] = (
-                    "openai" if str(gemini_reason).startswith("openai_")
-                    else "gemini" if str(gemini_reason) == "ok" or str(gemini_reason).startswith("gemini_")
+                    "openai"
+                    if str(gemini_reason).startswith("openai_")
+                    else "gemini"
+                    if str(gemini_reason) == "ok" or str(gemini_reason).startswith("gemini_")
                     else "local"
                 )
-                best["ai_inline_used"] = bool(
-                    str(gemini_reason) == "ok" or str(gemini_reason).startswith("openai_ok")
-                )
+                best["ai_inline_used"] = bool(str(gemini_reason) == "ok" or str(gemini_reason).startswith("openai_ok"))
                 # Compatibility aliases.
                 best["gemini_inline_reason"] = str(gemini_reason)
                 best["gemini_inline_used"] = bool(str(gemini_reason) == "ok")
@@ -391,60 +393,32 @@ class SignalController:
             return False
         s = self._normalize_signal(signal)
         key = (str(s.get("asset")), str(s.get("timeframe")), str(s.get("direction")))
-        # Optional correlation avoidance: don't emit if correlates too highly
-        try:
-            if os.getenv("ENABLE_CORRELATION_CHECK", "false").lower() in ("1", "true", "yes"):
-                try:
-                    from core.redis_state import state
-                    from engine.risk_manager import CorrelationManager
-                    from utils.async_runner import run_sync
-                    from data.market_data import fetch_market_data
+        # When enabled, unavailable exposure or market evidence blocks admission.
+        if os.getenv("ENABLE_CORRELATION_CHECK", "false").lower() in ("1", "true", "yes"):
+            try:
+                from core.redis_state import state
+                from engine.risk import check_correlation_gate, correlation_positions
+                from utils.async_runner import run_sync
+                from data.market_data import fetch_market_data_cached
 
-                    new_asset = str(s.get("asset") or "").upper().strip()
-                    tf = str(s.get("timeframe") or "").lower().strip()
-
-                    active = state.get_active_trades_sync() or {}
-                    existing_pairs = []
-                    for payload in (active or {}).values():
-                        try:
-                            asset = str(payload.get("symbol") or payload.get("asset") or payload.get("symbol") or "").upper().strip()
-                            if asset and asset != new_asset:
-                                existing_pairs.append(asset)
-                        except Exception:
-                            continue
-
-                    if existing_pairs:
-                        # Fetch recent market data for new and existing pairs in a thread
-                        def _fetch():
-                            return fetch_market_data(new_asset, [tf])
-
-                        data = run_sync(_fetch)
-                        # Build returns_data mapping symbol -> ndarray of pct returns
-                        returns_data = {}
-                        try:
-                            import numpy as np
-                            for asset in [new_asset] + existing_pairs:
-                                md = run_sync(lambda a=asset: fetch_market_data(a, [tf]))
-                                indicators = md.get(tf, {}).get("indicators") if md else None
-                                candles = md.get(tf, {}).get("candles") if md else None
-                                if candles and isinstance(candles, list) and len(candles) >= 5:
-                                    closes = [float(c.get("close") or c[4]) for c in candles if c]
-                                    if len(closes) >= 3:
-                                        rets = np.diff(closes) / closes[:-1]
-                                        returns_data[asset] = rets
-                        except Exception:
-                            returns_data = {}
-
-                        cm = CorrelationManager()
-                        ok, reason = cm.can_add_correlated_position(new_asset, existing_pairs, returns_data=returns_data)
-                        if not ok:
-                            self.audit_logger.info("Correlation block: %s -> %s", new_asset, reason)
-                            return False
-                except Exception:
-                    # On error, be permissive
-                    pass
-        except Exception:
-            pass
+                new_asset = str(s.get("asset") or "").upper().strip()
+                tf = str(s.get("timeframe") or "").lower().strip()
+                existing_pairs = correlation_positions(state.get_active_trades_sync(require_complete=True))
+                candles_by_asset = {}
+                if existing_pairs:
+                    for asset in sorted({new_asset, *existing_pairs}):
+                        md = run_sync(fetch_market_data_cached(asset, [tf]), timeout=20.0)
+                        candles_by_asset[asset] = md.get(tf, {}).get("candles", [])
+                ok, reason = check_correlation_gate(
+                    new_asset, existing_pairs, candles_by_asset,
+                    max_correlation=float(os.getenv("MAX_PORTFOLIO_CORRELATION", "0.7")),
+                )
+                if not ok:
+                    self.audit_logger.info("Correlation block: %s -> %s", new_asset, reason)
+                    return False
+            except Exception:
+                self.audit_logger.warning("Correlation evidence unavailable; emission blocked")
+                return False
 
         return key not in self._cycle_seen
 
@@ -538,52 +512,85 @@ class SignalController:
                     needs_atr = False
 
             if needs_atr and asset:
-                from utils.async_runner import run_sync
-                from data.market_data import fetch_market_data
-                from engine.advanced_exit_manager import AdvancedExitManager
-
-                def _fetch():
-                    return fetch_market_data(asset, [tf])
-
-                try:
-                    md = run_sync(_fetch)
-                    tfdata = md.get(tf, {}) if md else {}
-                    indicators = tfdata.get("indicators") if tfdata else {}
-                    candles = tfdata.get("candles") if tfdata else None
-                    atr = None
-                    if indicators and isinstance(indicators, dict):
-                        # Prefer absolute ATR if provided
-                        atr = indicators.get("atr") or indicators.get("ATR") or indicators.get("atr_14")
-                    if atr is None and candles and isinstance(candles, list):
-                        # Fallback: approx ATR from highs/lows
-                        highs = [float(c.get("high") or (c[2] if isinstance(c, list) and len(c) > 2 else 0)) for c in candles]
-                        lows = [float(c.get("low") or (c[3] if isinstance(c, list) and len(c) > 3 else 0)) for c in candles]
-                        closes = [float(c.get("close") or (c[4] if isinstance(c, list) and len(c) > 4 else 0)) for c in candles]
-                        if len(highs) >= 5:
-                            import numpy as _np
-                            trs = []
-                            for i in range(1, len(closes)):
-                                tr = max(highs[i] - lows[i], abs(highs[i] - closes[i-1]), abs(lows[i] - closes[i-1]))
-                                trs.append(tr)
-                            if trs:
-                                atr = float(_np.mean(trs))
-
-                    if atr and entry_val is not None:
-                        adm = AdvancedExitManager()
-                        entry_f = float(entry_val)
-                        recent_low = min([float(c.get("low") or 0) for c in candles]) if candles else entry_f * 0.995
-                        recent_high = max([float(c.get("high") or 0) for c in candles]) if candles else entry_f * 1.005
-                        stops = adm.calculate_smart_stops(entry_f, float(atr), out.get("direction") or "long", entry_f, recent_low, recent_high, recent_low, recent_high)
-                        out["stop_loss"] = stops.get("stop_loss")
-                        # set take_profit list using tp1,tp2,tp3
-                        out["take_profit"] = [stops.get("tp1"), stops.get("tp2"), stops.get("tp3")]
-                        out["rr_ratio"] = stops.get("rr_tp1") or out.get("rr_ratio")
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                repaired = self._atr_repair_levels(out, asset, tf, min_sl_pct)
+                if repaired:
+                    out.update(repaired)
+                    self.audit_logger.info(
+                        "[atr_stop_repair] asset=%s tf=%s direction=%s entry=%s stop %s -> %s",
+                        asset, tf, out.get("direction"), out.get("entry"),
+                        repaired["atr_stop_repair"]["original_stop_loss"], repaired["stop_loss"],
+                    )
+        except Exception as exc:
+            self.audit_logger.debug("[atr_stop_repair] skipped: %s", type(exc).__name__)
 
         return out
+
+    def _atr_repair_levels(self, signal: Signal, asset: str, tf: str, min_sl_pct: float) -> Optional[Dict[str, Any]]:
+        """Rebuild a missing or degenerate stop and its targets from ATR.
+
+        Owner decision, 3 Nov 2026. This repair never ran before: it imported a
+        function that does not exist (data.market_data.fetch_market_data) and
+        passed a plain function to run_sync, so candidates with SL == entry
+        (ATR Breakout, e.g. 11.005/11.005, 342 rejections a day on LINKUSDT 1d)
+        reached validation unchanged and were rejected there.
+
+        - Called only when the stop is missing or closer than MIN_SL_PCT.
+        - Repairs only when the stop is missing, on the wrong side, or closer
+          than SIGNAL_ATR_REPAIR_MIN_ATR_FRACTION (0.25) of the asset's own
+          ATR(14); a tight but normal stop (FX, short timeframes) is kept.
+        - Levels follow AdvancedExitManager's rule on the real ATR (no 0.5 %
+          floor, which would widen FX stops to tens of pips): stop at the
+          tighter of recent structure +/- 0.5 ATR and 2 ATR; targets 2/3/5 ATR.
+        - The original levels are kept on the signal for audit.
+        SIGNAL_ATR_STOP_REPAIR_ENABLED=0 switches it off.
+        """
+        if str(os.getenv("SIGNAL_ATR_STOP_REPAIR_ENABLED", "1")).strip().lower() in {"0", "false", "no", "off"}:
+            return None
+        direction = str(signal.get("direction") or "").lower().strip()
+        if direction not in {"long", "short"}:
+            return None
+        try:
+            entry_f = float(signal.get("entry"))
+        except (TypeError, ValueError):
+            return None
+        if not (entry_f > 0):
+            return None
+
+        from data.market_data import fetch_market_data_cached
+        from utils.async_runner import run_sync
+
+        try:
+            timeout = max(1.0, float(os.getenv("SIGNAL_ATR_REPAIR_TIMEOUT_SECONDS", "10") or 10))
+        except ValueError:
+            timeout = 10.0
+        md = run_sync(fetch_market_data_cached(asset, [tf]), timeout=timeout) or {}
+        tfdata = md.get(tf) or {}
+        from core import atr_levels as levels
+
+        highs, lows, closes = levels.ohlc(tfdata.get("candles") or [])
+        atr = levels.atr(highs, lows, closes)
+        if atr is None:
+            return None
+        raw_stop = signal.get("stop_loss")
+        if raw_stop is not None and not levels.stop_is_degenerate(direction, entry_f, raw_stop, atr):
+            return None  # tight but normal for this asset
+        rebuilt = levels.atr_levels(direction, entry_f, highs, lows, atr)
+        if rebuilt is None:
+            return None
+        stop, targets = rebuilt
+        risk = abs(entry_f - stop)
+        return {
+            "stop_loss": stop,
+            "take_profit": targets,
+            "rr_ratio": abs(targets[0] - entry_f) / risk,
+            "atr_stop_repaired": True,
+            "atr_stop_repair": {
+                "original_stop_loss": raw_stop,
+                "original_take_profit": signal.get("take_profit"),
+                "atr": round(float(atr), 10),
+                "timeframe": tf,
+            },
+        }
 
     def _dedupe(self, signals: List[Signal]) -> List[Signal]:
         seen: Set[Tuple[str, str, str]] = set()

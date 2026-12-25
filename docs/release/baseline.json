@@ -1,0 +1,471 @@
+{
+  "repository": "theocriloxr/SignalRankAI",
+  "primary_branch": "main",
+  "integration_branch": "fix/stage1-canonical-reconciliation-20261014",
+  "code_baseline": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+  "baseline_state": "STAGE1_CROSSCHAT_INTAKE_AND_ACCEPTANCE_PENDING",
+  "main_at_inspection": "98a5de18f92674c9e70ec61a802391bf984de8d6",
+  "recovery_base": "5c9df161a1c42f1d6db83539cbabe9feed18ef92",
+  "blueprint": "8e46ca7d61df16a9b2820090162479fc8b390983",
+  "legal_source": "34f8071cb7a3ac9f8f394378ea23907f0e76f092",
+  "schema_head": "0055_user_renewal_default",
+  "production_authorized": false,
+  "live_trading_authorized": false,
+  "tested_code_commit": "393f3d88d6018d01c3f04234cc9c44b23a5de8fc",
+  "local_evidence_index": "docs/release/evidence/continuation-20261018/correction-393f3d88/index.json",
+  "integration_base": "51d2f59ed2c1553841fc24dda98689ffb26a0b7a",
+  "current_stage": 1,
+  "stage_acceptance": "FAILED",
+  "stage0_forensics_checkpoint": "e01e7c41f49a3e35335b00edc2de97367aa2dade",
+  "stage0_evidence_index": "docs/release/evidence/continuation-20261022/index.json",
+  "stage0_status": "PASS_LOCAL_RAILWAY_BLOCKED_EXTERNAL",
+  "current_request": "docs/specs/20261016/recovery-request.md",
+  "current_code_checkpoint": "a23e088feafb63f00e22fb34232e44d803311aa4",
+  "current_source_index": "docs/release/crosschat_source_index.json",
+  "current_requirements_universe": "docs/release/requirements_universe.jsonl",
+  "current_intake_evidence": "docs/release/evidence/continuation-20261018/correction-393f3d88/index.json",
+  "verification_attempt_commit": "5f7ae60cbac612761640f1010df73e3b4b03ed38",
+  "verification_attempt_status": "LOCAL_CORRECTION_VERIFIED_RELEASE_NO_GO",
+  "latest_tested_code_commit": "393f3d88d6018d01c3f04234cc9c44b23a5de8fc",
+  "latest_full_suite": {
+    "passed": 4080,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "result": "PASS",
+    "scope": "Owned local tests only; external release gates remain open"
+  },
+  "followup_source_changes": {
+    "status": "VERIFIED_LOCAL",
+    "changes": [
+      "immutable local attempts and launch-failure receipts",
+      "HTML entity escaping for complete static parsing"
+    ]
+  },
+  "continuation_20261024": {
+    "branch": "feat/frontend-rebuild-and-stage1-hardening",
+    "base": "393f3d88",
+    "stage_acceptance": "FAILED",
+    "production_authorized": false,
+    "live_trading_authorized": false,
+    "live_observation": {
+      "deployed_git_sha": "9865a3d1bcee632bfd9347e50d5de34d355225d9",
+      "deployed_alembic_revision": "0053_research_market_inputs",
+      "readyz": "503 degraded: engine_runtime heartbeat absent",
+      "login_route": "404"
+    },
+    "python_suite_on_branch": {
+      "commit": "e9b2b368b2cb96827030186f83ff6365a7f59df0",
+      "passed": 4098,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 1,
+      "result": "PASS",
+      "scope": "Local macOS, PostgreSQL 16.2 owned test database; not CI, staging or production"
+    },
+    "frontend_checks": "tsc, eslint, next build and node tests pass locally",
+    "audit": "docs/release/INDEPENDENT_ACCEPTANCE_AUDIT_20261024.md"
+  },
+  "continuation_20261027": {
+    "branch": "feat/frontend-rebuild-and-stage1-hardening",
+    "base": "5f848d96",
+    "code_commit": "bd2574213a89f61015b4f28d253e942d50b552bb",
+    "stage_acceptance": "FAILED",
+    "production_authorized": false,
+    "live_trading_authorized": false,
+    "change": "CX-OBS-03 partial: /version falls back to the code's Alembic head for schema_head",
+    "tests": "tests/test_version_schema_head_20261027.py: 3 passed (local Windows, Python 3.13.7; not CI, staging or production)",
+    "promotion": "requested without PROMOTE_TO_PRODUCTION or plan prerequisites; not executed",
+    "python_suite_on_branch": {
+      "commit": "920ca054",
+      "passed": 3950,
+      "failed": 1,
+      "skipped": 161,
+      "result": "FAIL (environmental: alembic only in user site-packages, excluded by python -I)",
+      "scope": "Local Windows 11, Python 3.13.7, no PostgreSQL; not CI, staging or production"
+    }
+  },
+  "continuation_20261028": {
+    "branch": "feat/frontend-rebuild-and-stage1-hardening",
+    "base": "920ca054",
+    "stage_acceptance": "FAILED",
+    "production_authorized": false,
+    "live_trading_authorized": false,
+    "python_suite_on_branch": {
+      "commit": "eaa11d9d",
+      "passed": 4138,
+      "failed": 4,
+      "skipped": 0,
+      "result": "FAIL (V7 freshness before regeneration; environmental isolated-metadata; two POSIX-only tzset cases fixed in 4d8d596d)",
+      "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0055; not CI, staging or production"
+    },
+    "frontend_checks": "tsc, eslint, next build and 108 node tests pass on Next.js 16.4.2; npm audit 0 vulnerabilities",
+    "dependency_security": "Next.js 16.4.2, zod 4.6.7, aiohttp 3.14.5, certifi 2026.10.19, OpenTelemetry 1.45.1/0.66b1, Pillow 13.0.0",
+    "migration_rehearsal": "docs/release/evidence/continuation-20261027/migration_rehearsal_0053_0055.json",
+    "python_suite_with_upgraded_dependencies": {
+      "commit": "fa223df4",
+      "passed": 4145,
+      "failed": 1,
+      "skipped": 2,
+      "result": "FAIL (one 15 s subprocess deadline under cold imports; passes on re-run)",
+      "scope": "Local Windows 11, Python 3.12 venv from requirements.lock, owned PostgreSQL 17; not CI, staging or production"
+    },
+    "production_engine_observation": {
+      "source": "Railway read-only logs and environment status, 2026-10-28",
+      "engine_service": "striking-optimism",
+      "last_pipeline_log": "2026-10-22T08:08:30Z",
+      "postgres_redeployed": "2026-10-22T08:07:47Z",
+      "railway_state": "Online, 1 replica, 0 failures",
+      "deployed_sha": "9865a3d1",
+      "pr_202_deployed": false
+    },
+    "third_pass": {
+      "commits": "8495d912..42f212a2",
+      "schema_head": "0056_ai_usage_ledger",
+      "python_suite": "Full Python suite at `42f212a2` (Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to `0056`, `SIGNALRANK_POSTGRES_INTEGRATION_REQUIRED=1`): **4,250 passed, 2 failed, 2 skipped**. Failures: V7 governance freshness (artifacts regenerated in the following commit) and the environmental `release_provenance[isolated_metadata]` case (`alembic` only in user site-packages, excluded by `python -I`).",
+      "expectancy_lockout": "EXPECTANCY_HARD_BLOCK_ENABLED with 0 delivered outcomes in 30 days refuses every crypto candidate; owner decision required",
+      "backtest": "harness added; real-data run blocked: market-data hosts unreachable from this machine"
+    },
+    "expectancy_shadow": {
+      "commits": "136290b8..698a0191",
+      "schema_head": "0062_candidate_shadow_index",
+      "flags": {
+        "EXPECTANCY_SHADOW_RECORDING_ENABLED": "default on",
+        "EXPECTANCY_SHADOW_BOOTSTRAP_ENABLED": "default off",
+        "EXPECTANCY_HARD_BLOCK_ENABLED": "unchanged (on in production)"
+      },
+      "qualification": "n >= 2 x EXPECTANCY_MIN_SAMPLE and lower 95% bound minus 0.05 R >= EXPECTANCY_MIN",
+      "python_suite": "Full Python suite at `698a0191` (Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to `0057`, `SIGNALRANK_POSTGRES_INTEGRATION_REQUIRED=1`): **4,258 passed, 2 failed, 2 skipped**; failures are V7 governance freshness (regenerated next) and the environmental `release_provenance[isolated_metadata]` case."
+    }
+  },
+  "continuation_20261029": {
+    "branch": "feat/frontend-rebuild-and-stage1-hardening",
+    "commits": "b0bf1c78..82c35b66",
+    "production_authorized": false,
+    "live_trading_authorized": false,
+    "deployed": false,
+    "engine_db_call_timeouts": {
+      "setting": "ENGINE_DB_CALL_TIMEOUT_SECONDS (default 10, clamped 1-120)",
+      "previously_unbounded_calls": 5,
+      "corrects": "28 Oct docs said thirteen"
+    },
+    "owner_alerts": {
+      "events": [
+        "engine_stalled",
+        "engine_silent",
+        "queue_age",
+        "provider_outage"
+      ],
+      "settings": {
+        "OWNER_ALERTS_ENABLED": "default on",
+        "OWNER_ALERTS_INTERVAL_SECONDS": 120,
+        "OWNER_ALERT_ENGINE_SILENT_SECONDS": 900,
+        "OWNER_ALERT_QUEUE_AGE_SECONDS": 300
+      },
+      "telegram_delivery_exercised": false
+    },
+    "owner_web_screens": [
+      "scoped kill switches",
+      "account merge review",
+      "AI spend"
+    ],
+    "python_suite_on_branch": {
+      "commit": "82c35b66",
+      "passed": 4273,
+      "failed": 1,
+      "skipped": 2,
+      "result": "FAIL (environmental isolated-metadata case only)",
+      "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+    },
+    "frontend_checks": {
+      "transport_tests": 71,
+      "presentation_tests": 38,
+      "tsc": "clean",
+      "eslint": "clean"
+    },
+    "local_stack_verification": "Owned PostgreSQL 17 test cluster, synthetic owner; not CI, staging or production",
+    "telegram_workspace": {
+      "commits": "5b2ef71a..f591ceca",
+      "commands": {
+        "/watchlist": "FREE",
+        "/journal": "FREE"
+      },
+      "shared_services": [
+        "services/platform/watchlists.py",
+        "services/platform/journal.py"
+      ],
+      "private_chat_only": true,
+      "web_watchlist_controls": [
+        "remove instrument",
+        "delete list (second click)",
+        "symbols shown"
+      ],
+      "telegram_delivery_exercised": false,
+      "python_suite_on_branch": {
+        "commit": "f591ceca",
+        "passed": 4282,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "threat_model_and_accessibility": {
+      "commits": "6360f648..28c0c39e",
+      "threat_model": "docs/security/THREAT_MODEL.md section 12 (TM-28..TM-41)",
+      "security_fixes": [
+        "webhook delivery pinned to the validated address",
+        "per-account failed sign-in limit",
+        "per-account sign-in-link and reset email cap",
+        "account bot commands private-chat only"
+      ],
+      "dependency_audit": {
+        "pip_audit_requirements_lock": "0 known vulnerabilities, 135 packages",
+        "npm_audit_production": "0 known vulnerabilities",
+        "date": "2026-10-29"
+      },
+      "accessibility": {
+        "tool": "axe-core via Playwright Chromium + 320 px keyboard/reflow checks",
+        "pages": 40,
+        "runs_before": 140,
+        "runs_failing_before": 128,
+        "runs_after": 200,
+        "runs_failing_after": 0,
+        "evidence": "docs/release/evidence/continuation-20261029/a11y_audit.json"
+      },
+      "python_suite_on_branch": {
+        "commit": "28c0c39e",
+        "passed": 4299,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "client_address_trust": {
+      "commits": "57e56058..bf067ce2",
+      "resolver": "core/client_ip.py: signed proxy address, then X-Real-IP on Railway, then socket peer",
+      "evidence_for_trusted_header": "Railway public networking specs (X-Real-IP set by the edge); domain resolves to Railway edge",
+      "observed_in_production": false,
+      "owner_check": "GET /api/v1/platform/operator/request-identity",
+      "python_suite_on_branch": {
+        "commit": "bf067ce2",
+        "passed": 4313,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "owner_telegram_menu": {
+      "commits": "767e6e95..2f892415",
+      "menu_sizes": {
+        "FREE": 40,
+        "PREMIUM": 63,
+        "VIP": 68,
+        "ADMIN": 98,
+        "OWNER": 98
+      },
+      "operator_commands_in_owner_menu": "55 of 55",
+      "python_suite_on_branch": {
+        "commit": "2f892415",
+        "passed": 4319,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "backtest_execution_realism": {
+      "commits": "a062edd9..516b2023",
+      "default_cost_model": {
+        "taker_fee_bps": 5.0,
+        "maker_fee_bps": 2.0,
+        "spread_bps": 2.0,
+        "slippage_bps": 3.0,
+        "funding_bps_per_8h": 0.0
+      },
+      "real_data_backtest_run": false,
+      "python_suite_on_branch": {
+        "commit": "516b2023",
+        "passed": 4327,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    }
+  },
+  "continuation_20261030": {
+    "economic_calendar": {
+      "commits": "d6949b09..c27ced4d",
+      "bugs_fixed": [
+        "sync gate failed open in executor threads",
+        "fallback cached in Redis for an hour",
+        "sync worker never stored events (key and timezone)",
+        "post-release events dropped from caches",
+        "EUR/USD-style symbols not recognised"
+      ],
+      "gate_policy_when_calendar_unavailable": "fail-open: owner decision 30 Oct 2026, locked by tests/test_owner_decisions_20261030.py",
+      "python_suite_on_branch": {
+        "commit": "c27ced4d",
+        "passed": 4337,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "prop_dashboard": {
+      "commits": "9734fd2b..f89697eb",
+      "read_fix": "five broker-account reads raised DetachedInstanceError on PostgreSQL; fixed",
+      "objectives_display_only": true,
+      "firm_rules_invented": false,
+      "python_suite_on_branch": {
+        "commit": "f89697eb",
+        "passed": 4354,
+        "failed": 1,
+        "skipped": 2,
+        "result": "FAIL (environmental isolated-metadata case only)",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    },
+    "codebase_db_audit": {
+      "commits": [
+        "71224344",
+        "3b90fa7d"
+      ],
+      "python_files_scanned": 770,
+      "lines_scanned": 227508,
+      "evidence": "docs/release/evidence/continuation-20261030/codebase_db_audit.json",
+      "engine_signal_delivery_regression": "fixed; branch-only since 2 Oct, origin/main unaffected",
+      "left_for_owner_decision": [
+        "smart_exit_guard_job (fix would enable automatic broker close orders)",
+        "PUT /execution-settings live MetaTrader switch starves its account lookup (fix would let users enable live broker mode)"
+      ],
+      "python_suite_on_branch": {
+        "commit": "71224344",
+        "passed": 4367,
+        "failed": 2,
+        "skipped": 2,
+        "result": "FAIL (V7 governance freshness, regenerated next; environmental isolated-metadata case)",
+        "follow_up_commit": "3b90fa7d verified with 18 targeted PostgreSQL tests and 164 related tests",
+        "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+      }
+    }
+  },
+  "continuation_20261101": {
+    "commits": [
+      "028fc0c3",
+      "43aa34e8"
+    ],
+    "evidence": "docs/release/evidence/continuation-20261101/coverage_gaps_closed.json",
+    "engine_cycle_on_local_postgres": "one EMA Trend signal generated, stored and delivered with Telegram proof (network edges replaced)",
+    "run_sync": {
+      "reviewed": 117,
+      "bounded_now": 55,
+      "bounded_inside": 51,
+      "by_design": 6,
+      "owner_decision": 5
+    },
+    "bybit_signature_fix": true,
+    "production_observation": {
+      "git_sha": "376fe90b",
+      "git_branch": "feat/frontend-rebuild-and-stage1-hardening",
+      "host": "self-hosted (Caddy/uvicorn), Railway service offline",
+      "pushes_held": "commits after 376fe90b pending owner confirmation"
+    },
+    "python_suite_on_branch": {
+      "commit": "43aa34e8",
+      "passed": 4385,
+      "failed": 3,
+      "skipped": 2,
+      "result": "FAIL (V7 freshness, regenerated next; environmental isolated-metadata; source-text test updated to the bounded call)",
+      "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+    }
+  },
+  "continuation_20261102": {
+    "commits": [
+      "e68eab8f",
+      "f117be00",
+      "cb2be103",
+      "78cca12b",
+      "6bfc285b",
+      "6c357aa5"
+    ],
+    "owner_push_approval": "Yes, push and watch",
+    "setup_evidence_filter": {
+      "rule": "wilson_lower_bound(tp1_or_better) > 1/(1 + tp1_close_fraction * rr_tp1)",
+      "confidence_env": "SEGMENT_EVIDENCE_CONFIDENCE (default 0.95)",
+      "lookback_days": 60,
+      "shadow_dedupe": "one row per asset x timeframe x strategy x direction x bar",
+      "production_replay_read_only": {
+        "allowed": {
+          "setups": 34614,
+          "tp1_rate": 0.419,
+          "r_floor": 0.023
+        },
+        "blocked": {
+          "setups": 70567,
+          "tp1_rate": 0.312,
+          "r_floor": -0.376
+        }
+      }
+    },
+    "ml_gate_mode_default": "advisory (below-threshold signals are paper-only; live execution disabled)",
+    "python_suite_on_branch": {
+      "commit": "78cca12b",
+      "passed": 4506,
+      "failed": 1,
+      "skipped": 2,
+      "result": "FAIL (1 environmental: isolated python -I cannot import the user-site alembic; same as 43aa34e8)",
+      "scope": "Local Windows 11, Python 3.13.7, owned PostgreSQL 17 migrated from empty to 0057; not CI, staging or production"
+    },
+    "frontend": "tsc, eslint, test:transport, test:presentation exit 0",
+    "production_observation": {
+      "git_sha": "6c357aa5",
+      "readyz": 200,
+      "segment_snapshot_segments": 92,
+      "first_10_minutes": {
+        "ml_advisory_passed": 174,
+        "issued": 0,
+        "top_rejection": "production_quality:quality_score < 82 (hand-set floor, owner decision)"
+      },
+      "db_command_timeout_production": 15,
+      "hourly_window_max_seconds": 4.0,
+      "hourly_windows_total_seconds": 139
+    },
+    "score_floor_mode": {
+      "env": "QUALITY_SCORE_GATE_MODE",
+      "default": "advisory",
+      "requires": "SEGMENT_QUARANTINE_ENABLED",
+      "live_execution": "floor kept; score_floor_advisory signals refused",
+      "evidence": "docs/release/evidence/continuation-20261102/score_floor_test.json",
+      "python_suite": {
+        "passed": 4509,
+        "failed": 4,
+        "result": "first run; then the two production-quality tests were pinned to QUALITY_SCORE_GATE_MODE=enforce and extended to the advisory default (12 pass), governance regenerated; 1 environmental isolated-metadata failure remains"
+      }
+    }
+  },
+  "continuation_20261103_evening": {
+    "parent": "f7fd8a17",
+    "advisory_delivery": "ML-advisory and below-tier-floor signals delivered to every tier marked PAPER ONLY while QUALITY_SCORE_GATE_MODE=advisory; refused for live execution",
+    "undelivered_signals_explained": [
+      "6c39bd86 HYPEUSDT 1h short 62.8",
+      "b0f857a4 BTCUSDT 5m long 65.0"
+    ],
+    "volatility_levels": "core/atr_levels.py shared by ATR Breakout, BB Width, Keltner and the engine repair",
+    "index_provider_attempts": "providers mapped to None for an asset are skipped before the attempt budget",
+    "server_env_proposed": {
+      "INDEX_MARKET_DATA_PROVIDERS": "yfinance,twelvedata,polygon",
+      "INDEX_TIMEFRAMES": "5m,15m,1h,4h,1d"
+    },
+    "python_suite": {
+      "passed": "4565",
+      "failed": "1",
+      "result": "the 1 failure is environmental: isolated python -I cannot import the user-site alembic",
+      "scope": "Windows 11, Python 3.13.7, PostgreSQL 17 migrated empty to 0058; not CI, staging or production"
+    }
+  }
+}

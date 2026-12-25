@@ -309,6 +309,8 @@ async def test_yahoo_previous_close_payload_is_typed_as_analysis_only(monkeypatc
         },
     )
     monkeypatch.setattr(requests, "get", lambda *_args, **_kwargs: response)
+    # The yfinance 1m path goes to the network first; keep this test on the REST payload.
+    monkeypatch.setattr(prices, "_yfinance_last_bar", lambda *_a, **_k: None)
     prices._price_breakers.clear()
 
     quote = await prices._fetch_yahoo_quote("META")
