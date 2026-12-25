@@ -3283,6 +3283,131 @@ async def signal_live_candles(
     }
 
 
+_REPLAY_DEFAULT_HORIZON = {"1m": 120, "5m": 78, "15m": 64, "30m": 48, "1h": 48, "4h": 42, "1d": 20}
+_REPLAY_POOL_BARS = 20_000
+
+
+@router.get("/signals/{signal_id}/replay")
+async def signal_replay(
+    signal_id: str,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Replay a delivered signal's plan against its market's own past bars ("time machine").
+
+    Informational only: how often, in 10,000 seeded replays built from stored bars
+    that closed before the signal, the target came first, the stop came first or
+    neither by the signal's expiry; plus the real record of the same distances.
+    It never changes the signal, its gates or any order.
+    """
+    from engine.trade_replay import ReplayRefused, replay_trade
+
+    ref = str(signal_id or "").strip()
+    if not ref or len(ref) > 64:
+        raise HTTPException(status_code=422, detail="Invalid signal reference")
+    async with get_session(label="platform.signal_replay", timeout_seconds=15.0) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT s.signal_id,s.asset,s.timeframe,s.direction,s.entry,s.stop_loss,s.take_profit,"
+                    "s.created_at,s.expires_at FROM signals s "
+                    "WHERE s.signal_id=:sid AND (EXISTS(SELECT 1 FROM signal_deliveries d WHERE d.signal_id=s.signal_id "
+                    "AND d.user_id=:uid AND d.sent_ok=TRUE) OR EXISTS(SELECT 1 FROM notification_events ne "
+                    "WHERE ne.user_id=:uid AND ne.event_type='signal' AND ne.channel_data->>'signal_id'=s.signal_id)) "
+                    "LIMIT 1"
+                ),
+                {"uid": int(user["id"]), "sid": ref},
+            )
+        ).mappings().first()
+        if not row:
+            raise HTTPException(status_code=404, detail="Signal not found in your delivery history")
+        timeframe = str(row.get("timeframe") or "").lower()
+        timeframe = {"24h": "1d", "1day": "1d", "60m": "1h"}.get(timeframe, timeframe)
+        bar_ms = _CHART_TF_MS.get(timeframe)
+        created = row.get("created_at")
+        if not bar_ms or created is None:
+            return {"available": False, "reason": "timeframe_unsupported"}
+        created = created if created.tzinfo else created.replace(tzinfo=timezone.utc)
+        start_ms = int(created.timestamp() * 1000)
+        candles = list((
+            await session.execute(
+                text(
+                    "SELECT open_time_ms,open,high,low,close FROM market_candles "
+                    "WHERE symbol=:s AND timeframe=:tf AND open_time_ms<:b "
+                    "ORDER BY open_time_ms DESC LIMIT :n"
+                ),
+                {"s": str(row.get("asset") or "").upper(), "tf": timeframe, "b": start_ms, "n": _REPLAY_POOL_BARS},
+            )
+        ).all())
+        await session.rollback()
+    candles.reverse()
+    expires = row.get("expires_at")
+    horizon = _REPLAY_DEFAULT_HORIZON.get(timeframe, 48)
+    if expires is not None:
+        expires = expires if expires.tzinfo else expires.replace(tzinfo=timezone.utc)
+        horizon = max(1, int((expires - created).total_seconds() * 1000 // bar_ms))
+    targets = _signal_targets_for_presentation(row.get("take_profit"))
+    target = targets[0] if targets else None
+    try:
+        result = await asyncio.to_thread(
+            replay_trade, candles, bar_ms=bar_ms, direction=str(row.get("direction") or ""),
+            entry=float(row["entry"]), stop=float(row["stop_loss"]), target=float(target),
+            start_ms=start_ms, horizon_bars=horizon,
+        )
+    except ReplayRefused as exc:
+        return {"available": False, "reason": str(exc)}
+    except (TypeError, ValueError, KeyError):
+        return {"available": False, "reason": "the signal has no usable entry, stop and first target"}
+    return {"available": True, "signal_id": ref, "asset": row.get("asset"), "timeframe": timeframe, **result}
+
+
+class PositionSizeRequest(BaseModel):
+    account_size: float = Field(gt=0, le=1e12)
+    entry: float | None = Field(default=None, gt=0)
+    stop: float | None = Field(default=None, gt=0)
+    risk_pct: float | None = Field(default=None, gt=0, le=5)
+    atr: float | None = Field(default=None, gt=0)
+    atr_multiplier: float = Field(default=2.0, gt=0, le=10)
+    direction: str | None = Field(default=None, pattern=r"^(?i:long|short|buy|sell)$")
+    win_rate: float | None = Field(default=None, gt=0, lt=1)
+    avg_win: float | None = Field(default=None, gt=0)
+    avg_loss: float | None = Field(default=None, gt=0)
+    fractional: bool = False
+    precision: int = Field(default=4, ge=0, le=8)
+    value_per_point: float = Field(default=1.0, gt=0)
+    max_position_pct: float | None = Field(default=None, gt=0, le=100)
+    max_class_pct: float | None = Field(default=None, gt=0, le=100)
+    current_class_exposure_pct: float = Field(default=0.0, ge=0, le=1000)
+    open_risk_pct: float = Field(default=0.0, ge=0, le=1000)
+
+
+@router.post("/tools/position-size")
+async def position_size_tool(
+    payload: PositionSizeRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Risk-based size for one trade (fixed fractional, ATR or half Kelly). Arithmetic only: no order."""
+    from engine.position_sizer import SizingError, size_position
+
+    try:
+        return size_position(**payload.model_dump())
+    except SizingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/news/{symbol}")
+async def company_news_route(
+    symbol: str,
+    hours: int = Query(72, ge=1, le=720),
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """SEC 8-K filings and tagged headlines for one US stock. Headlines are leads, not facts."""
+    from services.filings_monitor import company_news
+
+    if not re.fullmatch(r"[A-Za-z][A-Za-z.\-]{0,9}", symbol or ""):
+        raise HTTPException(status_code=422, detail="Invalid ticker")
+    return await company_news(symbol, hours=hours)
+
+
 @router.post("/signals/{signal_id}/execute")
 async def execute_signal_from_platform(
     signal_id: str,

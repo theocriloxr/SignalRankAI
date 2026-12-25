@@ -826,6 +826,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/signals/{signal_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signal Replay */
+        get: operations["signal_replay_api_v1_platform_signals__signal_id__replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tools/position-size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Position Size Tool */
+        post: operations["position_size_tool_api_v1_platform_tools_position_size_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/news/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company News Route */
+        get: operations["company_news_route_api_v1_platform_news__symbol__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/signals/{signal_id}/candles": {
         parameters: {
             query?: never;
@@ -4041,6 +4092,43 @@ export interface components {
             /** Device Id */
             device_id?: string | null;
         };
+        /** PositionSizeRequest */
+        PositionSizeRequest: {
+            /** Account Size */
+            account_size: number;
+            /** Entry */
+            entry?: number | null;
+            /** Stop */
+            stop?: number | null;
+            /** Risk Pct */
+            risk_pct?: number | null;
+            /** Atr */
+            atr?: number | null;
+            /** Atr Multiplier @default 2 */
+            atr_multiplier?: number;
+            /** Direction */
+            direction?: string | null;
+            /** Win Rate */
+            win_rate?: number | null;
+            /** Avg Win */
+            avg_win?: number | null;
+            /** Avg Loss */
+            avg_loss?: number | null;
+            /** Fractional @default false */
+            fractional?: boolean;
+            /** Precision @default 4 */
+            precision?: number;
+            /** Value Per Point @default 1 */
+            value_per_point?: number;
+            /** Max Position Pct */
+            max_position_pct?: number | null;
+            /** Max Class Pct */
+            max_class_pct?: number | null;
+            /** Current Class Exposure Pct @default 0 */
+            current_class_exposure_pct?: number;
+            /** Open Risk Pct @default 0 */
+            open_risk_pct?: number;
+        };
         /** TradeIdeaRequest */
         TradeIdeaRequest: {
             /** Asset */
@@ -5696,6 +5784,109 @@ export interface operations {
             header?: never;
             path: {
                 signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signal_replay_api_v1_platform_signals__signal_id__replay_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    position_size_tool_api_v1_platform_tools_position_size_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionSizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    company_news_route_api_v1_platform_news__symbol__get: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                symbol: string;
             };
             cookie?: never;
         };

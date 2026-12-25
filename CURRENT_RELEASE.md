@@ -118,6 +118,15 @@ The current release candidate also includes:
   "sign out everywhere" failed on PostgreSQL (500, nothing revoked); Telegram delivered stock, index and commodity signals to FREE users (plan is crypto and FX); the public track record rebuilt for ~15 s on a visitor's request and concurrent cold requests each rebuilt it; `/analytics/events` returned 500 on a non-object body; optional alert emails had no link to turn them off; invalid escape sequences in the Paystack welcome message.
 - Test coverage: about 220 real-PostgreSQL platform tests had been skipped in local runs (no isolated `DATABASE_URL`); they now run in QA and two stale tests were corrected.
 
+### 24-25 Dec 2026 (no schema change)
+
+- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged.
+- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %).
+- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, "Replay this signal" on the signal page). Advisory only; no gate, size or order uses it.
+- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only.
+- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts.
+- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty).
+
 ## Certification boundary
 
 This release candidate is **not** production/live-money certified until all

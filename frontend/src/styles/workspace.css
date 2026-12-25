@@ -304,3 +304,7 @@ html:has(.ws-drawer[open]) { overflow: hidden; } /* no scrolling behind the open
 .tc-suggestion h3 { margin: 0; font-size: var(--text-md, 1rem); }
 .tc-suggestion ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: var(--text-sm); }
 .tc-sub { font-size: var(--text-lg); margin-top: var(--space-4); }
+
+/* 25 Dec 2026: trade replays and position size on Check a trade */
+.tc-replay h3 { margin: 0 0 var(--space-2); }
+.tc-replay-verdict { font-weight: 600; margin: var(--space-2) 0 0; }

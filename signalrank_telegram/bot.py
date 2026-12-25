@@ -6591,6 +6591,9 @@ def run_bot() -> None:
     application.add_handler(CommandHandler("track_record", _audit_handler("track_record", track_record_command)))
     from signalrank_telegram.platform_parity_commands import check_trade_command, my_ideas_command
     application.add_handler(CommandHandler("check_trade", _audit_handler("check_trade", check_trade_command)))
+    from signalrank_telegram.platform_parity_commands import news_command, size_command
+    application.add_handler(CommandHandler("size", _audit_handler("size", size_command)))
+    application.add_handler(CommandHandler("news", _audit_handler("news", news_command)))
     application.add_handler(CommandHandler("my_ideas", _audit_handler("my_ideas", my_ideas_command)))
     from signalrank_telegram.learning_commands import lessons_command, why_command
     application.add_handler(CommandHandler("lessons", _audit_handler("lessons", lessons_command)))

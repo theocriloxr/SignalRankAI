@@ -471,6 +471,8 @@ COMMAND_MINIMUM_TIER: Mapping[str, Tier] = MappingProxyType(
         "faq": Tier.FREE,
         "track_record": Tier.FREE,
         "check_trade": Tier.FREE,
+        "size": Tier.FREE,
+        "news": Tier.FREE,
         "lessons": Tier.FREE,
         "why": Tier.FREE,
         "my_ideas": Tier.FREE,

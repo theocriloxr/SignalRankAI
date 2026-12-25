@@ -456,6 +456,32 @@ async def _lesson_warnings(idea: Idea, *, snapshot: Optional[dict[str, Any]] = N
         return []
 
 
+_TF_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
+          "4h": 14_400_000, "1d": 86_400_000}
+
+
+async def _replay(idea: Idea, candles: list[Any], horizon: int) -> dict[str, Any]:
+    """Seeded time-of-day replays of this plan (engine.trade_replay). Advisory: never changes the verdict."""
+    from engine.trade_replay import ReplayRefused, normalise_bars, replay_trade
+
+    bar_ms = _TF_MS.get(str(idea.timeframe or "").lower())
+    bars = normalise_bars(candles)
+    if not bar_ms or len(bars) < 2:
+        return {"available": False, "reason": "no timestamped bars for this timeframe"}
+    try:
+        result = await asyncio.to_thread(
+            replay_trade, bars, bar_ms=bar_ms, direction=idea.direction, entry=idea.entry,
+            stop=idea.stop_loss, target=idea.take_profit[0], start_ms=bars[-1].t,  # the last bar may still be forming
+            horizon_bars=horizon, replays=_env_int("IDEA_REPLAYS", 5000), min_pool=150,
+        )
+    except ReplayRefused as exc:
+        return {"available": False, "reason": str(exc)}
+    except Exception as exc:  # advice must never break the analysis
+        logger.info("[trade_ideas] replay unavailable asset=%s error=%s", idea.asset, type(exc).__name__)
+        return {"available": False, "reason": "replay unavailable"}
+    return {"available": True, **result}
+
+
 async def analyse(idea: Idea, *, candles: Optional[list[Any]] = None, session: Any = None) -> dict[str, Any]:
     """Everything the user is shown. ``candles`` may be injected (tests)."""
     from engine.order_plan import build_order_plan
@@ -530,6 +556,7 @@ async def analyse(idea: Idea, *, candles: Optional[list[Any]] = None, session: A
         n = tp1["samples"]
         prior_n = 20.0  # shrink toward 50 % when the sample is small
         probability = (tp1["wins"] + 0.5 * prior_n) / (n + prior_n)
+    replay = await _replay(idea, list(candles or []), horizon)
     cost_r = round_trip_cost_r(idea.asset, idea.entry, risk)
     if cost_r >= 0.1:
         warnings.append(f"Typical costs (spread + fees) take {cost_r:.2f}R of this trade: widen the stop or skip it.")
@@ -588,6 +615,7 @@ async def analyse(idea: Idea, *, candles: Optional[list[Any]] = None, session: A
         "historical": [{"target": i + 1, **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in h.items()}}
                        for i, h in enumerate(hit)],
         "horizon_bars": horizon,
+        "replay": replay,
         "verdict": verdict,
         "warnings": [w.lstrip("! ") for w in warnings],
         "notes": notes,
@@ -932,6 +960,14 @@ def telegram_text(result: dict[str, Any]) -> str:
         if h.get("rate") is not None:
             lines.append(f"• TP{h['target']}: {h['rate'] * 100:.0f}% of {h['samples']} similar moves "
                          f"(worst case {(h.get('lower_95') or 0) * 100:.0f}%) within {result['horizon_bars']} bars")
+    replay = result.get("replay") or {}
+    if replay.get("available"):
+        odds = replay["odds"]
+        lines.append(f"🎲 {replay['replays']:,} replays of the next {replay['horizon_bars']} bars from this market's own "
+                     f"past bars (seed {replay['seed']}): TP1 first {odds['target_first'] * 100:.1f}%, stop first "
+                     f"{odds['stop_first'] * 100:.1f}%, neither {odds['neither'] * 100:.1f}%; average {replay['average_r']:+.2f}R")
+        for line in replay.get("verdict") or []:
+            lines.append(f"   {line}")
     lines.append(f"Price now: {result['current_price']:,.6g} • R/R " + " / ".join(f"{r:.2f}" for r in result["risk_reward"]))
     for w in result["warnings"]:
         lines.append(f"⚠️ {w}")

@@ -52,6 +52,71 @@ function Suggestion({ data, onUse }: { data: Row; onUse?: (levels: Levels) => vo
   </div>;
 }
 
+/** Seeded replays of the plan from the market's own past bars (25 Dec 2026). Advisory only. */
+function Replay({ data }: { data: Row }) {
+  const r = record(data.replay);
+  if (r.available !== true) return null;
+  const odds = record(r.odds);
+  const end = record(r.end_price);
+  const hist = record(r.history);
+  const verdict = Array.isArray(r.verdict) ? (r.verdict as unknown[]).map(String) : [];
+  return <div className="ui-card tc-replay" aria-label="Replays of this trade">
+    <h3>{numberLabel(finite(r.replays))} replays of the next {display(r.horizon_bars)} bars</h3>
+    <dl className="ui-kv">
+      <div className="ui-kv-row"><dt>TP1 first</dt><dd>{pct(odds.target_first, 1)}</dd></div>
+      <div className="ui-kv-row"><dt>Stop first</dt><dd>{pct(odds.stop_first, 1)}</dd></div>
+      <div className="ui-kv-row"><dt>Neither by the end</dt><dd>{pct(odds.neither, 1)}</dd></div>
+      <div className="ui-kv-row"><dt>Price at the end (5–95%)</dt><dd>{numberLabel(finite(end.p05), 5)} – {numberLabel(finite(end.p95), 5)} (median {numberLabel(finite(end.median), 5)})</dd></div>
+      <div className="ui-kv-row"><dt>Average result</dt><dd>{numberLabel(finite(r.average_r), 2)}R</dd></div>
+      {(finite(hist.trials) ?? 0) > 0 && <div className="ui-kv-row"><dt>Same distances, every past bar at this time</dt>
+        <dd>{display(hist.trials)} cases: {display(hist.target)} target, {display(hist.stop)} stop, {display(hist.neither)} neither ({numberLabel(finite(hist.average_r), 2)}R average)</dd></div>}
+    </dl>
+    {verdict.map((line, i) => <p key={i} className={i === 0 ? "tc-replay-verdict" : "ws-aside"}>{line}</p>)}
+    <p className="ws-aside">Built from this market&rsquo;s own recent bars at the same time of day (seed {display(r.seed)}, so it can be repeated). A simulation, not a prediction.</p>
+  </div>;
+}
+
+/** Risk-based position size (25 Dec 2026): arithmetic only, nothing is ordered. */
+export function PositionSize({ entry, stop }: { entry?: string; stop?: string }) {
+  const [form, setForm] = useState({ account: "", risk: "1", entry: "", stop: "", pv: "1", fractional: false });
+  const [out, setOut] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  const set = (key: "account" | "risk" | "entry" | "stop" | "pv") => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  async function size(e: FormEvent) {
+    e.preventDefault(); setError(""); setOut(null);
+    try {
+      const r = await client.POST("/api/v1/platform/tools/position-size", { body: {
+        account_size: Number(form.account), risk_pct: Number(form.risk), entry: Number(form.entry), stop: Number(form.stop),
+        value_per_point: Number(form.pv) || 1, fractional: form.fractional, precision: form.fractional ? 2 : 0,
+      } });
+      if (r.response.ok && r.data) setOut(record(r.data));
+      else setError(display(record(r.error).detail, "Check the numbers and try again."));
+    } catch { setError("Sizing is unavailable right now. Try again shortly."); }
+  }
+  const warnings = out && Array.isArray(out.warnings) ? (out.warnings as unknown[]).map(String) : [];
+  return <form method="post" className="ui-card ui-form" onSubmit={size} aria-label="Position size">
+    <h3>Position size</h3>
+    <div className="ui-form-grid">
+      <label className="ui-field">Account balance<input className="ui-input" type="number" step="any" min="0" inputMode="decimal" required value={form.account} onChange={set("account")}/></label>
+      <label className="ui-field">Risk per trade (%)<input className="ui-input" type="number" step="any" min="0.01" max="5" inputMode="decimal" required value={form.risk} onChange={set("risk")}/></label>
+      <label className="ui-field">Entry<input className="ui-input" type="number" step="any" min="0" inputMode="decimal" required value={form.entry} onChange={set("entry")}/></label>
+      <label className="ui-field">Stop loss<input className="ui-input" type="number" step="any" min="0" inputMode="decimal" required value={form.stop} onChange={set("stop")}/></label>
+      <label className="ui-field">Value per 1.0 move per unit<input className="ui-input" type="number" step="any" min="0" inputMode="decimal" value={form.pv} onChange={set("pv")}/></label>
+      <label className="ui-field ui-check"><input type="checkbox" checked={form.fractional} onChange={e => setForm({ ...form, fractional: e.target.checked })}/> Fractional units (2 decimals)</label>
+    </div>
+    <div className="ui-actions"><button className="ui-btn ui-btn--secondary" type="submit">Size it</button>
+      {entry && stop ? <button type="button" className="ui-btn ui-btn--ghost" onClick={() => setForm({ ...form, entry, stop })}>Use the trade above</button> : null}</div>
+    {error && <p role="alert" className="ui-feedback ui-feedback--error">{error}</p>}
+    {out && <dl className="ui-kv" aria-live="polite">
+      <div className="ui-kv-row"><dt>Units</dt><dd>{numberLabel(finite(out.units), 4)}</dd></div>
+      <div className="ui-kv-row"><dt>Position value</dt><dd>{numberLabel(finite(out.position_value), 2)}</dd></div>
+      <div className="ui-kv-row"><dt>Loss if the stop is hit</dt><dd>{numberLabel(finite(out.final_risk), 2)} ({numberLabel(finite(out.final_risk_pct), 2)}%)</dd></div>
+    </dl>}
+    {warnings.length > 0 && <ul className="tc-warnings">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+    <p className="ws-aside">Always rounded down. For FX lots or contracts, set the value of a 1.0 price move for one unit (e.g. 100000 for a standard EURUSD lot). Spreads, fees and slippage can make a real loss bigger.</p>
+  </form>;
+}
+
 function Result({ data, onUse }: { data: Row; onUse?: (levels: Levels) => void }) {
   const verdict = verdicts[display(data.verdict, "unrated")] ?? verdicts.unrated;
   const hist = rows(data.historical);
@@ -83,6 +148,7 @@ function Result({ data, onUse }: { data: Row; onUse?: (levels: Levels) => void }
     {hist.length > 0 && <div className="ui-table-wrap"><table className="ui-table tc-table"><thead><tr><th>Target</th><th>R/R</th><th>Hit first</th><th>Worst case</th><th>Samples</th></tr></thead>
       <tbody>{hist.map((h, i) => <tr key={i}><th>TP{display(h.target)}</th><td>{numberLabel(rr[i], 2)}</td><td>{pct(h.rate)}</td>
         <td>{pct(h.lower_95)}</td><td>{display(h.samples)}</td></tr>)}</tbody></table></div>}
+    <Replay data={data}/>
     <Suggestion data={data} onUse={onUse}/>
     {Array.isArray(data.warnings) && data.warnings.length > 0 && <ul className="tc-warnings">
       {(data.warnings as unknown[]).map((w, i) => <li key={i}>{String(w)}</li>)}</ul>}
@@ -155,6 +221,7 @@ export function TradeCheck({ data, onChanged }: { data: Row; onChanged: () => vo
       {error && <p role="alert" className="ui-feedback ui-feedback--error">{error}</p>}
     </form>
     {result && <Result data={result} onUse={applyLevels}/>}
+    <PositionSize entry={form.entry} stop={form.stop_loss}/>
     <h2 className="tc-sub">Your checked ideas</h2>
     {finite(data.resolved) ? <p className="ws-aside">Resolved: {display(data.resolved)} · TP1 or better: {display(data.tp1_or_better)} ({pct(data.hit_rate)})</p> : null}
     {ideas.length ? <div className="ui-table-wrap"><table className="ui-table tc-table">

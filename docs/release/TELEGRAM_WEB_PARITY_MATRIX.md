@@ -21,7 +21,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | `/app/portfolio` | `/portfolio` | `/portfolio` |
 | `/app/performance` | `/performance` | `/mystats`, `/performance`, `/report`, `/stats` |
 | `/app/journal` | `/journal` | `/journal`, `/lessons` |
-| `/app/analyze` | `/trade-ideas` | `/check_trade`, `/my_ideas` |
+| `/app/analyze` | `/trade-ideas` | `/check_trade`, `/my_ideas`, `/news`, `/size` |
 | `/app/brokers` | `/broker/connections` | `/connect_broker`, `/execution`, `/mt5_link`, `/mt5_status`, `/setlot`, `/verifybroker` |
 | `/app/billing` | `/billing` | `/cancel`, `/early`, `/elite`, `/pricing`, `/tiers`, `/upgrade` |
 | `/app/support` | `/support/tickets` | `/disclaimer`, `/faq`, `/support` |
@@ -70,6 +70,8 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | `/track_record` | FREE | Analytics | — (Telegram-only) |
 | `/check_trade` | FREE | Analytics | `/app/analyze` |
 | `/my_ideas` | FREE | Analytics | `/app/analyze` |
+| `/size` | FREE | Analytics | `/app/analyze` |
+| `/news` | FREE | Analytics | `/app/analyze` |
 | `/lessons` | FREE | Analytics | `/app/journal` |
 | `/why` | FREE | Analytics | `/app/signals` |
 | `/disclaimer` | FREE | Support | `/app/support` |
@@ -251,6 +253,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | GET | `/learning/lessons` | `/lessons` |
 | GET | `/live-price` | `/liveprice` |
 | GET | `/me` | — |
+| GET | `/news/{symbol}` | `/news` |
 | GET | `/notifications` | — |
 | GET | `/notifications/preferences` | — |
 | PUT | `/notifications/preferences` | — |
@@ -311,6 +314,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | GET | `/signals/{signal_id}/candles` | `/signals`, `/signal` |
 | POST | `/signals/{signal_id}/execute` | `/signals`, `/signal` |
 | POST | `/signals/{signal_id}/feedback` | `/signals`, `/signal`, `/feedback` |
+| GET | `/signals/{signal_id}/replay` | `/signals`, `/signal` |
 | GET | `/signals/{signal_id}/review` | `/signals`, `/signal` |
 | POST | `/simulation` | — |
 | GET | `/strategy-leaderboard` | — |
@@ -318,6 +322,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/support/tickets` | `/support` |
 | GET | `/support/tickets/{ticket_id}` | `/support` |
 | POST | `/support/tickets/{ticket_id}/messages` | `/support` |
+| POST | `/tools/position-size` | — |
 | GET | `/trade-ideas` | — |
 | POST | `/trade-ideas` | — |
 | GET | `/trading-profile` | — |
@@ -331,4 +336,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 134 commands (52 without a web section), 17 web sections, 159 routes (99 without a name-matched command).
+Summary: 136 commands (52 without a web section), 17 web sections, 162 routes (100 without a name-matched command).

@@ -57,3 +57,43 @@ export function LessonsPanel() {
     </>}
   </Card>;
 }
+
+type ReplayOdds = { target_first?: number; stop_first?: number; neither?: number };
+type ReplayHistory = { trials?: number; target?: number; stop?: number; neither?: number; average_r?: number | null };
+type Replay = {
+  available?: boolean; reason?: string; replays?: number; seed?: number; horizon_bars?: number;
+  odds?: ReplayOdds; average_r?: number; history?: ReplayHistory; verdict?: string[];
+};
+
+function pct1(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : "—";
+}
+
+/** Replay a delivered signal's plan from bars that closed before it (25 Dec 2026). Loaded on request. */
+export function SignalReplay({ signalId }: { signalId: string }) {
+  const [replay, setReplay] = useState<Replay | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!signalId) return null;
+  async function run() {
+    setBusy(true);
+    try {
+      const r = await client.GET("/api/v1/platform/signals/{signal_id}/replay", { params: { path: { signal_id: signalId } } });
+      setReplay(r.response.ok && r.data ? (r.data as Replay) : { available: false, reason: "The replay is unavailable right now." });
+    } catch {
+      setReplay({ available: false, reason: "The replay is unavailable right now." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const h = replay?.history;
+  return <Card id="ws-replay" title="Replay this signal"
+    description="Thousands of seeded replays from this market's own bars that closed before the signal: how often the first target came first, the stop came first, or neither before expiry. A simulation, not a prediction.">
+    {!replay && <button type="button" className="ui-btn ui-btn--secondary" disabled={busy} onClick={() => void run()}>{busy ? "Replaying…" : "Run the replay"}</button>}
+    {replay && replay.available === false && <p>{replay.reason ?? "Not enough past bars for a fair replay."}</p>}
+    {replay?.available && <>
+      <p>{(replay.replays ?? 0).toLocaleString()} replays over {replay.horizon_bars} bars (seed {replay.seed}): TP1 first {pct1(replay.odds?.target_first)}, stop first {pct1(replay.odds?.stop_first)}, neither {pct1(replay.odds?.neither)}. Average {typeof replay.average_r === "number" ? replay.average_r.toFixed(2) : "—"}R.</p>
+      {list(replay.verdict).map((line, i) => <p key={i}>{i === 0 ? <strong>{line}</strong> : line}</p>)}
+      {h && (h.trials ?? 0) > 0 && <p>Same distances from every past bar at this time of day: {h.trials} cases, {h.target} target, {h.stop} stop, {h.neither} neither.</p>}
+    </>}
+  </Card>;
+}

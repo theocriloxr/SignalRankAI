@@ -232,3 +232,143 @@ async def my_ideas_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         lines.append(f"• {i['asset']} {side} {i['timeframe']} @ {i['entry']:g}{prob} → {state}{r}")
     lines.append(f"\n{_web_url('/app/analyze')}")
     await update.message.reply_text("\n".join(lines)[:3900])
+
+
+def _size_args(args: list[str]) -> dict[str, Any]:
+    """/size 10000 1.0850 1.0820 [1] [pv 10] [atr 0.0012 x2] -> size_position keywords."""
+    words = [a.strip().lower().rstrip("%") for a in args if a.strip()]
+    named: dict[str, str] = {}
+    plain: list[str] = []
+    i = 0
+    while i < len(words):
+        word = words[i]
+        if word in {"pv", "risk", "atr", "x", "sl", "entry", "balance", "cap"} and i + 1 < len(words):
+            named[word] = words[i + 1]
+            i += 2
+            continue
+        if word.startswith("x") and word[1:].replace(".", "", 1).isdigit():
+            named["x"] = word[1:]
+        else:
+            plain.append(word)
+        i += 1
+    keys = ["balance", "entry", "sl", "risk"] if "atr" not in named else ["balance", "entry", "risk"]
+    for key, value in zip([k for k in keys if k not in named], plain):
+        named[key] = value
+    out: dict[str, Any] = {"account_size": named.get("balance"), "entry": named.get("entry"),
+                           "value_per_point": named.get("pv", 1.0)}
+    if "atr" in named:
+        out["atr"] = named["atr"]
+        out["atr_multiplier"] = named.get("x", 2.0)
+    else:
+        out["stop"] = named.get("sl")
+    if "risk" in named:
+        out["risk_pct"] = named["risk"]
+    if "cap" in named:
+        out["max_position_pct"] = named["cap"]
+    return out
+
+
+async def size_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/size <balance> <entry> <stop> [risk %] — how big a position is for the risk you choose."""
+    if update.effective_user is None or update.message is None:
+        return
+    from engine.position_sizer import SizingError, size_position
+
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 3:
+        await update.message.reply_text(
+            "📐 Position size for the risk you choose.\n\n"
+            "/size 10000 1.0850 1.0820 1\n"
+            "balance, entry, stop loss, risk % per trade (default: your /risk setting)\n\n"
+            "Options: pv 10 (money per 1.0 price move per unit, e.g. a lot or contract multiplier), "
+            "cap 10 (largest position as % of balance), atr 0.0012 x2 (stop at 2 ATR instead of a price).\n"
+            "Whole units, always rounded down. Arithmetic only: nothing is ordered.")
+        return
+    try:
+        params = _size_args(args)
+        if params.get("risk_pct") is None:
+            params["risk_pct"] = await _saved_risk_pct(int(update.effective_user.id))
+        result = size_position(**params)
+    except SizingError as exc:
+        await update.message.reply_text("⚠️ " + str(exc))
+        return
+    except Exception as exc:
+        await update.message.reply_text(safe_command_error("Sizing is unavailable right now.", exc))
+        return
+    await update.message.reply_text(size_text(result))
+
+
+async def _saved_risk_pct(telegram_user_id: int) -> float:
+    try:
+        async with get_session(priority="interactive", label="telegram.size") as session:
+            value = (await session.execute(
+                text("SELECT max_risk_percentage FROM users WHERE telegram_user_id=:t LIMIT 1"),
+                {"t": telegram_user_id})).scalar()
+            await session.rollback()
+    except Exception:
+        value = None
+    try:
+        number = float(value) if value is not None else 1.0
+    except (TypeError, ValueError):
+        number = 1.0
+    return number if 0 < number <= 5 else 1.0
+
+
+def size_text(result: dict[str, Any]) -> str:
+    method = {"fixed_fractional": "fixed fractional", "atr": "ATR stop", "half_kelly": "half Kelly"}.get(
+        result["method"], result["method"])
+    lines = [f"📐 Position size ({method}, {result['direction']})",
+             f"Risk {result['risk_pct']:.2f}% of {result['account_size']:,.2f} = {result['risk_budget']:,.2f}"]
+    if result.get("units") is not None:
+        lines.append(f"Size: {result['units']:,g} units • position value {result['position_value']:,.2f}")
+        if result.get("stop") is not None:
+            lines.append(f"Stop {result['stop']:,.6g} • loss if hit {result['final_risk']:,.2f} "
+                         f"({result['final_risk_pct']:.2f}%)")
+        if result.get("binding_constraint"):
+            lines.append(f"Limited by {result['binding_constraint'].replace('_', ' ')}.")
+    for warning in result.get("warnings") or []:
+        lines.append(f"⚠️ {warning}")
+    lines.append("Arithmetic only, not advice; spreads, fees and slippage can make a real loss bigger.")
+    return "\n".join(lines)
+
+
+async def news_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/news TSLA — SEC 8-K filings and tagged headlines for a US stock (last 72 hours)."""
+    if update.effective_user is None or update.message is None:
+        return
+    from services.filings_monitor import company_news
+
+    args = [a for a in (getattr(context, "args", None) or []) if str(a).strip()]
+    if not args:
+        await update.message.reply_text(
+            "📰 News for a US stock: SEC 8-K filings and Yahoo Finance headlines, tagged "
+            "(earnings, analyst, legal, deal, halt...).\n\n/news TSLA\n\n"
+            "Headlines are leads, not facts: open the link before acting. Filings beat headlines.")
+        return
+    try:
+        data = await company_news(str(args[0]), hours=72)
+    except Exception as exc:
+        await update.message.reply_text(safe_command_error("News is unavailable right now.", exc))
+        return
+    await update.message.reply_text(news_text(data)[:3900], disable_web_page_preview=True)
+
+
+def news_text(data: dict[str, Any]) -> str:
+    lines = [f"📰 {data.get('ticker')}: last {data.get('hours', 72)} hours"]
+    risk = data.get("event_risk") or {}
+    if risk.get("line"):
+        lines.append(("🚨 " if risk.get("level") == "high" else "⚠️ ") + risk["line"])
+    items = data.get("items") or []
+    if not items:
+        lines.append("Nothing new in the filings or headlines.")
+    for item in items[:12]:
+        mark = "❗" if item.get("important") else ("📄" if item.get("kind") == "filing" else "•")
+        tags = f" [{', '.join(item['tags'])}]" if item.get("tags") else ""
+        when = str(item.get("time") or "")[:16].replace("T", " ")
+        lines.append(f"{mark} {when} UTC {item['title']}{tags}")
+        if item.get("link"):
+            lines.append(f"   {item['link']}")
+    for note in data.get("notes") or []:
+        lines.append(f"ℹ️ {note}")
+    lines.append("Headlines are leads, not facts. Nothing here is a prediction or advice.")
+    return "\n".join(lines)
