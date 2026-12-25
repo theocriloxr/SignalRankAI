@@ -119,3 +119,16 @@ def test_sweep_uses_short_low_priority_sessions_and_indexed_bounds():
     assert "ORDER BY id DESC LIMIT 1" in start and "MAX(" not in start
     assert "outcome_tracked_at" not in start
     assert rs.config()["window_ids"] == 500
+
+
+def test_replays_run_with_no_database_connection_open():
+    """Prod 25 Dec: a window held its connection for 39 s while the replays computed."""
+    import inspect
+    run = inspect.getsource(rs.run_once)
+    read, compute = run.index('_session("replay_shadow.read")'), run.index("await _compute(")
+    write = run.index('_session("replay_shadow.write")')
+    assert read < compute < write
+    # The compute call sits outside the read block (same indentation as the read's `async with`).
+    line = next(ln for ln in run.splitlines() if "await _compute(" in ln)
+    read_line = next(ln for ln in run.splitlines() if '_session("replay_shadow.read")' in ln)
+    assert len(line) - len(line.lstrip()) == len(read_line) - len(read_line.lstrip())

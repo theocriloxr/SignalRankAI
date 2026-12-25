@@ -159,18 +159,24 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
         await session.rollback()
     while _cursor <= top and loop.time() < deadline:
         lo, hi = _cursor, min(_cursor + int(cfg["window_ids"]), top + 1)
-        async with _session("replay_shadow.window") as session:
+        # Read, then let the connection go: the replays are CPU work and need no database.
+        async with _session("replay_shadow.read") as session:
             await _limit(session)
             rows = (await session.execute(text(
                 "SELECT id, asset, timeframe, created_at, meta FROM decision_log "
                 "WHERE id >= :lo AND id < :hi AND meta->>'outcome_tracked_at' IS NOT NULL ORDER BY id"
             ), {"lo": lo, "hi": hi})).mappings().all()
-            stats["windows"] += 1
-            stats["scanned"] += len(rows)
-            new = await _score_rows(session, rows, cfg, replay_trade, ReplayRefused, stats)
-            if new:
+            series = _plan_rows(rows)
+            bars = await _load_bars(session, series)
+            await session.rollback()
+        stats["windows"] += 1
+        stats["scanned"] += len(rows)
+        new = await _compute(series, bars, cfg, replay_trade, ReplayRefused, stats)
+        if new:
+            async with _session("replay_shadow.write") as session:
+                await _limit(session)
                 session.add_all(new)
-            await session.commit()
+                await session.commit()
         _cursor = hi
     if stats["stored"] or stats["windows"]:
         logger.info("[replay_shadow] scanned=%s stored=%s refused=%s windows=%s cursor=%s",
@@ -180,8 +186,11 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
 
 async def _score_rows(session: Any, rows: Iterable[Any], cfg: dict[str, Any], replay_trade, refused_exc,
                       stats: dict[str, int]) -> list[Any]:
-    from db.models import MLShadowPrediction
+    series = _plan_rows(rows)
+    return await _compute(series, await _load_bars(session, series), cfg, replay_trade, refused_exc, stats)
 
+
+def _plan_rows(rows: Iterable[Any]) -> dict[tuple[str, str], list[Any]]:
     plans = []
     for row in rows:
         meta = row["meta"] if isinstance(row["meta"], dict) else json.loads(row["meta"] or "{}")
@@ -193,22 +202,38 @@ async def _score_rows(session: Any, rows: Iterable[Any], cfg: dict[str, Any], re
             continue
         if tf not in TF_MS or target is None or not row["created_at"]:
             continue
-        plans.append((row, meta, tf, entry, stop, target))
+        start = int(row["created_at"].replace(tzinfo=timezone.utc).timestamp() * 1000)
+        plans.append((row, meta, tf, entry, stop, target, start))
     by_series: dict[tuple[str, str], list[Any]] = defaultdict(list)
     for plan in plans:
         by_series[(str(plan[0]["asset"] or "").upper(), plan[2])].append(plan)
-    out = []
+    return by_series
+
+
+async def _load_bars(session: Any, by_series: dict[tuple[str, str], list[Any]]) -> dict[tuple[str, str], list[tuple]]:
+    out = {}
     for (asset, tf), group in by_series.items():
         bar_ms = TF_MS[tf]
-        starts = [int(p[0]["created_at"].replace(tzinfo=timezone.utc).timestamp() * 1000) for p in group]
+        starts = [p[6] for p in group]
         bars = (await session.execute(text(
             "SELECT open_time_ms,open,high,low,close FROM market_candles WHERE symbol=:s AND timeframe=:tf "
             "AND open_time_ms >= :a AND open_time_ms < :b ORDER BY open_time_ms"
         ), {"s": asset, "tf": tf, "a": min(starts) - POOL_BARS * bar_ms, "b": max(starts)})).all()
-        bars = [tuple(float(v) if i else int(v) for i, v in enumerate(b)) for b in bars]
+        out[(asset, tf)] = [tuple(float(v) if i else int(v) for i, v in enumerate(b)) for b in bars]
+    return out
+
+
+async def _compute(by_series: dict[tuple[str, str], list[Any]], all_bars: dict[tuple[str, str], list[tuple]],
+                   cfg: dict[str, Any], replay_trade, refused_exc, stats: dict[str, int]) -> list[Any]:
+    from db.models import MLShadowPrediction
+
+    out = []
+    for (asset, tf), group in by_series.items():
+        bar_ms = TF_MS[tf]
+        bars = all_bars.get((asset, tf), [])
         times = [int(b[0]) for b in bars]
-        for plan, start in zip(group, starts):
-            row, meta, _tf, entry, stop, target = plan
+        for plan in group:
+            row, meta, _tf, entry, stop, target, start = plan
             end = bisect.bisect_left(times, start)
             window = bars[max(0, end - POOL_BARS):end]
             try:
@@ -278,7 +303,10 @@ async def replay_shadow_loop(stop: asyncio.Event | None = None) -> None:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.warning("[replay_shadow] pass failed: %s", str(exc)[:300])
+            if "deferred" in str(exc):  # the database is busy with user work: wait our turn
+                logger.info("[replay_shadow] pass deferred: %s", str(exc)[:200])
+            else:
+                logger.warning("[replay_shadow] pass failed: %s", str(exc)[:300])
         await asyncio.sleep(_env_int("REPLAY_SHADOW_BUSY_SLEEP_SECONDS", 60, 5, 3600) if busy else int(cfg["interval_seconds"]))
 
 
