@@ -65,7 +65,7 @@ def config() -> dict[str, Any]:
         "enabled": str(os.getenv("REPLAY_SHADOW_ENABLED", "1")).strip().lower() in {"1", "true", "yes", "on"},
         "interval_seconds": _env_int("REPLAY_SHADOW_INTERVAL_SECONDS", 300, 30, 86_400),
         "pass_seconds": _env_int("REPLAY_SHADOW_PASS_SECONDS", 30, 5, 1_800),
-        "window_ids": _env_int("REPLAY_SHADOW_WINDOW_IDS", 5_000, 100, 100_000),
+        "window_ids": _env_int("REPLAY_SHADOW_WINDOW_IDS", 500, 50, 100_000),
         "replays": _env_int("REPLAY_SHADOW_REPLAYS", 1_000, 200, 10_000),
         "lag_hours": _env_int("REPLAY_SHADOW_LAG_HOURS", 72, 1, 720),
         "backfill_days": _env_int("REPLAY_SHADOW_BACKFILL_DAYS", 30, 1, 365),
@@ -104,24 +104,38 @@ def _decided(outcome: Any) -> int | None:
     return None
 
 
+_STATEMENT_TIMEOUT_MS = "5000"
+
+
+def _session(label: str):
+    from db.priority import DBPriority
+    from db.session import get_session
+
+    # Background work: it must never take a critical or interactive slot.
+    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=15.0)
+
+
+async def _limit(session: Any) -> None:
+    await session.execute(text("SELECT set_config('statement_timeout', :ms, true)"), {"ms": _STATEMENT_TIMEOUT_MS})
+
+
 async def _start_cursor(session: Any, cfg: dict[str, Any]) -> int:
+    # Newest replay row first via the primary key: no scan of the whole table.
     done = (await session.execute(text(
-        "SELECT MAX(CAST(meta->>'decision_log_id' AS BIGINT)) FROM ml_shadow_predictions WHERE model_name=:m"
+        "SELECT meta->>'decision_log_id' FROM ml_shadow_predictions WHERE model_name=:m ORDER BY id DESC LIMIT 1"
     ), {"m": MODEL_NAME})).scalar()
     if done:
         return int(done) + 1
     since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=int(cfg["backfill_days"]))
     first = (await session.execute(text(
-        "SELECT id FROM decision_log WHERE meta->>'outcome_tracked_at' IS NOT NULL AND created_at >= :s "
-        "ORDER BY id LIMIT 1"
+        "SELECT id FROM decision_log WHERE created_at >= :s ORDER BY created_at LIMIT 1"
     ), {"s": since})).scalar()
     return int(first or 0)
 
 
 async def run_once(*, now: datetime | None = None) -> dict[str, int]:
-    """One bounded pass. Returns counts; never raises for a single bad row."""
+    """One bounded pass. Each step uses its own short background session."""
     global _cursor
-    from db.session import get_session
     from engine.trade_replay import ReplayRefused, replay_trade
 
     cfg = config()
@@ -132,8 +146,8 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
     deadline = loop.time() + float(cfg["pass_seconds"])
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     cutoff = now - timedelta(hours=int(cfg["lag_hours"]))
-    async with get_session(label="replay_shadow", timeout_seconds=60.0) as session:
-        await session.execute(text("SELECT set_config('statement_timeout', '20000', true)"))
+    async with _session("replay_shadow.bounds") as session:
+        await _limit(session)
         if _cursor is None:
             _cursor = await _start_cursor(session, cfg)
         # Stop just before the first row that is still too young to have a settled outcome.
@@ -141,9 +155,12 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
             "SELECT id FROM decision_log WHERE created_at >= :c ORDER BY created_at LIMIT 1"), {"c": cutoff}
         )).scalar()
         top = int(young) - 1 if young else int((await session.execute(text(
-            "SELECT COALESCE(MAX(id), 0) FROM decision_log"))).scalar() or 0)
-        while _cursor <= top and loop.time() < deadline:
-            lo, hi = _cursor, min(_cursor + int(cfg["window_ids"]), top + 1)
+            "SELECT id FROM decision_log ORDER BY id DESC LIMIT 1"))).scalar() or 0)
+        await session.rollback()
+    while _cursor <= top and loop.time() < deadline:
+        lo, hi = _cursor, min(_cursor + int(cfg["window_ids"]), top + 1)
+        async with _session("replay_shadow.window") as session:
+            await _limit(session)
             rows = (await session.execute(text(
                 "SELECT id, asset, timeframe, created_at, meta FROM decision_log "
                 "WHERE id >= :lo AND id < :hi AND meta->>'outcome_tracked_at' IS NOT NULL ORDER BY id"
@@ -154,8 +171,7 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
             if new:
                 session.add_all(new)
             await session.commit()
-            await session.execute(text("SELECT set_config('statement_timeout', '20000', true)"))
-            _cursor = hi
+        _cursor = hi
     if stats["stored"] or stats["windows"]:
         logger.info("[replay_shadow] scanned=%s stored=%s refused=%s windows=%s cursor=%s",
                     stats["scanned"], stats["stored"], stats["refused"], stats["windows"], _cursor)

@@ -105,3 +105,17 @@ def test_shadow_never_touches_delivery():
     for word in ("deliver", "publish_signal", "set_gate", "threshold ="):
         assert word not in src.replace("delivers a signal", "")
     assert "INSERT INTO decision_log" not in src and "UPDATE decision_log" not in src
+
+
+def test_sweep_uses_short_low_priority_sessions_and_indexed_bounds():
+    """Prod 25 Dec: the first version held a critical slot for 20 s on an unindexed scan."""
+    import inspect
+    src = inspect.getsource(rs)
+    assert "DBPriority.ANALYTICS" in src and "DBPriority.CRITICAL" not in src
+    assert rs._STATEMENT_TIMEOUT_MS == "5000"
+    run = inspect.getsource(rs.run_once)
+    assert "get_session(" not in run and run.count("_session(") >= 2
+    start = inspect.getsource(rs._start_cursor)
+    assert "ORDER BY id DESC LIMIT 1" in start and "MAX(" not in start
+    assert "outcome_tracked_at" not in start
+    assert rs.config()["window_ids"] == 500
