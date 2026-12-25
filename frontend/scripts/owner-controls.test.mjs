@@ -5,12 +5,13 @@ import test from "node:test";
 const owner = readFileSync(new URL("../src/components/OwnerControls.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("../src/components/WorkspaceLive.tsx", import.meta.url), "utf8");
 
-test("owner controls only reach the scoped switch, merge review and AI spend endpoints", () => {
+test("owner controls only reach the scoped switch, merge review, AI spend and replay evidence endpoints", () => {
   const calls = [...owner.matchAll(/client\.(GET|POST)\("([^"]+)"/g)].map(([, method, path]) => `${method} ${path}`);
   assert.deepEqual([...new Set(calls)].sort(), [
     "GET /api/v1/platform/operator/account-merges",
     "GET /api/v1/platform/operator/account-merges/{merge_id}",
     "GET /api/v1/platform/operator/ai-spend",
+    "GET /api/v1/platform/operator/replay-evidence",
     "POST /api/v1/platform/operator/account-merges/{merge_id}/apply",
     "POST /api/v1/platform/operator/kill-switch/scoped",
   ]);

@@ -308,7 +308,7 @@ function SignalView({ data, detail = false, offset = 0, onPage }: { data: Row; d
     {items.length ? <div className="ws-cards">{items.map((s, i) => <SignalRecord key={display(s.signal_id, String(i))} signal={s}/>)}</div>
       : <Empty title="No signals here yet.">We only send a signal when a setup&rsquo;s record beats what the trade needs to break even, so quiet days happen. Try clearing the filters.</Empty>}
     {onPage&&<nav className="ui-pagination" aria-label="Signal history pages">
-      <span>Page {Math.floor(offset/30)+1}, {items.length} signals (total count not reported)</span>
+      <span>{items.length || offset ? `Page ${Math.floor(offset/30)+1}, ${items.length} ${items.length === 1 ? "signal" : "signals"} (total count not reported)` : ""}</span>
       <div className="ui-actions">
         <button className="ui-btn ui-btn--sm" type="button" disabled={offset===0} onClick={()=>onPage(Math.max(0,offset-30))}><Icon name="arrowLeft"/>Newer</button>
         <button className="ui-btn ui-btn--sm" type="button" disabled={items.length<30} onClick={()=>onPage(offset+30)}>Older<Icon name="arrowRight"/></button>
@@ -324,12 +324,19 @@ const quickLinks: { href: string; label: string; copy: string }[] = [
   { href:"/app/markets", label:"Markets", copy:"Instruments and what the filters turned away" },
   { href:"/app/alerts", label:"Alerts", copy:"Price and signal rules" },
   { href:"/app/brokers", label:"Brokers", copy:"Linked accounts and their limits" },
+  { href:"/app/analyze", label:"Check a trade", copy:"Replay, size and check the news for an idea" },
 ];
+
+function planName(value: string): string {
+  const v = value.toLowerCase();
+  return v === "vip" ? "VIP" : v === "unknown" ? "Unknown" : v ? v[0].toUpperCase() + v.slice(1) : value;
+}
 
 function OverviewView({ data }: { data: Row }) {
   const summary = record(data.summary), user = record(data.user), subscription = record(data.subscription);
   const name = display(user.display_name, "");
-  const tier = display(subscription.tier, display(user.tier, "unknown"));
+  const tier = planName(display(subscription.tier, display(user.tier, "unknown")));
+  const freePlan = tier === "Free";
   return <div className="ws-stack">
     <section className="ws-hero-card" aria-labelledby="ws-welcome">
       <h2 id="ws-welcome">{name ? `Welcome back, ${name}.` : "Welcome back."}</h2>
@@ -340,14 +347,14 @@ function OverviewView({ data }: { data: Row }) {
     <div className="ui-stat-grid">
       <Stat label="Signals received" value={numberLabel(summary.delivered_signals, 0)} />
       <Stat label="Open paper positions" value={numberLabel(summary.open_positions, 0)} />
-      <Stat label="Paper cash" value={numberLabel(summary.paper_cash)} detail="Pretend money" />
+      <Stat label="Paper cash" value={finite(summary.paper_cash) === null ? "Not opened" : numberLabel(summary.paper_cash)} detail={finite(summary.paper_cash) === null ? "Open the paper desk to start" : "Pretend money"} />
       <Stat label="Watchlists" value={numberLabel(summary.watchlists, 0)} />
     </div>
     <nav className="ws-quick-links" aria-label="Go to">{quickLinks.map(link=><Link key={link.href} href={link.href} className="ws-quick-link">
       <span>{link.label}</span><small>{link.copy}</small></Link>)}</nav>
     <div className="ws-grid-2">
       <Card title="Your plan">
-        <KVList><KV label="Plan" value={tier}/><KV label="Subscription" value={display(subscription.status, "Not confirmed")}/><KV label="Account" value={display(user.account_status)}/></KVList>
+        <KVList><KV label="Plan" value={tier}/><KV label="Subscription" value={display(subscription.status, freePlan ? "None needed" : "Not confirmed")}/><KV label="Account" value={planName(display(user.account_status))}/></KVList>
         <Link className="ui-link" href="/app/billing">Plan and billing <Icon name="arrowRight"/></Link>
       </Card>
       <Card title="Broker accounts">

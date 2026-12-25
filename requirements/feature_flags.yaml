@@ -1,5 +1,5 @@
 {
-  "count": 173,
+  "count": 174,
   "flags": [
     {
       "dangerous": false,
@@ -1076,6 +1076,14 @@
     {
       "dangerous": false,
       "name": "REPLAY_ENGINE_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
+      "name": "REPLAY_SHADOW_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
       "rollback": "restore previous environment value and redeploy",

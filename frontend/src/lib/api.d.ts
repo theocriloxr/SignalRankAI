@@ -234,6 +234,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/operator/replay-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operator Replay Evidence */
+        get: operations["operator_replay_evidence_api_v1_platform_operator_replay_evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/operator/diagnostics": {
         parameters: {
             query?: never;
@@ -4749,6 +4766,30 @@ export interface operations {
     operator_overview_api_v1_platform_operator_overview_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    operator_replay_evidence_api_v1_platform_operator_replay_evidence_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -39,6 +39,7 @@ export function OwnerControls({ authority }: { authority: string }) {
   return <div className="ws-stack">
     <ScopedKillSwitches owner={owner}/>
     <AccountMergeReview owner={owner}/>
+    <ReplayEvidence/>
     <AiSpend/>
   </div>;
 }
@@ -310,5 +311,66 @@ function AiSpend() {
             <td>{finite(a.threshold) === null ? "Unavailable" : `${Math.round((finite(a.threshold) ?? 0) * 100)}%`}</td><td>{usd(a.spend_usd)} / {usd(a.limit_usd)}</td></tr>)}</tbody></TableWrap></details>}
       {typeof data.pricing_note === "string" && <p className="ui-muted">{data.pricing_note}</p>}
     </>}
+  </Card>;
+}
+
+const REPLAY_VERDICTS: Record<string, { tone: "positive" | "warning" | "negative" | "neutral"; label: string }> = {
+  collecting: { tone: "neutral", label: "Collecting" },
+  adds_information: { tone: "positive", label: "Adds information" },
+  predictive_but_redundant: { tone: "warning", label: "Predicts, but the model already knows" },
+  not_predictive: { tone: "negative", label: "Not predictive" },
+};
+
+function auc(value: unknown, range?: unknown): string {
+  const n = finite(value);
+  if (n === null) return "Unavailable";
+  const r = Array.isArray(range) && range.length === 2 ? ` (${Number(range[0]).toFixed(2)}–${Number(range[1]).toFixed(2)})` : "";
+  return n.toFixed(3) + r;
+}
+
+/** Shadow trade replays (25 Dec 2026): do their odds predict tracked outcomes? Read only. */
+function ReplayEvidence() {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setError("");
+      try {
+        const result = await client.GET("/api/v1/platform/operator/replay-evidence", { params: { query: { days } } });
+        if (cancelled) return;
+        if (result.response.ok && result.data) setData(record(result.data));
+        else setError(refusal(result.response.status, result.error));
+      } catch { if (!cancelled) setError("The replay evidence could not be loaded."); }
+    })();
+    return () => { cancelled = true; };
+  }, [days]);
+  const verdict = REPLAY_VERDICTS[display(data?.verdict, "collecting")] ?? REPLAY_VERDICTS.collecting;
+  const buckets = rows(data?.calibration);
+  const classes = Object.entries(record(data?.per_class));
+  return <Card title="Trade replay evidence" eyebrow="Shadow only"
+    description="Every tracked candidate is replayed on the prices it could see at the time. This compares the replay's odds with how the setup really ended. It never changes a signal."
+    actions={<label className="ui-field">Window<select className="ui-select" value={days} onChange={e => setDays(Number(e.target.value))}>
+      {[7, 30, 90].map(n => <option key={n} value={n}>{`Last ${n} days`}</option>)}</select></label>}>
+    {error && <Feedback error>{error}</Feedback>}
+    {data && <>
+      <p><Badge tone={verdict.tone}>{verdict.label}</Badge> <span className="ui-muted">{display(data.line)}</span></p>
+      <div className="ws-grid-3">
+        <Stat label="Decided setups" value={numberLabel(data.decided, 0)} detail={`${numberLabel(data.rows, 0)} replayed`}/>
+        <Stat label="Replay AUC" value={auc(data.replay_auc, data.replay_auc_95)} detail="0.5 is a coin flip; range is 95%"/>
+        <Stat label="Inside ML quintiles" value={auc(data.replay_auc_within_ml_quintiles, data.replay_auc_within_ml_quintiles_95)} detail={`ML alone on the same rows: ${auc(data.ml_auc_same_rows)}`}/>
+      </div>
+      {buckets.length > 0 && <TableWrap label="Replay calibration"><thead><tr><th>Replay odds</th><th>Setups</th><th>Actually won</th><th>95% range</th></tr></thead>
+        <tbody>{buckets.map((b, i) => {
+          const range = Array.isArray(b.range_95) ? b.range_95.map(Number) : null;
+          return <tr key={i}><th className="mono">{Math.round((finite(b.from) ?? 0) * 100)}–{Math.round((finite(b.to) ?? 0) * 100)}%</th>
+            <td>{numberLabel(b.n, 0)}</td><td>{Math.round((finite(b.actual) ?? 0) * 100)}%</td>
+            <td>{range ? `${Math.round(range[0] * 100)}–${Math.round(range[1] * 100)}%` : "Unavailable"}</td></tr>;
+        })}</tbody></TableWrap>}
+      {classes.length > 0 && <KVList>{classes.map(([name, v]) => <KV key={name} label={name} value={`${auc(record(v).auc)} on ${numberLabel(record(v).n, 0)}`}/>)}</KVList>}
+      <p className="ui-muted">Whether to use replay odds in scoring is your decision, and only after the verdict holds on enough setups.</p>
+    </>}
+    {!data && !error && <Empty title="Loading the replay evidence…">This reads the shadow records only.</Empty>}
   </Card>;
 }

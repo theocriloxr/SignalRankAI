@@ -9,6 +9,7 @@ const offering = [
   { title:"In the web app", copy:"The same signals with a chart, the record of the setup behind each one, and filters for market and timeframe.", href:"/app/signals", cta:"Open signals" },
   { title:"Paper trading", copy:"Try signals on a simulated account before you risk anything. Paper positions and paper results are always labelled as paper.", href:"/app/paper", cta:"Open the paper desk" },
   { title:"Your broker accounts", copy:"Link MT4/MT5, Bybit or Binance to see balances and open positions next to the signals. Linking an account never places a trade on its own.", href:"/app/brokers", cta:"Link an account" },
+  { title:"Trade tools", copy:"Check a trade before you take it: replay it thousands of times on the market's own recent prices, size it for the most you are willing to lose, and see company news for US stocks.", href:"/app/analyze", cta:"Check a trade" },
   { title:"The scoreboard", copy:"Every closed signal, counted: full wins, partial wins, breakevens, losses and the average R. Signals that never triggered are listed separately.", href:"/app/performance", cta:"See performance" },
 ] as const;
 
@@ -65,6 +66,46 @@ export default function Home() {
           <li><h3>We check the record</h3><p>A candidate belongs to a setup, meaning one strategy on one timeframe in one direction. We count how often that setup reached its first target over the last 60 days, take the cautious end of that estimate, and compare it with the hit rate this trade needs to break even under our exit plan. If the record falls short, nothing is sent.</p></li>
           <li><h3>We send it, then keep score</h3><p>A signal that passes goes out with its levels. We follow it until it closes, and the result goes on the scoreboard whether it won or lost.</p></li>
         </ol>
+      </div>
+    </section>
+
+    <section className="hm-section" aria-labelledby="hm-tools-title">
+      <div className="mk-container">
+        <div className="hm-tools-head">
+          <h2 id="hm-tools-title">Check a trade before you take it</h2>
+          <p className="hm-aside">Three tools for any idea, yours or ours. They inform your decision; they never place a trade.</p>
+        </div>
+        <div className="hm-tools">
+          <article className="hm-tool">
+            <h3>Replay it</h3>
+            <p>Your entry, stop and target, replayed thousands of times on that market&rsquo;s own recent prices at the same time of day. You see how often the target came first, the stop came first, or neither.</p>
+            <div className="hm-tool-demo" aria-label="Example replay: target first 44 percent, stop first 41 percent, neither 15 percent">
+              <div className="hm-odds"><span style={{width:"44%"}} className="is-up"/><span style={{width:"41%"}} className="is-down"/><span style={{width:"15%"}}/></div>
+              <dl className="hm-odds-key"><div><dt>Target first</dt><dd>44%</dd></div><div><dt>Stop first</dt><dd>41%</dd></div><div><dt>Neither</dt><dd>15%</dd></div></dl>
+              <p className="hm-tool-note">Break-even at 2R is 33%. <span className="hm-tag">Example</span></p>
+            </div>
+          </article>
+          <article className="hm-tool">
+            <h3>Size it</h3>
+            <p>Tell it your account and the most you will risk. It works out the units, always rounding down, and warns when a trade or your open risk is too large.</p>
+            <div className="hm-tool-demo" aria-label="Example: 20 units, 98 dollars at risk">
+              <p className="hm-size"><strong>20</strong> units</p>
+              <p className="hm-tool-note">$98 at risk, 0.98% of $10,000. <span className="hm-tag">Example</span></p>
+            </div>
+          </article>
+          <article className="hm-tool">
+            <h3>Check the news</h3>
+            <p>For US stocks: the latest SEC filings and headlines, with the ones that move prices flagged, so an earnings date does not gap through your stop.</p>
+            <div className="hm-tool-demo">
+              <ul className="hm-news" aria-label="Example headlines">
+                <li><strong>8-K</strong><span>Results of operations</span><em>Earnings</em></li>
+                <li><strong>News</strong><span>Price target raised</span><em>Analyst</em></li>
+                <li><strong>8-K</strong><span>Officer departure</span><em>People</em></li>
+              </ul>
+            </div>
+          </article>
+        </div>
+        <p className="hm-small">Replays show how prices have moved, not a prediction. Available in the web app and on Telegram (/check_trade, /size, /news).</p>
       </div>
     </section>
 

@@ -14,7 +14,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ slug
   const isDetail = section === "signals" && slug.length === 2 && slug[1]?.length <= 64;
   if (!sections.has(section) || (slug.length > 1 && !isDetail)) notFound();
   return (
-    <AppShell active={section === "operations" ? "Operations" : section[0].toUpperCase() + section.slice(1)}>
+    <AppShell active={section === "operations" ? "Operations" : section === "analyze" ? "Check a trade" : section[0].toUpperCase() + section.slice(1)}>
       <WorkspaceLive
         section={section as "signals" | "markets" | "research" | "watchlists" | "alerts" | "notifications" |
           "paper" | "portfolio" | "performance" | "journal" | "brokers" |

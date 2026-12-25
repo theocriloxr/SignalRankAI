@@ -277,6 +277,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | GET | `/operator/overview` | — |
 | POST | `/operator/performance-rebuild` | `/performance_rebuild` |
 | POST | `/operator/queue-replay` | `/queue_replay` |
+| GET | `/operator/replay-evidence` | — |
 | GET | `/operator/request-identity` | — |
 | GET | `/operator/research` | `/research` |
 | GET | `/organizations` | — |
@@ -336,4 +337,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 136 commands (52 without a web section), 17 web sections, 162 routes (100 without a name-matched command).
+Summary: 136 commands (52 without a web section), 17 web sections, 163 routes (101 without a name-matched command).

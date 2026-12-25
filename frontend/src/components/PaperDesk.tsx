@@ -184,7 +184,7 @@ export function PaperDesk({ onChanged }:{ onChanged:()=>void }) {
           </div>
           <fieldset className="ui-fieldset"><legend>Markets (optional)</legend>
             <p>Ticking any of these replaces your current list. Leave them all unticked to keep it.</p>
-            <div className="ui-check-row">{classes.map(c=><label className="ui-check" key={c}><input type="checkbox" checked={marketClasses.includes(c)} onChange={e=>setMarketClasses(prev=>e.target.checked?[...prev,c]:prev.filter(x=>x!==c))}/>{c}</label>)}</div>
+            <div className="ui-check-row">{classes.map(c=><label className="ui-check" key={c}><input type="checkbox" checked={marketClasses.includes(c)} onChange={e=>setMarketClasses(prev=>e.target.checked?[...prev,c]:prev.filter(x=>x!==c))}/>{c==="fx"?"Forex":c[0].toUpperCase()+c.slice(1)}</label>)}</div>
           </fieldset>
           <button type="submit" className="ui-btn ui-btn--primary" disabled={saving}>{saving?"Saving…":"Save rules"}</button>
         </form>

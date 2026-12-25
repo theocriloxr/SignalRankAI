@@ -87,7 +87,7 @@
 }
 
 /* ---------- Page header ---------- */
-.ws-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.ws-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .ws-page-head > div { display: grid; gap: 6px; min-width: 0; }
 .ws-page-head h1 { font-size: var(--text-3xl); letter-spacing: -0.015em; }
 .ws-page-head p { color: var(--text-2); max-width: 70ch; font-size: var(--text-md); }

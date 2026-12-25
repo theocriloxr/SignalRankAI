@@ -17,6 +17,41 @@ function percent(value: unknown): string {
   return Number.isFinite(n) ? `${Math.round(n * 100)}%` : "—";
 }
 
+function side(value: unknown): string {
+  const v = String(value ?? "").toLowerCase();
+  return v === "long" || v === "buy" ? "Long" : v === "short" || v === "sell" ? "Short" : String(value ?? "");
+}
+
+function num(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** All markets together, from the per-class rows (25 Dec 2026). */
+function Overall({ classes }: { classes: Row[] }) {
+  const closed = classes.reduce((a, c) => a + num(c.closed), 0);
+  if (!closed) return null;
+  const tp1 = classes.reduce((a, c) => a + num(c.reached_tp1), 0);
+  const stopped = classes.reduce((a, c) => a + num(c.stopped), 0);
+  const total = classes.reduce((a, c) => a + num(c.total_r), 0);
+  return <section className="tr-overall" aria-label="All markets">
+    <div><span>All markets</span><strong className={total >= 0 ? "tr-up" : "tr-down"}>{signed(total)}</strong></div>
+    <div><span>Closed</span><strong>{closed}</strong></div>
+    <div><span>Reached TP1</span><strong>{percent(tp1 / closed)}</strong></div>
+    <div><span>Stopped out</span><strong>{stopped}</strong></div>
+    <div><span>Average</span><strong>{signed(total / closed)}</strong></div>
+  </section>;
+}
+
+function Split({ c }: { c: Row }) {
+  const closed = num(c.closed);
+  if (!closed) return null;
+  const up = num(c.reached_tp1) / closed * 100, down = num(c.stopped) / closed * 100;
+  return <div className="tr-split" aria-hidden="true">
+    <span className="is-up" style={{ width: `${up}%` }}/><span className="is-down" style={{ width: `${down}%` }}/>
+  </div>;
+}
+
 /** Top three delivered setups per asset class in the last 24h, no levels (10 Nov 2026). */
 function DailyTop() {
   const [top, setTop] = useState<Row | null>(null);
@@ -37,7 +72,8 @@ function DailyTop() {
     <div className="tr-grid">{entries.map(([cls, items]) => <div key={cls} className="tr-card">
       <h3>{classNames[cls] ?? cls}</h3>
       <ol>{rows(items).map((x, i) => <li key={i}>
-        <strong>{String(x.asset ?? "")}</strong> {String(x.side ?? "")} {String(x.timeframe ?? "")} <span className="tr-score">{Math.round(Number(x.score) || 0)}</span>
+        <span className="tr-rank-name"><strong>{String(x.asset ?? "")}</strong><span className="tr-muted">{side(x.side)} · {String(x.timeframe ?? "")}</span></span>
+        <span className="tr-score" title="Rank score, not a chance of winning">{Math.round(Number(x.score) || 0)}</span>
       </li>)}</ol>
     </div>)}</div>
     <p className="tr-empty">Last 24 hours, at least an hour old. Scores rank setups; they are not a chance of winning. Levels go to Premium and VIP in real time.</p>
@@ -74,9 +110,11 @@ export function TrackRecord() {
         className={`ui-btn ui-btn--sm${range === key ? " ui-btn--primary" : ""}`} onClick={() => setRange(key)}>
         {key === "7d" ? "Last 7 days" : "Last 30 days"}</button>)}
     </div>
+    <Overall classes={classes}/>
     {classes.length ? <div className="tr-grid">{classes.map(c => <section key={String(c.asset_class)} className="tr-card">
       <h2>{classNames[String(c.asset_class)] ?? String(c.asset_class)}</h2>
-      <p className="tr-big">{signed(c.total_r)}</p>
+      <p className={`tr-big ${num(c.total_r) >= 0 ? "tr-up" : "tr-down"}`}>{signed(c.total_r)}</p>
+      <Split c={c}/>
       <dl>
         <div><dt>Closed</dt><dd>{String(c.closed ?? 0)}</dd></div>
         <div><dt>Reached TP1</dt><dd>{String(c.reached_tp1 ?? 0)} ({percent(c.tp1_rate)})</dd></div>
@@ -90,8 +128,8 @@ export function TrackRecord() {
       <tbody>{recent.map((r, i) => <tr key={i}>
         {/* Result second (22 Dec 2026): on phones the table scrolls and the last columns start off-screen. */}
         <th scope="row">{String(r.asset ?? "")}</th>
-        <td className={Number(r.r) >= 0 ? "tr-up" : "tr-down"}>{signed(r.r)}</td>
-        <td>{String(r.direction ?? "").toUpperCase()}</td><td>{String(r.timeframe ?? "")}</td>
+        <td><span className={`tr-pill ${Number(r.r) > 0 ? "is-up" : Number(r.r) < 0 ? "is-down" : ""}`}>{signed(r.r)}</span></td>
+        <td>{side(r.direction)}</td><td>{String(r.timeframe ?? "")}</td>
         <td>{String(r.strategy ?? "")}</td>
         <td>{timeLabel(r.closed_at)}</td></tr>)}</tbody>
     </table></div> : <p className="tr-empty">No closed calls yet.</p>}

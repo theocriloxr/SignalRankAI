@@ -1399,6 +1399,23 @@ async def operator_overview(user: dict[str, Any] = Depends(current_user)) -> dic
     }
 
 
+@router.get("/operator/replay-evidence")
+async def operator_replay_evidence(
+    days: int = Query(30, ge=1, le=365),
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    """Do shadow trade-replay odds predict tracked outcomes? Owner/admin only; read only."""
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.replay_shadow import evidence
+
+    async with get_session(label="platform.replay_evidence", timeout_seconds=60.0) as session:
+        await session.execute(text("SELECT set_config('statement_timeout', '45000', true)"))
+        data = await evidence(session, days=days)
+        await session.rollback()
+    return data
+
+
 @router.get("/operator/diagnostics")
 async def operator_diagnostics(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     authority = _platform_operator_authority(user)
