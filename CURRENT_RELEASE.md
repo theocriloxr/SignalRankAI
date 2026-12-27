@@ -118,6 +118,12 @@ The current release candidate also includes:
   "sign out everywhere" failed on PostgreSQL (500, nothing revoked); Telegram delivered stock, index and commodity signals to FREE users (plan is crypto and FX); the public track record rebuilt for ~15 s on a visitor's request and concurrent cold requests each rebuilt it; `/analytics/events` returned 500 on a non-object body; optional alert emails had no link to turn them off; invalid escape sequences in the Paystack welcome message.
 - Test coverage: about 220 real-PostgreSQL platform tests had been skipped in local runs (no isolated `DATABASE_URL`); they now run in QA and two stale tests were corrected.
 
+### 27 Dec 2026: gate scorecard (no schema change)
+
+- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal.
+- `GET /operator/gate-scorecard` (owner/admin) and an owner card "What each filter blocks". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record.
+- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed.
+
 ### 25 Dec 2026: shadow trade replays and design pass (no schema change)
 
 - **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this.

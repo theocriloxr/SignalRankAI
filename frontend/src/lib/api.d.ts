@@ -156,6 +156,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/public/filter-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Filter Check */
+        get: operations["public_filter_check_api_v1_platform_public_filter_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/public/daily-top": {
         parameters: {
             query?: never;
@@ -243,6 +260,23 @@ export interface paths {
         };
         /** Operator Replay Evidence */
         get: operations["operator_replay_evidence_api_v1_platform_operator_replay_evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/operator/gate-scorecard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operator Gate Scorecard */
+        get: operations["operator_gate_scorecard_api_v1_platform_operator_gate_scorecard_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4764,6 +4798,50 @@ export interface operations {
         };
     };
     operator_overview_api_v1_platform_operator_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    operator_gate_scorecard_api_v1_platform_operator_gate_scorecard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    public_filter_check_api_v1_platform_public_filter_check_get: {
         parameters: {
             query?: never;
             header?: never;

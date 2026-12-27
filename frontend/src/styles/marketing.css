@@ -296,3 +296,7 @@ html:has(.mk-menu[open]) { overflow: hidden; }
 .tr-pill.is-down { color: var(--negative); background: color-mix(in srgb, var(--negative) 10%, transparent); }
 @media (max-width: 760px) { .tr-overall { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tr-overall > div { border-left: 0; border-top: 1px solid var(--border); } .tr-overall > div:first-child { grid-column: 1 / -1; border-top: 0; } }
 .tr-top .tr-card { align-content: start; }
+
+/* What our filters turned away (27 Dec 2026) */
+.tr-filter { margin: 1.5rem 0; }
+.tr-filter p { margin: .5rem 0 0; line-height: 1.55; }

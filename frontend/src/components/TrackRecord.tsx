@@ -80,6 +80,31 @@ function DailyTop() {
   </section>;
 }
 
+/** What the filters turned away and how it went (27 Dec 2026). Aggregate only: no symbols or levels. */
+function FilterCheck() {
+  const [summary, setSummary] = useState<Row | null>(null);
+  useEffect(() => {
+    let off = false;
+    void (async () => {
+      try {
+        const r = await client.GET("/api/v1/platform/public/filter-check");
+        const body = record(r.data);
+        if (!off && r.response.ok && body.available) setSummary(record(body.summary));
+      } catch { /* optional panel */ }
+    })();
+    return () => { off = true; };
+  }, []);
+  if (!summary) return null;
+  const decided = num(summary.target_first) + num(summary.stop_first);
+  return <section className="tr-card tr-filter" aria-label="What our filters turned away">
+    <h2>What our filters turned away</h2>
+    <p>We checked {String(summary.checked ?? 0)} setups our filters rejected between {String(summary.from_days_ago)} and {String(summary.to_days_ago)} days ago against what price did next.
+      {" "}{decided ? `${Math.round((num(summary.target_first) / decided) * 100)}% reached their target before their stop` : ""}, averaging <strong className={num(summary.avg_r) >= 0 ? "tr-up" : "tr-down"}>{signed(summary.avg_r)}</strong> per setup.
+      {" "}{String(summary.gates_blocking_losers ?? 0)} of {String(summary.gates ?? 0)} filters are clearly blocking losing trades.</p>
+    <p className="tr-empty">This is why some days bring few or no signals: we would rather send nothing than send these. Before fees.</p>
+  </section>;
+}
+
 /** Public live track record (9 Nov 2026), the same data as /track_record in Telegram. */
 export function TrackRecord() {
   const [data, setData] = useState<Row | null>(null);
@@ -122,6 +147,7 @@ export function TrackRecord() {
         <div><dt>Average</dt><dd>{signed(c.avg_r)}</dd></div>
       </dl>
     </section>)}</div> : <p className="tr-empty">No signal closed in this period.</p>}
+    <FilterCheck/>
     <h2 className="tr-sub">Latest closed calls</h2>
     {recent.length ? <div className="tr-table-wrap"><table className="tr-table">
       <thead><tr><th scope="col">Instrument</th><th scope="col">Result</th><th scope="col">Side</th><th scope="col">Chart</th><th scope="col">Strategy</th><th scope="col">Closed</th></tr></thead>

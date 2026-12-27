@@ -573,6 +573,9 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
         if _enabled("REPLAY_SHADOW_ENABLED", True):
             from services.replay_shadow import replay_shadow_loop
             tasks.append(asyncio.create_task(replay_shadow_loop(stop), name="replay-shadow"))
+        if _enabled("GATE_SCORECARD_ENABLED", True):
+            from services.gate_scorecard import gate_scorecard_loop
+            tasks.append(asyncio.create_task(gate_scorecard_loop(stop), name="gate-scorecard"))
         if _enabled("CONTINUOUS_IMPROVEMENT_REVIEW_ENABLED", True):
             from services.continuous_improvement.scheduler import continuous_improvement_loop
             tasks.append(

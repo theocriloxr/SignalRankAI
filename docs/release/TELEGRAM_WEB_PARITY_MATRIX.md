@@ -267,6 +267,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | GET | `/operator/business` | — |
 | GET | `/operator/diagnostics` | — |
 | POST | `/operator/force-signal` | `/force_signal` |
+| GET | `/operator/gate-scorecard` | — |
 | GET | `/operator/health-baseline` | — |
 | POST | `/operator/health-baseline` | — |
 | POST | `/operator/kill-switch` | `/kill_switch` |
@@ -296,6 +297,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | GET | `/professional/signals` | `/signals`, `/signal` |
 | PATCH | `/profile` | `/profile` |
 | GET | `/public/daily-top` | — |
+| GET | `/public/filter-check` | — |
 | GET | `/public/track-record` | `/track_record` |
 | POST | `/push-devices` | — |
 | DELETE | `/push-devices/{push_device_id}` | — |
@@ -337,4 +339,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 136 commands (52 without a web section), 17 web sections, 163 routes (101 without a name-matched command).
+Summary: 136 commands (52 without a web section), 17 web sections, 165 routes (103 without a name-matched command).

@@ -40,6 +40,7 @@ export function OwnerControls({ authority }: { authority: string }) {
     <ScopedKillSwitches owner={owner}/>
     <AccountMergeReview owner={owner}/>
     <ReplayEvidence/>
+    <GateScorecard/>
     <AiSpend/>
   </div>;
 }
@@ -372,5 +373,57 @@ function ReplayEvidence() {
       <p className="ui-muted">Whether to use replay odds in scoring is your decision, and only after the verdict holds on enough setups.</p>
     </>}
     {!data && !error && <Empty title="Loading the replay evidence…">This reads the shadow records only.</Empty>}
+  </Card>;
+}
+
+const GATE_VERDICTS: Record<string, { tone: "positive" | "warning" | "negative" | "neutral"; label: string }> = {
+  blocks_losers: { tone: "positive", label: "Blocks losers" },
+  near_break_even: { tone: "warning", label: "Near break-even" },
+  blocks_winners: { tone: "negative", label: "Blocks winners" },
+  too_few: { tone: "neutral", label: "Too few yet" },
+};
+
+function pct(value: unknown): string {
+  const n = finite(value);
+  return n === null ? "Unavailable" : `${Math.round(n * 100)}%`;
+}
+
+/** Gate scorecard (27 Dec 2026): how the setups each gate turned away turned out. Read only. */
+function GateScorecard() {
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await client.GET("/api/v1/platform/operator/gate-scorecard");
+        if (cancelled) return;
+        if (result.response.ok && result.data) setData(record(result.data));
+        else setError(refusal(result.response.status, result.error));
+      } catch { if (!cancelled) setError("The gate scorecard could not be loaded."); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const gates = rows(data?.gates);
+  return <Card title="What each filter blocks" eyebrow="Shadow only"
+    description="Random setups each filter turned away, checked against later prices: did the target or the stop come first? A filter that blocks winners is worth reviewing; one that blocks losers is doing its job. It never changes a signal."
+  >
+    {error && <Feedback error>{error}</Feedback>}
+    {data && gates.length === 0 && <p className="ui-muted">{display(data.note, "Collecting.")}</p>}
+    {gates.length > 0 && <>
+      <p className="ui-muted">{`Setups from ${display(record(data?.window).from_days_ago)} to ${display(record(data?.window).to_days_ago)} days ago. Updated ${display(data?.generated_at).slice(0, 16).replace("T", " ")} UTC. Before fees.`}</p>
+      <TableWrap label="Gate scorecard"><thead><tr><th>Filter</th><th>Checked</th><th>Target first</th><th>Needed</th><th>Avg result</th><th>At 1R / 1.5R / 2R</th><th>Verdict</th></tr></thead>
+        <tbody>{gates.map((g, i) => {
+          const v = GATE_VERDICTS[display(g.verdict, "too_few")] ?? GATE_VERDICTS.too_few;
+          const range = Array.isArray(g.hit_rate_95) ? ` (${g.hit_rate_95.map(x => Math.round(Number(x) * 100)).join("–")}%)` : "";
+          const alt = record(g.avg_r_at);
+          return <tr key={i}><th>{display(g.label)}</th><td>{numberLabel(g.sampled, 0)}</td>
+            <td>{pct(g.hit_rate)}{range}</td><td>{pct(g.break_even)}</td>
+            <td className="mono">{`${(finite(g.avg_r) ?? 0) >= 0 ? "+" : ""}${(finite(g.avg_r) ?? 0).toFixed(2)}R`}</td>
+            <td className="mono">{["1R", "1.5R", "2R"].map(k => (finite(alt[k]) ?? 0).toFixed(2)).join(" / ")}</td>
+            <td><Badge tone={v.tone}>{v.label}</Badge></td></tr>;
+        })}</tbody>
+      </TableWrap>
+    </>}
   </Card>;
 }

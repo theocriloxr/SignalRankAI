@@ -1217,6 +1217,16 @@ async def signal_review(signal_id: str, user: dict[str, Any] = Depends(current_u
 _DAILY_TOP_CACHE: dict[str, Any] = {}
 
 
+@router.get("/public/filter-check")
+async def public_filter_check() -> dict[str, Any]:
+    """Aggregate only: how the setups our filters turned away went afterwards (no symbols or levels)."""
+    from services.gate_scorecard import latest, public_summary
+
+    summary = public_summary(latest())
+    return {"available": bool(summary), "summary": summary,
+            "note": "Setups the filters turned away, checked against later prices. Before fees; past results do not guarantee future ones."}
+
+
 @router.get("/public/daily-top")
 async def public_daily_top() -> dict[str, Any]:
     """Top three delivered signals per asset class in the last 24h, no levels (10 Nov 2026)."""
@@ -1414,6 +1424,18 @@ async def operator_replay_evidence(
         data = await evidence(session, days=days)
         await session.rollback()
     return data
+
+
+@router.get("/operator/gate-scorecard")
+async def operator_gate_scorecard(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """How setups each gate turned away actually turned out (shadow; owner/admin only; from Redis)."""
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.gate_scorecard import latest
+
+    document = latest()
+    return document or {"gates": [], "status": "collecting",
+                        "note": "The first scorecard is built about 15 minutes after the analytics service starts."}
 
 
 @router.get("/operator/diagnostics")
