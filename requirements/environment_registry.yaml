@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1472,
+  "variable_count": 1481,
   "variables": [
     {
       "declared_defaults": {},
@@ -833,10 +833,20 @@
     },
     {
       "declared_defaults": {},
+      "name": "AI_BACKEND",
+      "production_example_default": null,
+      "read_locations": [
+        "services/openai_ai.py:79"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
       "name": "AI_BUDGET_ALERT_THRESHOLDS",
       "production_example_default": null,
       "read_locations": [
-        "services/ai_cost_ledger.py:341"
+        "services/ai_cost_ledger.py:343"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -866,7 +876,7 @@
       "name": "AI_COST_LEDGER_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "services/ai_cost_ledger.py:461"
+        "services/ai_cost_ledger.py:463"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -948,7 +958,7 @@
       "name": "AI_PRIMARY_PROVIDER",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:76"
+        "services/openai_ai.py:99"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -982,7 +992,7 @@
       "read_locations": [
         "services/ai_review_router.py:127",
         "services/gemini_ml.py:266",
-        "services/openai_ai.py:80"
+        "services/openai_ai.py:103"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1269,7 +1279,7 @@
       "name": "ANTHROPIC_API_KEY",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_ai.py:61"
+        "services/claude_ai.py:63"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -1990,7 +2000,7 @@
       "read_locations": [
         "engine/tiered_executor.py:47",
         "services/mt5_signal_router.py:1748",
-        "signalrank_telegram/commands.py:7889"
+        "signalrank_telegram/commands.py:7895"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2303,7 +2313,7 @@
       "production_example_default": null,
       "read_locations": [
         "signalrank_telegram/commands.py:4777",
-        "signalrank_telegram/commands.py:8325",
+        "signalrank_telegram/commands.py:8331",
         "web/platform_api.py:4209",
         "web/platform_api.py:4295"
       ],
@@ -2816,10 +2826,95 @@
     },
     {
       "declared_defaults": {},
+      "name": "CLAUDE_DEEP_EFFORT",
+      "production_example_default": null,
+      "read_locations": [
+        "services/codex_governance.py:205",
+        "services/openai_ai.py:293",
+        "services/openai_ai.py:693"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_DEEP_MODEL",
+      "production_example_default": null,
+      "read_locations": [
+        "services/codex_governance.py:206",
+        "services/openai_ai.py:303",
+        "services/openai_ai.py:669"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_DEEP_TIMEOUT_SECONDS",
+      "production_example_default": null,
+      "read_locations": [
+        "services/codex_governance.py:208"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_GOVERNANCE_MAX_TOKENS",
+      "production_example_default": null,
+      "read_locations": [
+        "services/codex_governance.py:203"
+      ],
+      "required_by_code": true,
+      "sensitive": true
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_REFACTOR_EFFORT",
+      "production_example_default": null,
+      "read_locations": [
+        "services/continuous_improvement/refactor_agent.py:211"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_REFACTOR_MAX_TOKENS",
+      "production_example_default": null,
+      "read_locations": [
+        "services/continuous_improvement/refactor_agent.py:209"
+      ],
+      "required_by_code": true,
+      "sensitive": true
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_REFACTOR_MODEL",
+      "production_example_default": null,
+      "read_locations": [
+        "services/continuous_improvement/refactor_agent.py:212"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
+      "name": "CLAUDE_REFACTOR_TIMEOUT_SECONDS",
+      "production_example_default": null,
+      "read_locations": [
+        "services/continuous_improvement/refactor_agent.py:214"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
       "name": "CLAUDE_REVIEW_EFFORT",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_ai.py:74"
+        "services/claude_ai.py:76",
+        "services/openai_ai.py:692"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2829,7 +2924,7 @@
       "name": "CLAUDE_REVIEW_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_ai.py:70"
+        "services/claude_ai.py:72"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2863,9 +2958,9 @@
         "railway_main.py:584",
         "services/automated_analyst.py:19",
         "services/codex_governance.py:124",
-        "services/continuous_improvement/refactor_agent.py:181",
+        "services/continuous_improvement/refactor_agent.py:235",
         "services/openai_ai.py:68",
-        "signalrank_telegram/commands.py:6414"
+        "signalrank_telegram/commands.py:6420"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -3062,7 +3157,7 @@
       "name": "CONTINUOUS_IMPROVEMENT_GEMINI_MAX_TOKENS",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:282"
+        "services/codex_governance.py:318"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -3181,7 +3276,7 @@
       "name": "CONTINUOUS_REFACTOR_MAX_CHANGED_CHARS",
       "production_example_default": null,
       "read_locations": [
-        "services/continuous_improvement/refactor_agent.py:261"
+        "services/continuous_improvement/refactor_agent.py:315"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3277,7 +3372,7 @@
       "name": "CORNIX_BLOCK_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/tier_signal_formatter.py:1357"
+        "signalrank_telegram/tier_signal_formatter.py:1359"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6556,8 +6651,8 @@
         "services/gemini_ml.py:51",
         "signalrank_telegram/admin_commands.py:253",
         "signalrank_telegram/commands.py:2816",
-        "signalrank_telegram/commands.py:6306",
-        "signalrank_telegram/commands.py:6414"
+        "signalrank_telegram/commands.py:6316",
+        "signalrank_telegram/commands.py:6420"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -7148,7 +7243,7 @@
       "name": "LEADERBOARD_MIN_AVG_R",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8444"
+        "signalrank_telegram/commands.py:8450"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7158,7 +7253,7 @@
       "name": "LEADERBOARD_MIN_TRACKED_TRADES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8442"
+        "signalrank_telegram/commands.py:8448"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7168,7 +7263,7 @@
       "name": "LEADERBOARD_MIN_WIN_RATE",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8443"
+        "signalrank_telegram/commands.py:8449"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9871,9 +9966,9 @@
         "railway_main.py:584",
         "services/automated_analyst.py:19",
         "services/codex_governance.py:124",
-        "services/continuous_improvement/refactor_agent.py:181",
+        "services/continuous_improvement/refactor_agent.py:235",
         "services/openai_ai.py:68",
-        "signalrank_telegram/commands.py:6414"
+        "signalrank_telegram/commands.py:6420"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -9904,7 +9999,7 @@
       "name": "OPENAI_CODEX_REVIEW_MAX_TOKENS",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:236"
+        "services/codex_governance.py:272"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -9917,7 +10012,7 @@
       "name": "OPENAI_CODEX_REVIEW_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:200"
+        "services/codex_governance.py:236"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9927,7 +10022,7 @@
       "name": "OPENAI_CODEX_REVIEW_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:240"
+        "services/codex_governance.py:276"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9959,8 +10054,8 @@
       "name": "OPENAI_DEEP_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:200",
-        "services/openai_ai.py:93"
+        "services/codex_governance.py:236",
+        "services/openai_ai.py:118"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9972,7 +10067,7 @@
       "name": "OPENAI_DEEP_REASONING_EFFORT",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:234"
+        "services/codex_governance.py:270"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9992,7 +10087,7 @@
       "name": "OPENAI_GOVERNANCE_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:93"
+        "services/openai_ai.py:118"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10004,7 +10099,7 @@
       "name": "OPENAI_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:94"
+        "services/openai_ai.py:119"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10016,7 +10111,7 @@
       "name": "OPENAI_ORGANIZATION_ID",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:320"
+        "services/openai_ai.py:385"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10028,7 +10123,7 @@
       "name": "OPENAI_PROJECT_ID",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:319"
+        "services/openai_ai.py:384"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10058,7 +10153,7 @@
       "name": "OPENAI_REFACTOR_MAX_TOKENS",
       "production_example_default": null,
       "read_locations": [
-        "services/continuous_improvement/refactor_agent.py:224"
+        "services/continuous_improvement/refactor_agent.py:278"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -10071,7 +10166,7 @@
       "name": "OPENAI_REFACTOR_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/continuous_improvement/refactor_agent.py:198"
+        "services/continuous_improvement/refactor_agent.py:252"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10081,7 +10176,7 @@
       "name": "OPENAI_REFACTOR_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "services/continuous_improvement/refactor_agent.py:226"
+        "services/continuous_improvement/refactor_agent.py:280"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10113,7 +10208,7 @@
       "name": "OPENAI_SIGNAL_REVIEW_MODEL",
       "production_example_default": null,
       "read_locations": [
-        "services/openai_ai.py:94"
+        "services/openai_ai.py:119"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11665,7 +11760,7 @@
       "read_locations": [
         "db/pg_features.py:1333",
         "signalrank_telegram/commands.py:3602",
-        "signalrank_telegram/commands.py:8482"
+        "signalrank_telegram/commands.py:8488"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13065,7 +13160,7 @@
       "production_example_default": null,
       "read_locations": [
         "db/pg_features.py:3907",
-        "signalrank_telegram/commands.py:8393",
+        "signalrank_telegram/commands.py:8399",
         "web/platform_api.py:4225"
       ],
       "required_by_code": true,
@@ -13079,7 +13174,7 @@
         "db/pg_features.py:3501",
         "db/pg_features.py:3721",
         "db/pg_features.py:3908",
-        "signalrank_telegram/commands.py:8395",
+        "signalrank_telegram/commands.py:8401",
         "web/platform_api.py:4227"
       ],
       "required_by_code": true,
@@ -13091,7 +13186,7 @@
       "production_example_default": null,
       "read_locations": [
         "db/pg_features.py:3934",
-        "signalrank_telegram/commands.py:8394",
+        "signalrank_telegram/commands.py:8400",
         "web/platform_api.py:4226"
       ],
       "required_by_code": true,
@@ -14153,7 +14248,7 @@
       "name": "SCORE_CALIBRATION_BUCKETS",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:752"
+        "services/codex_governance.py:788"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14165,7 +14260,7 @@
       "name": "SCORE_CALIBRATION_MIN_HOLDOUT",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:754"
+        "services/codex_governance.py:790"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14177,7 +14272,7 @@
       "name": "SCORE_CALIBRATION_MIN_OBSERVATIONS",
       "production_example_default": null,
       "read_locations": [
-        "services/codex_governance.py:753"
+        "services/codex_governance.py:789"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14977,7 +15072,7 @@
       "name": "SIMULATION_MIN_CONFIRMED_OUTCOMES",
       "production_example_default": "10",
       "read_locations": [
-        "signalrank_telegram/commands.py:6850",
+        "signalrank_telegram/commands.py:6856",
         "web/platform_api.py:5552"
       ],
       "required_by_code": true,
@@ -14992,7 +15087,7 @@
       "name": "SIMULATION_RUNS",
       "production_example_default": "2000",
       "read_locations": [
-        "signalrank_telegram/commands.py:6884",
+        "signalrank_telegram/commands.py:6890",
         "web/platform_api.py:5591"
       ],
       "required_by_code": true,

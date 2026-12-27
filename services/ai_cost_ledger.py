@@ -1,6 +1,6 @@
 """Append-only AI usage/cost ledger with fail-closed spend budgets.
 
-Every OpenAI and Gemini call goes through :func:`admit` before the provider is
+Every Claude, OpenAI and Gemini call goes through :func:`admit` before the provider is
 contacted and :func:`settle` afterwards:
 
 - ``admit`` reserves the call's worst-case cost (estimated prompt tokens plus
@@ -239,6 +239,8 @@ def _fallback_price(env: Mapping[str, str], name: str, default: float) -> float:
 
 # Published list prices (USD per 1M tokens). AI_MODEL_PRICING_JSON overrides them.
 _PUBLISHED_PRICES = {
+    "claude:claude-opus-5-6": (4.0, 20.0),
+    "claude:claude-sonnet-5-6": (2.0, 10.0),
     "claude:claude-opus-5-5": (4.0, 20.0),
     "claude:claude-sonnet-5-5": (2.0, 10.0),
     "claude:claude-haiku-5-5": (0.10, 0.50),

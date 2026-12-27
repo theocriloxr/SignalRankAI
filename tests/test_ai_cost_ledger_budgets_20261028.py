@@ -266,6 +266,7 @@ async def test_openai_budget_refusal_skips_the_provider_call(monkeypatch):
     import services.openai_ai as ai
 
     _reset_openai(ai)
+    monkeypatch.setenv("AI_BACKEND", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     spy = _LedgerSpy(admitted=False)
     calls: list = []
@@ -295,6 +296,7 @@ async def test_openai_settlement_records_actual_usage_and_failure_billing(monkey
 
     import services.openai_ai as ai
 
+    monkeypatch.setenv("AI_BACKEND", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     monkeypatch.setenv("OPENAI_AI_MAX_CALLS_PER_WINDOW", "100")
     review = {

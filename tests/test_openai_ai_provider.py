@@ -45,6 +45,8 @@ def _reset_openai_state(monkeypatch):
     import services.openai_ai as ai
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
+    # Claude is the default backend since 27 Dec 2026; these tests cover the OpenAI path.
+    monkeypatch.setenv("AI_BACKEND", "openai")
     monkeypatch.setenv("OPENAI_AI_ENABLED", "1")
     monkeypatch.setenv("OPENAI_SIGNAL_REVIEW_ENABLED", "1")
     monkeypatch.setenv("AI_PROVIDER_ORDER", "openai,gemini,local")

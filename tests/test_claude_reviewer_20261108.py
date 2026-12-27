@@ -61,13 +61,14 @@ _APPROVE = {"approved": True, "score": 8.6, "confidence": 0.74, "risk_level": "m
 def test_router_fails_over_from_missing_openai_to_claude(monkeypatch):
     client, messages = _fake_client(_APPROVE)
     monkeypatch.setattr(claude_ai, "_client", client)
+    monkeypatch.setenv("AI_BACKEND", "openai")
     monkeypatch.setenv("AI_PROVIDER_ORDER", "openai,claude,gemini,local")
     result = asyncio.run(ai_review_router.review_signal(dict(_SIGNAL), [], None))
     assert result["ok"] and result["provider"] == "claude" and result["data"]["score"] == 8.6
     trace = {row["provider"]: row for row in result["provider_trace"]}
     assert trace["openai"]["ok"] is False and trace["claude"]["ok"] is True
     call = messages.calls[0]
-    assert call["model"] == "claude-opus-5-5"
+    assert call["model"] == "claude-opus-5-6"
     assert call["output_config"]["format"]["type"] == "json_schema"
     assert call["output_config"]["effort"] == "low"
     assert call["fallbacks"] == "default" and call["betas"] == ["server-side-fallback-2026-07-01"]

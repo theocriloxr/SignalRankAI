@@ -1599,7 +1599,7 @@ async def operator_ai_test(user: dict[str, Any] = Depends(current_user)) -> dict
 
     status = dict(provider_status() or {})
     if not bool(status.get("key_configured")):
-        raise HTTPException(status_code=409, detail="OpenAI API key is not configured")
+        raise HTTPException(status_code=409, detail="AI backend API key is not configured")
     with ai_usage_attribution(user_id=int(user["id"]), workload="diagnostics"):
         result = await test_connection()
     return {"authority": authority, "status": status, "test": result}
@@ -1634,7 +1634,7 @@ async def operator_ai_spend(
     days: int = Query(30, ge=1, le=366),
     user: dict[str, Any] = Depends(current_user),
 ) -> dict[str, Any]:
-    """Estimated OpenAI/Gemini spend by provider, workload, model and user, with budgets and alerts."""
+    """Estimated Claude/OpenAI/Gemini spend by provider, workload, model and user, with budgets and alerts."""
     authority = _platform_operator_authority(user)
     if authority not in {"OWNER", "ADMIN"}:
         raise HTTPException(status_code=403, detail="Operator access required")

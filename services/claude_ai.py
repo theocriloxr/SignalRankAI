@@ -11,7 +11,8 @@ exposure and execution gates are applied by the engine regardless.
 Configuration (all optional except the key):
   ANTHROPIC_API_KEY             enables the provider
   CLAUDE_AI_ENABLED             default true
-  CLAUDE_REVIEW_MODEL           default claude-opus-5-5
+  CLAUDE_REVIEW_MODEL           default claude-opus-5-6 (needs 30-day data retention on the
+                                Anthropic organization; set claude-opus-5-5 under zero retention)
   CLAUDE_REVIEW_EFFORT          default low (low|medium|high|xhigh|max)
   CLAUDE_REVIEW_MAX_CALLS_PER_HOUR  default 120 (0 disables the provider)
   CLAUDE_REVIEW_TIMEOUT_SECONDS default 30
@@ -29,9 +30,10 @@ from typing import Any, Mapping, Sequence
 logger = logging.getLogger(__name__)
 
 PROVIDER = "claude"
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = "claude-opus-5-6"
 _EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+_FAILED_STOPS = {"refusal", "max_tokens", "schema_enforcement_failed"}
 
 _LOCK = threading.Lock()
 _WINDOW_STARTED = 0.0
@@ -132,13 +134,20 @@ def _usage(response: Any) -> dict[str, Any]:
 
 async def structured_call(*, task: str, system: str, payload: Mapping[str, Any],
                           schema: Mapping[str, Any], max_tokens: int = 4000,
-                          cache_seconds: int = 600) -> dict[str, Any]:
-    """One structured Claude request. Never raises; failures come back as ``ok: False``."""
-    name = model()
+                          cache_seconds: int = 600, effort: str | None = None,
+                          model_name: str | None = None, max_chars: int = 24000,
+                          timeout_seconds: float | None = None) -> dict[str, Any]:
+    """One structured Claude request. Never raises; failures come back as ``ok: False``.
+
+    ``effort``, ``model_name`` and ``timeout_seconds`` override the review defaults for heavier
+    tasks (code patches, governance reviews); ``max_chars`` bounds the serialised payload.
+    """
+    name = (model_name or model()).strip()
     if not claude_available():
         return {"ok": False, "provider": PROVIDER, "model": name, "error": "not_available"}
-    body = json.dumps(payload, default=str, sort_keys=True, separators=(",", ":"))[:24000]
-    cache_key = f"{task}:{name}:{hash(body)}"
+    chosen_effort = effort if effort in _EFFORTS else _effort()
+    body = json.dumps(payload, default=str, sort_keys=True, separators=(",", ":"))[:max(1000, int(max_chars))]
+    cache_key = f"{task}:{name}:{chosen_effort}:{hash(system)}:{hash(body)}"
     hit = _CACHE.get(cache_key)
     if hit and time.monotonic() - hit[0] < cache_seconds:
         return {**hit[1], "cache_hit": True}
@@ -173,11 +182,13 @@ async def structured_call(*, task: str, system: str, payload: Mapping[str, Any],
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{"role": "user", "content": body}],
-        "output_config": {"effort": _effort(),
+        "output_config": {"effort": chosen_effort,
                           "format": {"type": "json_schema", "schema": _schema_for_claude(schema)}},
     }
     try:
         client = _get_client()
+        if timeout_seconds:
+            client = client.with_options(timeout=float(timeout_seconds))
         if _env_bool("CLAUDE_REVIEW_FALLBACKS", True):
             response = await client.beta.messages.create(betas=[_FALLBACK_BETA], fallbacks="default", **params)
         else:
@@ -218,12 +229,12 @@ async def structured_call(*, task: str, system: str, payload: Mapping[str, Any],
 
     served = str(getattr(response, "model", "") or name)
     usage = _usage(response)
-    await settle("ok" if getattr(response, "stop_reason", None) not in {"refusal", "max_tokens"} else "error",
-                 usage=usage, error=None)
-    if getattr(response, "stop_reason", None) == "refusal":
-        return {"ok": False, "provider": PROVIDER, "model": served, "error": "refusal"}
-    if getattr(response, "stop_reason", None) == "max_tokens":
-        return {"ok": False, "provider": PROVIDER, "model": served, "error": "max_tokens"}
+    stop = getattr(response, "stop_reason", None)
+    await settle("ok" if stop not in _FAILED_STOPS else "error", usage=usage, error=None)
+    if stop in _FAILED_STOPS:
+        # refusal: the whole fallback chain declined; max_tokens: cut off mid-answer;
+        # schema_enforcement_failed: the output never matched the schema, so discard it.
+        return {"ok": False, "provider": PROVIDER, "model": served, "error": str(stop)}
     text = next((getattr(b, "text", "") for b in response.content if getattr(b, "type", "") == "text"), "")
     try:
         data = json.loads(text)

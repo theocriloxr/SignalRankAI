@@ -6279,6 +6279,16 @@ async def quality_command(update, context) -> None:
 		await update.message.reply_text(safe_command_error("Could not build the quality report.", exc))
 
 
+def _backend_label(status: dict) -> str:
+	return "Claude" if str(status.get("backend") or status.get("provider") or "") == "claude" else "OpenAI"
+
+
+def _backend_key_hint(status: dict) -> str:
+	if _backend_label(status) == "Claude":
+		return "Add ANTHROPIC_API_KEY on the server with: sudo sr env-set ANTHROPIC_API_KEY"
+	return "Add OPENAI_API_KEY on the server with: sudo sr env-set OPENAI_API_KEY"
+
+
 def _claude_status_line() -> str:
 	try:
 		from services.claude_ai import provider_status as _claude_status
@@ -6294,7 +6304,7 @@ def _claude_status_line() -> str:
 
 
 async def ai_status_command(update, context) -> None:
-	"""Owner/admin: show secret-safe AI provider routing and OpenAI circuit state."""
+	"""Owner/admin: show secret-safe AI provider routing and backend circuit state."""
 	if update.effective_user is None or update.message is None:
 		return
 	if not _is_admin(update.effective_user.id):
@@ -6313,8 +6323,9 @@ async def ai_status_command(update, context) -> None:
 			"",
 			f"Primary: {status.get('primary_provider', 'openai')}",
 			f"Order: {' → '.join(status.get('provider_order') or [])}",
-			f"OpenAI configured: {'yes' if status.get('configured') else 'no'}",
-			f"OpenAI available: {'yes' if status.get('available') else 'no'}",
+			f"AI backend: {_backend_label(status)}",
+			f"{_backend_label(status)} key configured: {'yes' if status.get('configured') else 'no'}",
+			f"{_backend_label(status)} available: {'yes' if status.get('available') else 'no'}",
 			f"Gemini fallback configured: {'yes' if gemini_configured else 'no'}",
 			f"Claude reviewer: {_claude_status_line()}",
 			f"Signal model: {status.get('signal_model', 'n/a')}",
@@ -6325,15 +6336,10 @@ async def ai_status_command(update, context) -> None:
 			+ (f" ({circuit.get('reason')}, {circuit.get('seconds_remaining')}s)" if circuit.get('open') else ""),
 			f"Budget: {budget.get('calls_used', 0)}/{budget.get('max_calls', 0)} per {budget.get('window_seconds', 0)}s",
 			f"Cache: {cache.get('hits', 0)} hits / {cache.get('misses', 0)} misses ({cache.get('entries', 0)} entries)",
-			f"OpenAI tokens this process: in {usage.get('input_tokens', 0)} / out {usage.get('output_tokens', 0)}",
+			f"{_backend_label(status)} tokens this process: in {usage.get('input_tokens', 0)} / out {usage.get('output_tokens', 0)}",
 		]
 		if not status.get("configured"):
-			lines += [
-				"",
-				"Claude reviews signals while OpenAI is missing: add ANTHROPIC_API_KEY as a server secret.",
-				"To connect OpenAI, add OPENAI_API_KEY as a Railway secret and redeploy.",
-				"Do not paste the API key into Telegram or chat logs.",
-			]
+			lines += ["", _backend_key_hint(status), "Do not paste the API key into Telegram or chat logs."]
 		await update.message.reply_text("\n".join(lines))
 	except Exception as exc:
 		await update.message.reply_text(safe_command_error("Could not read AI provider status.", exc))
@@ -6371,7 +6377,7 @@ async def ai_improve_command(update, context) -> None:
 
 
 async def ai_test_command(update, context) -> None:
-	"""Owner/admin: make one minimal structured OpenAI Responses API probe."""
+	"""Owner/admin: make one minimal structured probe to the AI backend (Claude by default)."""
 	if update.effective_user is None or update.message is None:
 		return
 	if not _is_admin(update.effective_user.id):
@@ -6382,26 +6388,26 @@ async def ai_test_command(update, context) -> None:
 		status = provider_status()
 		if not status.get("configured"):
 			await update.message.reply_text(
-				"OpenAI is not connected. Add OPENAI_API_KEY as a Railway secret, redeploy, then run /ai_test again."
+				f"{_backend_label(status)} is not connected. {_backend_key_hint(status)} Then run /ai_test again."
 			)
 			return
 		result = await test_connection()
 		if result.get("connected"):
 			await update.message.reply_text(
-				"✅ OpenAI connection verified.\n"
+				f"✅ {_backend_label(status)} connection verified.\n"
 				f"Model: {result.get('model', status.get('signal_model', 'n/a'))}\n"
 				f"Latency: {result.get('latency_ms', 'n/a')} ms\n"
-				"Provider order remains OpenAI → Gemini → local."
+				f"Provider order: {' → '.join(status.get('provider_order') or [])}."
 			)
 			return
 		error = str(result.get("error") or "unknown_error")
 		await update.message.reply_text(
-			"❌ OpenAI connectivity probe failed.\n"
+			f"❌ {_backend_label(status)} connectivity probe failed.\n"
 			f"Reason: {error}\n"
 			"SignalRank will keep using the configured fallback providers; deterministic safety gates are unchanged."
 		)
 	except Exception as exc:
-		await update.message.reply_text(safe_command_error("OpenAI connectivity test failed.", exc))
+		await update.message.reply_text(safe_command_error("AI connectivity test failed.", exc))
 
 
 async def gemini_command(update, context) -> None:
@@ -6626,7 +6632,7 @@ async def codex_audit_command(update, context) -> None:
 			ai_review = dict(external_review.get("review") or {})
 			ai_findings = [str(x) for x in ai_review.get("highest_risk_findings") or []]
 			if ai_findings:
-				await update.message.reply_text("OpenAI aggregate review findings:\n" + "\n".join(f"- {x[:220]}" for x in ai_findings[:6]))
+				await update.message.reply_text("AI aggregate review findings:\n" + "\n".join(f"- {x[:220]}" for x in ai_findings[:6]))
 	except Exception as exc:
 		await update.message.reply_text(safe_command_error("Codex audit failed.", exc))
 

@@ -132,7 +132,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("version", "Show the deployed build fingerprint", "OWNER", "Owner"),
     CommandSpec("provider_status", "View provider circuits and freshness", "OWNER", "Owner"),
     CommandSpec("ai_status", "View AI routing, models, budget, and circuit state", "OWNER", "Owner"),
-    CommandSpec("ai_test", "Verify the OpenAI Responses API connection", "OWNER", "Owner"),
+    CommandSpec("ai_test", "Verify the AI backend connection", "OWNER", "Owner"),
     CommandSpec("broadcast", "Send an owner announcement", "OWNER", "Owner"),
     CommandSpec("performance_rebuild", "Run bounded performance projection rebuild", "OWNER", "Owner"),
     CommandSpec("stale_tick_relabel", "Review and apply the stale-tick shadow label correction", "OWNER", "Owner"),

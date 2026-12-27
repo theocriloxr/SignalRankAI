@@ -281,7 +281,7 @@ function AiSpend() {
   const budgets = rows(data?.budgets);
   const alerts = rows(data?.alerts);
   const unpriced = Array.isArray(data?.unpriced_models) ? (data?.unpriced_models as unknown[]).map(String) : [];
-  return <Card title="AI spend" eyebrow="OpenAI and Gemini"
+  return <Card title="AI spend" eyebrow="Claude, OpenAI and Gemini"
     description={display(data?.basis, "Estimated cost of AI calls, from the usage log.")}
     actions={<label className="ui-field">Window<select className="ui-select" value={days} onChange={e => setDays(Number(e.target.value))}>
       {[1, 7, 30, 90].map(n => <option key={n} value={n}>{n === 1 ? "Last 24 hours" : `Last ${n} days`}</option>)}</select></label>}>

@@ -665,6 +665,8 @@ def _ai_review_text(signal: DictType[str, Any]) -> Optional[str]:
         label = "OpenAI"
     elif provider == "gemini" or raw_reason.startswith("gemini_"):
         label = "Gemini"
+    elif provider == "claude" or raw_reason.startswith("claude_"):
+        label = "Claude"
     else:
         label = "AI review"
     parts: List[str] = []

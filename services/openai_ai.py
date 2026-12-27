@@ -68,19 +68,44 @@ def _api_key() -> str:
     return str(os.getenv("OPENAI_API_KEY") or os.getenv("CODEX_OPENAI_API_KEY") or "").strip()
 
 
+def ai_backend() -> str:
+    """Which model serves this module's structured requests (27 Dec 2026).
+
+    ``AI_BACKEND=claude`` (the default) sends every request here, and every feature built on it
+    (signal review, explanations, news sentiment, regime and risk reviews, questions, performance
+    reviews, evolution proposals), to Claude through ``services.claude_ai``. ``AI_BACKEND=openai``
+    restores the OpenAI Responses API path below.
+    """
+    value = str(os.getenv("AI_BACKEND") or "claude").strip().lower()
+    return value if value in {"claude", "openai"} else "claude"
+
+
+def _use_claude() -> bool:
+    return ai_backend() == "claude"
+
+
 def openai_available() -> bool:
-    return bool(_api_key() and _env_bool("OPENAI_AI_ENABLED", True) and _env_bool("OPENAI_SIGNAL_REVIEW_ENABLED", True))
+    """True when this module's AI backend can take requests (kept under its old name for callers)."""
+    if not (_env_bool("OPENAI_AI_ENABLED", True) and _env_bool("OPENAI_SIGNAL_REVIEW_ENABLED", True)):
+        return False
+    if _use_claude():
+        from services.claude_ai import claude_available
+
+        return claude_available()
+    return bool(_api_key())
 
 
 def preferred_provider() -> str:
-    return str(os.getenv("AI_PRIMARY_PROVIDER") or "openai").strip().lower()
+    return str(os.getenv("AI_PRIMARY_PROVIDER") or ("claude" if _use_claude() else "openai")).strip().lower()
 
 
 def provider_order() -> tuple[str, ...]:
-    raw = str(os.getenv("AI_PROVIDER_ORDER") or "openai,claude,gemini,local")
+    raw = str(os.getenv("AI_PROVIDER_ORDER") or ("claude,gemini,local" if _use_claude() else "openai,claude,gemini,local"))
     order: list[str] = []
     for item in raw.split(","):
         name = item.strip().lower()
+        if name == "openai" and _use_claude():
+            name = "claude"  # the OpenAI slot is served by Claude; never call it twice
         if name in {"openai", "claude", "gemini", "local"} and name not in order:
             order.append(name)
     if "local" not in order:
@@ -251,6 +276,41 @@ def _open_circuit(reason: str, seconds: int) -> None:
         _CIRCUIT_REASON = str(reason or "provider_error")[:80]
 
 
+async def _claude_structured_response(
+    *,
+    task: str,
+    system: str,
+    payload: Mapping[str, Any],
+    schema: Mapping[str, Any],
+    deep: bool,
+    max_output_tokens: int,
+) -> dict[str, Any]:
+    """The Claude path for every structured request; same result shape as the OpenAI path."""
+    from services import claude_ai
+
+    if not _env_bool("OPENAI_AI_ENABLED", True):
+        return {"ok": False, "provider": "claude", "error": "ai_disabled"}
+    deep_effort = str(os.getenv("CLAUDE_DEEP_EFFORT") or "medium").strip().lower()
+    result = await claude_ai.structured_call(
+        task=task,
+        system=system[:8000],
+        payload=payload,
+        schema=schema,
+        # Thinking is always on and counts toward max_tokens, so leave room above the answer.
+        max_tokens=max(4000 if not deep else 8000, int(max_output_tokens) * 4),
+        cache_seconds=int(_cache_ttl_seconds(deep=deep)),
+        effort=deep_effort if deep else None,
+        model_name=(os.getenv("CLAUDE_DEEP_MODEL") or None) if deep else None,
+        timeout_seconds=_env_float("CLAUDE_DEEP_TIMEOUT_SECONDS", 90.0, minimum=5.0, maximum=600.0) if deep else None,
+    )
+    result = dict(result)
+    result.setdefault("task", task)
+    result["input_hash"] = _fingerprint(payload)
+    if result.get("ok"):
+        _record_usage(result.get("usage") if isinstance(result.get("usage"), Mapping) else None)
+    return result
+
+
 async def _structured_response(
     *,
     task: str,
@@ -260,6 +320,11 @@ async def _structured_response(
     deep: bool = False,
     max_output_tokens: int = 500,
 ) -> dict[str, Any]:
+    if _use_claude():
+        return await _claude_structured_response(
+            task=task, system=system, payload=payload, schema=schema, deep=deep,
+            max_output_tokens=max_output_tokens,
+        )
     key = _api_key()
     if not key:
         return {"ok": False, "provider": "openai", "error": "OPENAI_API_KEY_not_configured"}
@@ -595,10 +660,20 @@ def provider_status() -> dict[str, Any]:
         usage_output_tokens = int(_USAGE_OUTPUT_TOKENS)
     window_seconds = _env_int("OPENAI_AI_WINDOW_SECONDS", 60, minimum=10, maximum=3600)
     max_calls = _env_int("OPENAI_AI_MAX_CALLS_PER_WINDOW", 6, minimum=0, maximum=10000)
-    configured = bool(_api_key())
-    signal_model = _model(deep=False)
+    claude = _use_claude()
+    if claude:
+        from services import claude_ai
+
+        configured = bool(claude_ai._api_key())
+        signal_model = claude_ai.model()
+        deep_model = str(os.getenv("CLAUDE_DEEP_MODEL") or signal_model)
+    else:
+        configured = bool(_api_key())
+        signal_model = _model(deep=False)
+        deep_model = _model(deep=True)
     return {
-        "provider": "openai",
+        "provider": "claude" if claude else "openai",
+        "backend": ai_backend(),
         "configured": configured,
         # Backward-compatible secret-safe alias used by operator/web diagnostics.
         "key_configured": configured,
@@ -607,15 +682,15 @@ def provider_status() -> dict[str, Any]:
         "available": openai_available(),
         "primary_provider": preferred_provider(),
         "provider_order": list(provider_order()),
-        "responses_api": True,
+        "responses_api": not claude,
         "store": False,
         "signal_model": signal_model,
         # Compatibility alias for earlier AI-operator clients. This is a model
         # identifier only and never contains API-key material.
         "fast_model": signal_model,
-        "deep_model": _model(deep=True),
-        "signal_reasoning_effort": _reasoning_effort(deep=False),
-        "deep_reasoning_effort": _reasoning_effort(deep=True),
+        "deep_model": deep_model,
+        "signal_reasoning_effort": (str(os.getenv("CLAUDE_REVIEW_EFFORT") or "low") if claude else _reasoning_effort(deep=False)),
+        "deep_reasoning_effort": (str(os.getenv("CLAUDE_DEEP_EFFORT") or "medium") if claude else _reasoning_effort(deep=True)),
         "timeout_seconds": _env_float("OPENAI_SIGNAL_REVIEW_TIMEOUT_SECONDS", 5.0, minimum=1.0, maximum=120.0),
         "deep_timeout_seconds": _env_float("OPENAI_DEEP_TIMEOUT_SECONDS", 25.0, minimum=1.0, maximum=120.0),
         "budget": {
