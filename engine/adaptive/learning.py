@@ -301,10 +301,11 @@ def _runtime_health_metrics(rows: list[dict[str, Any]], *, minimum_live: int,
 
 async def monitor_profile_health() -> dict[str, Any]:
     """Commit health decisions independently from research; invalidate under lock."""
-    from .lifecycle import lock_profile_lifecycle
+    from .lifecycle import health_db_timeout_seconds, lock_profile_lifecycle
     from .repository import invalidate_profile_cache
 
-    async with get_session(priority="critical", label="adaptive.monitor", timeout_seconds=4) as session:
+    async with get_session(priority="critical", label="adaptive.monitor",
+                           timeout_seconds=health_db_timeout_seconds()) as session:
         await lock_profile_lifecycle(session)
         drift = await _monitor_runtime_profiles(session)
         for asset in drift.get("suspended_assets", []):

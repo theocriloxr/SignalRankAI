@@ -112,6 +112,13 @@ class DBAdmissionController:
             borrower_ceiling = max(0, self.capacity - self.foreground_reserve)
             if total_active >= borrower_ceiling:
                 return False
+            # A freed slot belongs to the foreground work already queued for it.
+            # Without a reserve, heavy analytics kept retaking both slots while
+            # critical work timed out (production, 28 Dec 2026).
+            owed = sum(min(self._waiting[item], max(0, self.limits[item] - self._active[item]))
+                       for item in (DBPriority.INTERACTIVE, DBPriority.CRITICAL))
+            if self.capacity - total_active <= owed:
+                return False
             if self._foreground_pressure():
                 free_slots = self.capacity - total_active
                 if free_slots <= self.foreground_reserve:

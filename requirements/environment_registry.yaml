@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1490,
+  "variable_count": 1491,
   "variables": [
     {
       "declared_defaults": {},
@@ -404,8 +404,7 @@
       "name": "ADAPTIVE_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:377",
-        "engine/adaptive/repository.py:120"
+        "engine/adaptive/learning.py:378"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -486,6 +485,16 @@
       "sensitive": false
     },
     {
+      "declared_defaults": {},
+      "name": "ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS",
+      "production_example_default": null,
+      "read_locations": [
+        "engine/adaptive/lifecycle.py:29"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
       "declared_defaults": {
         ".env.example": "60",
         "deploy/railway_roles/analytics.env": "60"
@@ -518,7 +527,7 @@
       "name": "ADAPTIVE_LEARNING_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/lifecycle.py:108"
+        "engine/adaptive/lifecycle.py:116"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -533,7 +542,7 @@
       "name": "ADAPTIVE_LEARNING_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/lifecycle.py:110"
+        "engine/adaptive/lifecycle.py:118"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -562,7 +571,7 @@
       "name": "ADAPTIVE_LOOKBACK_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:368"
+        "engine/adaptive/learning.py:369"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -607,7 +616,7 @@
       "name": "ADAPTIVE_MIN_OUTCOME_SAMPLES",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:367"
+        "engine/adaptive/learning.py:368"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -622,7 +631,7 @@
       "name": "ADAPTIVE_OPTIMISATION_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:364"
+        "engine/adaptive/learning.py:365"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -719,8 +728,8 @@
       "name": "ADAPTIVE_WFO_COST_R",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:570",
-        "engine/adaptive/learning.py:601"
+        "engine/adaptive/learning.py:571",
+        "engine/adaptive/learning.py:602"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -735,9 +744,9 @@
       "name": "ADAPTIVE_WFO_EMBARGO_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:569",
-        "engine/adaptive/learning.py:600",
-        "engine/adaptive/learning.py:726"
+        "engine/adaptive/learning.py:570",
+        "engine/adaptive/learning.py:601",
+        "engine/adaptive/learning.py:727"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -752,8 +761,8 @@
       "name": "ADAPTIVE_WFO_MINIMUM_TRAIN_ROWS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:567",
-        "engine/adaptive/learning.py:598"
+        "engine/adaptive/learning.py:568",
+        "engine/adaptive/learning.py:599"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -768,8 +777,8 @@
       "name": "ADAPTIVE_WFO_VALIDATION_ROWS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:568",
-        "engine/adaptive/learning.py:599"
+        "engine/adaptive/learning.py:569",
+        "engine/adaptive/learning.py:600"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6876,7 +6885,7 @@
       "name": "GITHUB_SHA",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/learning.py:539"
+        "engine/adaptive/learning.py:540"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12903,7 +12912,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:90",
-        "engine/adaptive/learning.py:539",
+        "engine/adaptive/learning.py:540",
         "engine/admin_pulse.py:344",
         "engine/core.py:1774",
         "engine/core.py:1799",

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -10,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.redis_state import state
 from db.session import get_session
-from .lifecycle import approval_lease, lock_profile_lifecycle, health_interval_seconds
+from .lifecycle import approval_lease, health_db_timeout_seconds, lock_profile_lifecycle, health_interval_seconds
 from .market_input import MarketInputSnapshot, persist_market_inputs, restore_market_input
 
 logger = logging.getLogger(__name__)
@@ -114,10 +113,12 @@ async def persist_signal_adaptive_evidence(session: AsyncSession, signal: Any, p
 async def publish_approved_profiles() -> int:
     from .health_baselines import baseline_valid
     published = 0
+    # Lease renewal is part of the health check. As background work it was dropped
+    # whenever any analytics job was active, so valid approvals would lapse (28 Dec 2026).
     async with get_session(
-        priority="background",
+        priority="critical",
         label="adaptive.publish_profiles",
-        timeout_seconds=float(os.getenv("ADAPTIVE_DB_TIMEOUT_SECONDS", "4") or 4),
+        timeout_seconds=health_db_timeout_seconds(),
     ) as session:
         await lock_profile_lifecycle(session)
         rows = (

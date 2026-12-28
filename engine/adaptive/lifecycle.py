@@ -24,6 +24,14 @@ def health_interval_seconds() -> float:
     return value
 
 
+def health_db_timeout_seconds() -> float:
+    """How long a health check may queue for a database slot; leases outlast it."""
+    value = float(os.getenv("ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS", "30") or 30)
+    if not math.isfinite(value) or not 1 <= value <= 60:
+        raise ValueError("adaptive_health_db_timeout_must_be_1_to_60_seconds")
+    return value
+
+
 async def lock_profile_lifecycle(session: Any) -> None:
     # Publication and deactivation share this transaction lock, so an older
     # publisher cannot overwrite a suspension after reading an approved row.
