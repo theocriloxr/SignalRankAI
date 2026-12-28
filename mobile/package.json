@@ -14,7 +14,7 @@
     "fix-deps": "npx expo install --fix"
   },
   "dependencies": {
-    "expo": "57.0.27",
+    "expo": "57.0.34",
     "expo-constants": "~57.0.21",
     "expo-device": "~57.0.1",
     "expo-linking": "~57.0.12",
@@ -31,10 +31,7 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "micromatch": "$@signalrank/metro-watch-glob",
-    "xcode": {
-      "uuid": "11.1.1"
-    }
+    "micromatch": "$@signalrank/metro-watch-glob"
   },
   "engines": {
     "node": "^22.13.0 || >=24.0.0",

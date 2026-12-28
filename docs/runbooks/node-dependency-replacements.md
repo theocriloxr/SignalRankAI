@@ -24,7 +24,7 @@ the directory and hostile-input tests and was replaced with this adapter.
 
 ## Mobile
 
-Expo is pinned to 57.0.27 with SDK-matched React Native 0.86.3, native module
+Expo is pinned to 57.0.34 with SDK-matched React Native 0.86.3, native module
 versions and TypeScript 6.0.3. The unused deprecated `baseUrl` is removed rather
 than suppressing its compiler error. The current Expo file-map patch no longer
 depends on micromatch. The remaining standard Metro file-map consumes only

@@ -2144,15 +2144,16 @@ async def _notify_outcome(signal: Dict[str, Any], status: str, price: float) -> 
             )
             notifications = (await session.execute(q)).scalars().all()
             # Every recipient in one query, not one per notification (28 Dec 2026).
-            _tg_ids = sorted({int(n.telegram_user_id) for n in notifications if n.telegram_user_id is not None})
+            _tg_ids = sorted({int(t) for t in (n.telegram_user_id for n in notifications) if t is not None})
             users_by_tg: dict[int, Any] = {}
             if _tg_ids:
                 for _u in (await session.execute(select(User).where(User.telegram_user_id.in_(_tg_ids)))).scalars().all():
-                    users_by_tg.setdefault(int(_u.telegram_user_id), _u)
+                    users_by_tg.setdefault(int(_u.telegram_user_id or 0), _u)
 
             for row in notifications:
                 try:
-                    user_row = users_by_tg.get(int(row.telegram_user_id)) if row.telegram_user_id is not None else None
+                    _tg_id = row.telegram_user_id
+                    user_row = users_by_tg.get(int(_tg_id)) if _tg_id is not None else None
                     if user_row is None:
                         claimed = await claim_outcome_notification_for_delivery(session, int(row.id))
                         if not claimed:

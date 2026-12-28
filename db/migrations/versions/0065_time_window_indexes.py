@@ -29,7 +29,7 @@ def upgrade() -> None:
         for name, table, columns in INDEXES:
             op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {table} {columns}")
             op.execute(
-                f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('{name}') "
+                f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('{name}') "  # nosec B608 - fixed names above
                 f"AND indrelid = '{table}'::regclass AND indisvalid AND indisready) "
                 f"THEN RAISE EXCEPTION '{name}_invalid'; END IF; END $$"
             )

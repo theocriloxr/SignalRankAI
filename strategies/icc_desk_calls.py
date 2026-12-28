@@ -85,8 +85,12 @@ def _fetch() -> None:
     try:
         import urllib.request
 
-        req = urllib.request.Request(_url(), headers={"User-Agent": "SignalRankAI-icc-desk/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 - fixed https URL from config
+        url = _url()
+        if not url.lower().startswith("https://"):
+            raise ValueError("ICC_DESK_CALLS_URL must be https")
+        req = urllib.request.Request(url, headers={"User-Agent": "SignalRankAI-icc-desk/1.0"})
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- https is enforced just above and the URL is operator config
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - https enforced above
             text = resp.read(256 * 1024).decode("utf-8", "replace")
         calls = parse_calls(text)
         with _lock:

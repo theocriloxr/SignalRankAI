@@ -422,6 +422,7 @@ class Rules:
 def spec_id(asset: str, tf: str, family: str, params: Mapping[str, Any], direction: str, stop: float,
             target: float, style: str = "swing") -> str:
     raw = json.dumps([asset, tf, family, dict(sorted(params.items())), direction, stop, target, style])
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- short stable ID, not security; changing it would orphan stored strategies
     return "ds_" + hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:12]
 
 

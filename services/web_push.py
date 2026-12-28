@@ -53,6 +53,7 @@ def encrypt_payload(payload: bytes, p256dh_b64: str, auth_b64: str, *,
     receiver_pub_bytes = b64u_decode(p256dh_b64)
     auth_secret = b64u_decode(auth_b64)
     receiver_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), receiver_pub_bytes)
+    # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size -- P-256 is the curve RFC 8291 and RFC 8292 require
     sender = sender or ec.generate_private_key(ec.SECP256R1())
     sender_pub_bytes = public_bytes(sender)
     shared = sender.exchange(ec.ECDH(), receiver_pub)
@@ -115,6 +116,7 @@ async def vapid_private_key(session) -> ec.EllipticCurvePrivateKey:
         if decrypted:
             _cached_key = _key_from_pem(decrypted)
             return _cached_key
+    # nosemgrep: python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size -- P-256 is the curve RFC 8291 and RFC 8292 require
     key = ec.generate_private_key(ec.SECP256R1())
     pem_text = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                  serialization.NoEncryption()).decode()

@@ -30,6 +30,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
+# nosemgrep: python.lang.security.use-defused-xml.use-defused-xml -- _parse_xml caps size and refuses DTDs, entities and wide encodings
 from xml.etree import ElementTree as ET
 
 logger = logging.getLogger(__name__)
@@ -98,9 +99,12 @@ def _child_text(element: ET.Element, name: str) -> str:
 def _parse_xml(data: bytes) -> ET.Element:
     if len(data) > _MAX_XML_BYTES:
         raise ValueError("feed too large")
-    if b"<!DOCTYPE" in data[:2048] or b"<!ENTITY" in data:
+    # A UTF-16 document would hide "<!DOCTYPE" from the byte checks below; SEC feeds are single-byte.
+    if b"\x00" in data or data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        raise ValueError("feed is not single-byte text; refused")
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
         raise ValueError("feed declares a DTD or entities; refused")
-    return ET.fromstring(data)
+    return ET.fromstring(data)  # nosec B314 - size capped, DTDs and entities refused above
 
 
 def _parse_time(value: str) -> datetime | None:

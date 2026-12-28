@@ -3954,7 +3954,7 @@ async def _grant_conversion_rewards(session: AsyncSession, *, attribution: Any, 
                                        Subscription.expires_at.is_not(None))
             .order_by(Subscription.expires_at.desc()).limit(1).with_for_update()
         )).scalar_one_or_none()
-        if active is not None:
+        if active is not None and active.expires_at is not None:
             active.expires_at = active.expires_at + timedelta(days=welcome_days)
             session.add(ReferralReward(referrer_user_id=int(referrer.id), referred_user_id=int(referred_user.id),
                                        reward_type="welcome_days", reward_value=int(welcome_days),
