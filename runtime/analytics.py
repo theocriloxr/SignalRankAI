@@ -576,6 +576,9 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
         if _enabled("GATE_SCORECARD_ENABLED", True):
             from services.gate_scorecard import gate_scorecard_loop
             tasks.append(asyncio.create_task(gate_scorecard_loop(stop), name="gate-scorecard"))
+        if _enabled("CLAUDE_BRIEF_ENABLED", True):
+            from services.claude_brief import claude_brief_loop
+            tasks.append(asyncio.create_task(claude_brief_loop(stop), name="claude-brief"))
         if _enabled("CONTINUOUS_IMPROVEMENT_REVIEW_ENABLED", True):
             from services.continuous_improvement.scheduler import continuous_improvement_loop
             tasks.append(

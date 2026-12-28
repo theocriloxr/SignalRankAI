@@ -1426,6 +1426,24 @@ async def operator_replay_evidence(
     return data
 
 
+@router.get("/operator/claude-brief")
+async def operator_claude_brief(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Daily Claude system brief: advisory reading of the system's own evidence (owner/admin only)."""
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.claude_ai import claude_available
+    from services.claude_brief import latest
+
+    document = latest()
+    if document:
+        return document
+    return {"ok": False, "brief": None, "history": [],
+            "status": "collecting" if claude_available() else "claude_not_configured",
+            "note": ("The first brief is written about 30 minutes after the analytics service starts."
+                     if claude_available() else
+                     "Add ANTHROPIC_API_KEY on the server (sudo sr env-set ANTHROPIC_API_KEY) to turn on the daily brief.")}
+
+
 @router.get("/operator/gate-scorecard")
 async def operator_gate_scorecard(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     """How setups each gate turned away actually turned out (shadow; owner/admin only; from Redis)."""

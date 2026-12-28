@@ -39,6 +39,7 @@ export function OwnerControls({ authority }: { authority: string }) {
   return <div className="ws-stack">
     <ScopedKillSwitches owner={owner}/>
     <AccountMergeReview owner={owner}/>
+    <ClaudeBrief/>
     <ReplayEvidence/>
     <GateScorecard/>
     <AiSpend/>
@@ -425,5 +426,56 @@ function GateScorecard() {
         })}</tbody>
       </TableWrap>
     </>}
+  </Card>;
+}
+
+const BRIEF_HEALTH: Record<string, { tone: "positive" | "warning" | "negative" | "neutral"; label: string }> = {
+  healthy: { tone: "positive", label: "Healthy" },
+  watch: { tone: "warning", label: "Watch" },
+  problem: { tone: "negative", label: "Problem" },
+};
+const STRENGTH_TONE: Record<string, "positive" | "warning" | "neutral"> = { strong: "positive", moderate: "warning", weak: "neutral" };
+
+/** Daily Claude system brief (28 Dec 2026): advisory only, never changes a setting. */
+function ClaudeBrief() {
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await client.GET("/api/v1/platform/operator/claude-brief");
+        if (cancelled) return;
+        if (result.response.ok && result.data) setData(record(result.data));
+        else setError(refusal(result.response.status, result.error));
+      } catch { if (!cancelled) setError("The Claude brief could not be loaded."); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const brief = record(data?.brief);
+  const health = BRIEF_HEALTH[display(brief.health, "")];
+  const findings = rows(brief.findings);
+  const experiments = rows(brief.experiments);
+  const keep = Array.isArray(brief.keep_as_is) ? brief.keep_as_is.map(String) : [];
+  const missing = Array.isArray(brief.missing_data) ? brief.missing_data.map(String) : [];
+  return <Card title="Claude's daily brief" eyebrow="Advisory only"
+    description="Once a day Claude reads the filter scorecard, the trade-replay evidence, the track record and the decision funnel, and writes this report. It suggests; it never changes a setting or a signal."
+  >
+    {error && <Feedback error>{error}</Feedback>}
+    {data && !data.brief && <p className="ui-muted">{display(data.note, data.error ? `The last brief failed (${display(data.error)}).` : "No brief yet.")}</p>}
+    {data?.brief ? <>
+      <p>{health && <Badge tone={health.tone}>{health.label}</Badge>} <strong>{display(brief.headline)}</strong></p>
+      <p>{display(brief.signal_flow)}</p>
+      <p className="ui-muted">{`Written ${display(data.generated_at).slice(0, 16).replace("T", " ")} UTC by ${display(data.model)}.`}</p>
+      {findings.length > 0 && <TableWrap label="Findings"><thead><tr><th>Finding</th><th>Evidence</th><th>Strength</th></tr></thead>
+        <tbody>{findings.map((f, i) => <tr key={i}><th>{display(f.title)}</th><td>{display(f.evidence)}</td>
+          <td><Badge tone={STRENGTH_TONE[display(f.strength, "weak")] ?? "neutral"}>{display(f.strength)}</Badge></td></tr>)}</tbody>
+      </TableWrap>}
+      {experiments.length > 0 && <TableWrap label="Shadow experiments to consider"><thead><tr><th>Idea</th><th>How to test in shadow</th><th>Counts as success</th></tr></thead>
+        <tbody>{experiments.map((x, i) => <tr key={i}><th>{display(x.hypothesis)}</th><td>{display(x.shadow_test)}</td><td>{display(x.success_metric)}</td></tr>)}</tbody>
+      </TableWrap>}
+      {keep.length > 0 && <p><strong>Keep as is:</strong> {keep.join(" · ")}</p>}
+      {missing.length > 0 && <p className="ui-muted">Missing data: {missing.join(" · ")}</p>}
+    </> : null}
   </Card>;
 }

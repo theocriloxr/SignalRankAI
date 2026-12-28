@@ -1,5 +1,5 @@
 {
-  "file_count": 2898,
+  "file_count": 2900,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 182,
+      "line_count": 188,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "cae574591e3dccf4a8cee24fe583457f13d95d9ee4b28e5e962d7193ebcc8940",
-      "size_bytes": 22991
+      "sha256": "da81b3ff9647c187dc8ef49d23bf6c41bb862282a5d3dc06e39bccde22c69de4",
+      "size_bytes": 23979
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -7747,11 +7747,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 342,
+      "line_count": 343,
       "path": "docs/release/TELEGRAM_WEB_PARITY_MATRIX.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "d52cb52bc978259c8e4c60d47a014c8966ce01976c172e403b1ace5bc63609b1",
-      "size_bytes": 17804
+      "sha256": "21b2af6213be08b1bd1ae6ad092a754ff04e4021e64590ec2b39c52e295bdb49",
+      "size_bytes": 17845
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -12427,11 +12427,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 40,
+      "line_count": 41,
       "path": "frontend/scripts/owner-controls.test.mjs",
       "reason": "repository asset explicitly retained; no generated-state signature detected",
-      "sha256": "d87bb1b25f70b371a3b3e8e39c76c5683529608a4a86f066623afef8f7d3d8e3",
-      "size_bytes": 2092
+      "sha256": "62a05014edb24625b00f976ab0e480bc1ceefc5f97647c9b8ad7fe4b40dbe380",
+      "size_bytes": 2156
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -12835,11 +12835,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 429,
+      "line_count": 481,
       "path": "frontend/src/components/OwnerControls.tsx",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "eb13ec42d2ed307c675be52279fe6c295db657aedbd6518ce5930c80771fa0a8",
-      "size_bytes": 28054
+      "sha256": "e5fdd251ccb154dfe77c4eadf349dded5648c400abfb06879ce7c281e44d862e",
+      "size_bytes": 31313
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -13107,11 +13107,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 10181,
+      "line_count": 10220,
       "path": "frontend/src/lib/api.d.ts",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "450aaade38434de92acf2d9615e52acd62243a7215cfaa9d54da1913dbeb3d19",
-      "size_bytes": 297820
+      "sha256": "0bfeca1aec34abb87e81628a5aa693f536eef0b2df89868c9aacf533d14bced2",
+      "size_bytes": 298923
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -14622,7 +14622,7 @@
       "line_count": 3,
       "path": "requirements-build-tools.txt",
       "reason": "configuration, data, or product asset retained",
-      "sha256": "bbadcd034430729246be9de1351341c13c1fc041105ff40d514a9774ab044ee0",
+      "sha256": "557b082fffcc7af118baeddab83e148b673ea0d9d166a0af7f0a0a592fe4106b",
       "size_bytes": 45
     },
     {
@@ -14630,7 +14630,7 @@
       "line_count": 1814,
       "path": "requirements-market-data-sdk.lock",
       "reason": "repository asset explicitly retained; no generated-state signature detected",
-      "sha256": "a7c601eaf9847d2d43911a6e84f136cb2e42efa7ac04231f480ee6a7cca98821",
+      "sha256": "5c8502d48fa74dfb8a1d45211391d2ae1e30cd1153998107a2824c1836f9ecd6",
       "size_bytes": 145903
     },
     {
@@ -14723,11 +14723,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17378,
+      "line_count": 17408,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "b3d21151200a3a2329c1e1fc2e9c15182e3bebb0a4c9f6617d2462b62c0430f0",
-      "size_bytes": 505920
+      "sha256": "1832251977dd1b42a5aa18846583084db44d3afd97c066f5fb1932de7ba46cad",
+      "size_bytes": 506682
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14747,11 +14747,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 1414,
+      "line_count": 1422,
       "path": "requirements/feature_flags.yaml",
       "reason": "machine-readable governance",
-      "sha256": "812ab1ea747fb69f67788549585da733e6d870a77f32b282e439d9e005ce15d6",
-      "size_bytes": 47442
+      "sha256": "b4cebdb140d307c52110374c1ee5aee16cf2b0c938d700f0d8ac805a30060c0f",
+      "size_bytes": 47704
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14835,11 +14835,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 615,
+      "line_count": 618,
       "path": "runtime/analytics.py",
       "reason": "production/build source",
-      "sha256": "eb82ef67f85fb7b5fcca55df94a1bc721101589711318aa03330436148f47607",
-      "size_bytes": 28734
+      "sha256": "425d43f1afe07b03ed917cdaf4c95531805235aff8b5dd8dbc26ac06df8275b7",
+      "size_bytes": 28941
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16280,6 +16280,14 @@
       "reason": "production/build source",
       "sha256": "3b7afa9005191708d6f3b21d5fc7c50f7c145a67c868b3f0b999c85b8d7b3ee0",
       "size_bytes": 13337
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 266,
+      "path": "services/claude_brief.py",
+      "reason": "production/build source",
+      "sha256": "e890355e21c5792a23330800f93de8583d99645b598988e659a0e14d82db26a2",
+      "size_bytes": 11734
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18952,6 +18960,14 @@
       "reason": "automated test evidence",
       "sha256": "e1d9fdc52e317a2652469dadda61e5492a784906a496d3dec6d217cb3d37eb9f",
       "size_bytes": 7616
+    },
+    {
+      "disposition": "TEST_ONLY",
+      "line_count": 84,
+      "path": "tests/test_claude_brief_20261228.py",
+      "reason": "automated test evidence",
+      "sha256": "f84b81f69f1f4ac679e49f87116a0afb89a894dc9f55ce574fa1e4e81c6a9fac",
+      "size_bytes": 3635
     },
     {
       "disposition": "TEST_ONLY",
@@ -22971,11 +22987,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 8063,
+      "line_count": 8081,
       "path": "web/platform_api.py",
       "reason": "production/build source",
-      "sha256": "60c044a4ad809612c23f3cd89d44f5422bee6de91ed516402eaf544c7ba40273",
-      "size_bytes": 341719
+      "sha256": "112d3ec274a09fba65400bad5e917f03dcbb6ec0884508bbf130ce4063d25388",
+      "size_bytes": 342689
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -23199,7 +23215,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 892,
-    "PRESERVE_BEHAVIOUR": 1469,
-    "TEST_ONLY": 536
+    "PRESERVE_BEHAVIOUR": 1470,
+    "TEST_ONLY": 537
   }
 }

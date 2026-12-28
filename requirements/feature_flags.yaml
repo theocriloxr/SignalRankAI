@@ -1,5 +1,5 @@
 {
-  "count": 175,
+  "count": 176,
   "flags": [
     {
       "dangerous": false,
@@ -244,6 +244,14 @@
     {
       "dangerous": false,
       "name": "CHAT_MT5_CREDENTIALS_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
+      "name": "CLAUDE_BRIEF_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
       "rollback": "restore previous environment value and redeploy",

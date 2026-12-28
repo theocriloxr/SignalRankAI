@@ -118,6 +118,11 @@ The current release candidate also includes:
   "sign out everywhere" failed on PostgreSQL (500, nothing revoked); Telegram delivered stock, index and commodity signals to FREE users (plan is crypto and FX); the public track record rebuilt for ~15 s on a visitor's request and concurrent cold requests each rebuilt it; `/analytics/events` returned 500 on a non-object body; optional alert emails had no link to turn them off; invalid escape sequences in the Paystack welcome message.
 - Test coverage: about 220 real-PostgreSQL platform tests had been skipped in local runs (no isolated `DATABASE_URL`); they now run in QA and two stale tests were corrected.
 
+### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)
+
+- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.
+- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. npm production audit: 0.
+
 ### 27 Dec 2026: Claude is the AI backend (no schema change)
 
 - `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once.
