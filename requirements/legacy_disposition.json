@@ -14755,11 +14755,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17470,
+      "line_count": 17467,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "d16e7c18a3b5a7497cdbe7f266108cc5d78f8b590969292f075541992d35cae0",
-      "size_bytes": 508362
+      "sha256": "3981a920579c3396f093ca5fbd001e42962f94af96f95f2507d96ea7244f42cc",
+      "size_bytes": 508218
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -16307,11 +16307,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 388,
+      "line_count": 427,
       "path": "services/claude_ai.py",
       "reason": "production/build source",
-      "sha256": "468f5fcc829ed744b55780f084dd2aa9088ad853c88ae9ce60de04fd92806c62",
-      "size_bytes": 17647
+      "sha256": "54d81453e08a8e07f2129ba2aed09e2f5fa26001f5e783150184a8a33613f1ba",
+      "size_bytes": 19625
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -17187,11 +17187,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 8722,
+      "line_count": 8724,
       "path": "signalrank_telegram/commands.py",
       "reason": "production/build source",
-      "sha256": "d37cca7901f71032d5010b8dd31f4fb5792f9075775631bb535aed9251dead22",
-      "size_bytes": 335938
+      "sha256": "3dce557828bbe41566d0c905b2157aeb9736e1906633047849c3eef430632016",
+      "size_bytes": 336143
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -19059,11 +19059,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 117,
+      "line_count": 149,
       "path": "tests/test_claude_reviewer_20261108.py",
       "reason": "automated test evidence",
-      "sha256": "b083c3608a4b38860de486cd3e61011776bf8c5004657feae982396068edda1e",
-      "size_bytes": 5662
+      "sha256": "da1fec01180a3a15631f1e292411ef8d14462ebd86d135267a2a7bd9f26d90e1",
+      "size_bytes": 7429
     },
     {
       "disposition": "TEST_ONLY",

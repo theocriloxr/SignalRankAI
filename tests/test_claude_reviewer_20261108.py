@@ -115,3 +115,35 @@ def test_claude_pricing_and_budget_scope():
     assert any(limit.kind == "provider" and limit.value == "claude" for limit in limits)
     assert ai_cost_ledger.claude_usage_tokens({"input_tokens": 10, "cache_read_input_tokens": 5,
                                                "output_tokens": 7}) == (15, 7)
+
+
+@pytest.mark.parametrize("status,message,expected", [
+    (400, "Your credit balance is too low to access the Anthropic API.", "no_credit"),
+    (402, "Payment required", "no_credit"),
+    (400, "In order to access this model, your organization or workspace must have data retention enabled.",
+     "data_retention"),
+    (400, "output_config: test-key-not-real is invalid", "bad_request"),
+])
+def test_refused_requests_say_why_without_leaking_the_key(monkeypatch, caplog, status, message, expected):
+    """Production, 28 Dec 2026: a valid key got a 400 and nothing said the reason."""
+    import anthropic
+    import httpx2
+
+    response = httpx2.Response(status, request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    kind = anthropic.BadRequestError if status == 400 else anthropic.APIStatusError
+    error = kind(message, response=response, body={"error": {"type": "x", "message": message}})
+
+    async def create(**_kw):
+        raise error
+
+    messages = SimpleNamespace(create=create)
+    fake = SimpleNamespace(messages=messages, beta=SimpleNamespace(messages=messages))
+    fake.with_options = lambda **_kw: fake
+    monkeypatch.setattr(claude_ai, "_client", fake)
+    schema = {"type": "object", "additionalProperties": False, "properties": {}, "required": []}
+    with caplog.at_level("WARNING"):
+        result = asyncio.run(claude_ai.structured_call(task="t", system="s", payload={}, schema=schema))
+        monkeypatch.setattr(claude_ai, "_CIRCUIT_UNTIL", 0.0)
+        research = asyncio.run(claude_ai.research_call(task="r", system="s", prompt="p"))
+    assert result["error"] == research["error"] == expected and expected in claude_ai.ERROR_HELP
+    assert "reason=" in caplog.text and "test-key-not-real" not in caplog.text

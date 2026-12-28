@@ -109,6 +109,37 @@ def _open_circuit(reason: str, seconds: int) -> None:
         _CIRCUIT_REASON = reason[:60]
 
 
+ERROR_HELP = {
+    "no_credit": "The Anthropic account has no API credit. Add credit at platform.claude.com under Billing.",
+    "data_retention": ("This model needs 30-day data retention, which the Anthropic organization has turned off. "
+                       "Run: sudo sr env-set CLAUDE_REVIEW_MODEL=claude-opus-5-5 backend"),
+    "auth": "Anthropic rejected the key. Create a new one and set it again with: sudo sr env-set ANTHROPIC_API_KEY backend",
+    "permission": "The key is valid but is not allowed to use this model or workspace.",
+    "bad_request": "Anthropic rejected the request. Its reason is in the service log ([claude_ai] ... reason=).",
+}
+
+
+def _rejection(task: str, exc: Any) -> str:
+    """Name and log why Anthropic refused a request; it was only "status=400" before (28 Dec 2026)."""
+    body = getattr(exc, "body", None)
+    detail = body.get("error") if isinstance(body, Mapping) else None
+    message = str((detail.get("message") if isinstance(detail, Mapping) else None) or getattr(exc, "message", "") or "")
+    key = _api_key()
+    if key:
+        message = message.replace(key, "[redacted]")
+    lowered = message.lower()
+    status = getattr(exc, "status_code", None)
+    if status == 402 or "credit balance" in lowered:
+        code = "no_credit"
+    elif "data retention" in lowered:
+        code = "data_retention"
+    else:
+        code = "bad_request"
+    logger.warning("[claude_ai] task=%s refused status=%s code=%s request_id=%s reason=%s", task, status or "?", code,
+                   getattr(exc, "request_id", None) or "-", " ".join(message.split())[:300])
+    return code
+
+
 def _get_client():
     global _client
     if _client is None:
@@ -206,15 +237,20 @@ async def structured_call(*, task: str, system: str, payload: Mapping[str, Any],
         await settle("error", billable=False, error="rate_limit")
         return {"ok": False, "provider": PROVIDER, "model": name, "error": "rate_limit"}
     except anthropic.BadRequestError as exc:
-        logger.warning("[claude_ai] task=%s bad request status=%s", task, getattr(exc, "status_code", "?"))
-        _open_circuit("bad_request", 600)
-        await settle("error", billable=False, error="bad_request")
-        return {"ok": False, "provider": PROVIDER, "model": name, "error": "bad_request"}
+        code = _rejection(task, exc)
+        _open_circuit(code, 600)
+        await settle("error", billable=False, error=code)
+        return {"ok": False, "provider": PROVIDER, "model": name, "error": code}
     except anthropic.APITimeoutError:
         await settle("timeout", error="timeout")  # may still be billed
         return {"ok": False, "provider": PROVIDER, "model": name, "error": "timeout"}
     except anthropic.APIStatusError as exc:
         status = int(getattr(exc, "status_code", 0) or 0)
+        if status == 402:
+            code = _rejection(task, exc)
+            _open_circuit(code, 600)
+            await settle("error", billable=False, error=code)
+            return {"ok": False, "provider": PROVIDER, "model": name, "error": code}
         if status >= 500:
             _open_circuit("server", 60)
         await settle("error", billable=False, error=f"provider_http_{status}")
@@ -313,10 +349,13 @@ async def research_call(*, task: str, system: str, prompt: str, max_searches: in
     except anthropic.RateLimitError:
         _open_circuit("rate_limit", 120)
         error = "rate_limit"
-    except anthropic.BadRequestError:
-        error = "bad_request"
+    except anthropic.BadRequestError as exc:
+        error = _rejection(task, exc)
     except anthropic.APITimeoutError:
         error = "timeout"
+    except anthropic.APIStatusError as exc:
+        status = int(getattr(exc, "status_code", 0) or 0)
+        error = _rejection(task, exc) if status == 402 else f"provider_http_{status}"
     except Exception as exc:
         error = type(exc).__name__
     prompt_tokens, completion_tokens = ai_cost_ledger.claude_usage_tokens(totals)

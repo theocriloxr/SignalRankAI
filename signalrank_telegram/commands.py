@@ -6339,9 +6339,11 @@ async def ai_test_command(update, context) -> None:
 			)
 			return
 		error = str(result.get("error") or "unknown_error")
+		from services.claude_ai import ERROR_HELP
+		advice = ERROR_HELP.get(error.removeprefix("circuit_open_"), "") if _backend_label(status) == "Claude" else ""
 		await update.message.reply_text(
 			f"❌ {_backend_label(status)} connectivity probe failed.\n"
-			f"Reason: {error}\n"
+			f"Reason: {error}\n" + (f"What to do: {advice}\n" if advice else "") +
 			"SignalRank will keep using the configured fallback providers; deterministic safety gates are unchanged."
 		)
 	except Exception as exc:
@@ -6355,8 +6357,8 @@ async def gemini_command(update, context) -> None:
 	if not _is_admin(update.effective_user.id):
 		await update.message.reply_text("Admin only.")
 		return
-	if not ((os.getenv("OPENAI_API_KEY") or os.getenv("CODEX_OPENAI_API_KEY") or "").strip() or (os.getenv("GEMINI_API_KEY") or "").strip()):
-		await update.message.reply_text(_railway_env_hint("AI provider", ["OPENAI_API_KEY", "GEMINI_API_KEY"]))
+	if not any((os.getenv(k) or "").strip() for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CODEX_OPENAI_API_KEY", "GEMINI_API_KEY")):
+		await update.message.reply_text(_railway_env_hint("AI provider", ["ANTHROPIC_API_KEY", "GEMINI_API_KEY"]))
 		return
 
 	from services.gemini_ml import run_gemini_review_pipeline
