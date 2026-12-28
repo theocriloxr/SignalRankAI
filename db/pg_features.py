@@ -1036,14 +1036,21 @@ async def get_or_create_signal_impl(
         )
         .order_by(Signal.created_at.desc())
     )
-    for candidate in res.scalars().all():
-        outcome_res: Result[str] = await session.execute(
-            select(Outcome.status)
-            .where(Outcome.signal_id == candidate.signal_id)
-            .order_by(Outcome.closed_at.desc().nullslast(), Outcome.id.desc())
-            .limit(1)
+    from sqlalchemy.dialects.postgresql import distinct_on as _pg_distinct_on
+
+    thesis_candidates = list(res.scalars().all())
+    # Latest outcome per candidate in one query (DISTINCT ON), not one query each (28 Dec 2026).
+    latest_status: dict[str, str] = {}
+    if thesis_candidates:
+        latest_rows = await session.execute(
+            select(Outcome.signal_id, Outcome.status)
+            .where(Outcome.signal_id.in_([c.signal_id for c in thesis_candidates]))
+            .order_by(Outcome.signal_id, Outcome.closed_at.desc().nullslast(), Outcome.id.desc())
+            .ext(_pg_distinct_on(Outcome.signal_id))
         )
-        outcome_status = str(outcome_res.scalar_one_or_none() or "").lower().strip()
+        latest_status = {str(sid): str(status or "") for sid, status in latest_rows.all()}
+    for candidate in thesis_candidates:
+        outcome_status = latest_status.get(str(candidate.signal_id), "").lower().strip()
         if not outcome_status or outcome_status in {
             "active",
             "pending",
@@ -2294,13 +2301,22 @@ async def queue_outcome_notifications_for_outcome(
     status_l = str(status or "").lower()[:16]
     stage_rank = outcome_stage_rank(status_l)
     now = _utcnow()
+    # Which recipients already have this notification: one query, not one per recipient (28 Dec 2026).
+    wanted = [f"outcome:{signal_id}:{int(tg)}:{status_l}"[:128] for tg, _tier in recipients]
+    existing_keys: set[str] = set()
+    if wanted:
+        existing_keys = {
+            str(k) for k in (
+                await session.execute(
+                    select(OutcomeNotification.idempotency_key).where(OutcomeNotification.idempotency_key.in_(wanted))
+                )
+            ).scalars().all()
+        }
     for telegram_user_id, tier_at_send in recipients:
         idempotency_key = f"outcome:{signal_id}:{int(telegram_user_id)}:{status_l}"
-        exists = await session.execute(
-            select(OutcomeNotification.id).where(OutcomeNotification.idempotency_key == idempotency_key[:128]).limit(1)
-        )
-        if exists.scalar_one_or_none() is not None:
+        if idempotency_key[:128] in existing_keys:
             continue
+        existing_keys.add(idempotency_key[:128])  # a repeated recipient in the list is still queued once
         on = OutcomeNotification(
             outcome_id=int(outcome_id),
             signal_id=str(signal_id),
@@ -4016,12 +4032,8 @@ async def delete_old_signals(session: AsyncSession, older_than_days: int = 7) ->
     if not old_signal_ids:
         return 0
 
-    # Delete dependent records
-    for sig_id in old_signal_ids:
-        await session.execute(select(SignalDelivery).where(SignalDelivery.signal_id == sig_id))
-        await session.execute(select(Outcome).where(Outcome.signal_id == sig_id))
-
-    # Hard delete
+    # Hard delete, unchanged. The former per-signal loop above it only SELECTed deliveries and
+    # outcomes and discarded them (it deleted nothing): 2 wasted queries per old signal, removed 28 Dec 2026.
     await session.execute(delete(Signal).where(Signal.signal_id.in_(old_signal_ids)))
     await session.flush()
     return len(old_signal_ids)

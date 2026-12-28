@@ -8028,8 +8028,10 @@ async def execution_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 				prefs_row.value = prefs
 				prefs_row.updated_at = now_utc_naive()
 
-			for key_name in (f"autoexec_user_optin:{user_id}", f"copyexec_user_optin:{user_id}"):
-				await session.execute(text("DELETE FROM runtime_state WHERE key = :k"), {"k": key_name})
+			await session.execute(
+				text("DELETE FROM runtime_state WHERE key = ANY(CAST(:keys AS TEXT[]))"),
+				{"keys": [f"autoexec_user_optin:{user_id}", f"copyexec_user_optin:{user_id}"]},
+			)
 			if mode in {"auto", "copy"}:
 				key_name = f"{'copyexec' if mode == 'copy' else 'autoexec'}_user_optin:{user_id}"
 				await session.execute(

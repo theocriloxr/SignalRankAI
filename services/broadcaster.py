@@ -148,44 +148,39 @@ class BroadcasterService:
             asset = signal.get("asset")
 
             async with get_session() as session:
-                # Get all users who haven't received this signal
-                # First get users who haven't received this signal
+                from datetime import datetime, timezone
+
+                from sqlalchemy import func
+
+                from core.tier_constants import TIER_DAILY_LIMITS
+
                 result = await session.execute(select(User.id, User.tier).where(User.accepted_terms == True))
-                all_users = result.fetchall()
-
-                eligible = []
-                for user_id, tier in all_users:
-                    try:
-                        # Check tier threshold
-                        threshold = TIER_SCORE_THRESHOLDS.get(tier.lower(), 70)
-                        if score < threshold:
-                            continue
-
-                        # Check if already received
-                        if signal_id := signal.get("signal_id"):
-                            existing = await session.execute(
-                                select(SignalDelivery.id).where(
-                                    and_(SignalDelivery.user_id == user_id, SignalDelivery.signal_id == signal_id)
-                                )
-                            )
-                            if existing.first():
-                                continue
-
-                        # Check daily limit
-                        from db.pg_features import count_signals_sent_today
-
-                        sent_today = await count_signals_sent_today(session, user_id)
-
-                        from core.tier_constants import TIER_DAILY_LIMITS
-
-                        daily_limit = TIER_DAILY_LIMITS.get(tier.lower(), 3)
-
-                        if sent_today < daily_limit:
-                            eligible.append(user_id)
-
-                    except Exception:
-                        continue
-
+                all_users = [(int(uid), str(tier or "free")) for uid, tier in result.fetchall()]
+                # Over the tier score bar first, then two batched lookups instead of two queries per user.
+                candidates = [(uid, tier) for uid, tier in all_users
+                              if score >= TIER_SCORE_THRESHOLDS.get(tier.lower(), 70)]
+                if not candidates:
+                    return []
+                ids = [uid for uid, _ in candidates]
+                already: set[int] = set()
+                if signal_id := signal.get("signal_id"):
+                    already = {int(r[0]) for r in (await session.execute(
+                        select(SignalDelivery.user_id).where(
+                            and_(SignalDelivery.signal_id == signal_id, SignalDelivery.user_id.in_(ids))
+                        )
+                    )).all()}
+                midnight = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+                sent_today = {int(uid): int(n) for uid, n in (await session.execute(
+                    select(SignalDelivery.user_id, func.count(SignalDelivery.id)).where(
+                        SignalDelivery.user_id.in_(ids),
+                        SignalDelivery.sent_ok.is_(True),
+                        SignalDelivery.delivered_at >= midnight,
+                    ).group_by(SignalDelivery.user_id)
+                )).all()}
+                eligible = [
+                    uid for uid, tier in candidates
+                    if uid not in already and sent_today.get(uid, 0) < TIER_DAILY_LIMITS.get(tier.lower(), 3)
+                ]
                 return eligible
 
         except Exception as e:

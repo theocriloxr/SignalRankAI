@@ -166,14 +166,16 @@ async def _claim_batch(limit: int) -> list[dict[str, Any]]:
             .all()
         )
         claimed: list[dict[str, Any]] = []
-        for row in rows:
+        if rows:
+            # Claim every locked row in one UPDATE, not one per row (28 Dec 2026).
             await session.execute(
                 text(
                     "UPDATE webhook_deliveries SET status='delivering',attempt_count=attempt_count+1,updated_at=NOW() "
-                    "WHERE webhook_delivery_id=:delivery_id"
+                    "WHERE webhook_delivery_id = ANY(CAST(:ids AS TEXT[]))"
                 ),
-                {"delivery_id": row["webhook_delivery_id"]},
+                {"ids": [str(row["webhook_delivery_id"]) for row in rows]},
             )
+        for row in rows:
             item = dict(row)
             item["attempt_count"] = int(item.get("attempt_count") or 0) + 1
             claimed.append(item)

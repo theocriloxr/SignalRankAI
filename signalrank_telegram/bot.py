@@ -3580,6 +3580,16 @@ async def _refresh_active_signal_messages_on_startup(bot_obj, limit: int = 500) 
                 )
             ).all()
 
+            # One lookup for every listed signal instead of one per message (28 Dec 2026).
+            _sids = sorted({str(getattr(r[1], "signal_id", "") or "") for r in rows} - {""})
+            with_outcome: set[str] = set()
+            if _sids:
+                with_outcome = {
+                    str(v) for v in (
+                        await session.execute(select(Outcome.signal_id).where(Outcome.signal_id.in_(_sids)).distinct())
+                    ).scalars().all()
+                }
+
             for msg_row, sig_row, telegram_uid in rows:
                 try:
                     sid = str(getattr(sig_row, "signal_id", "") or "")
@@ -3592,11 +3602,7 @@ async def _refresh_active_signal_messages_on_startup(bot_obj, limit: int = 500) 
                     if created_at is not None and getattr(created_at, "tzinfo", None) is None:
                         created_at = created_at.replace(tzinfo=timezone.utc)
 
-                    has_outcome = (
-                        await session.execute(
-                            select(Outcome.id).where(Outcome.signal_id == sid).limit(1)
-                        )
-                    ).scalar_one_or_none() is not None
+                    has_outcome = sid in with_outcome
 
                     if has_outcome or bool(getattr(sig_row, "expired", False)) or (created_at is not None and created_at < cutoff):
                         try:
@@ -8720,20 +8726,29 @@ def run_bot() -> None:
                         await session.commit()
                         return
 
+                    # One grouped sum for every id in play instead of one query per user (28 Dec 2026).
+                    # Rows may carry the internal id or the Telegram id, so both count, as before.
+                    _ids = sorted({int(getattr(u, "id", 0) or 0) for u in users}
+                                  | {int(getattr(u, "telegram_user_id", 0) or 0) for u in users} - {0})
+                    pnl_by_id = {
+                        int(k): float(v or 0.0) for k, v in (
+                            await session.execute(
+                                select(MT5Execution.user_id, func.sum(MT5Execution.realized_pnl_pct)).where(
+                                    MT5Execution.user_id.in_(_ids),
+                                    MT5Execution.executed_at >= window_start,
+                                    MT5Execution.realized_pnl_pct.is_not(None),
+                                ).group_by(MT5Execution.user_id)
+                            )
+                        ).all()
+                    } if _ids else {}
+
                     for user in users:
                         uid = int(getattr(user, "telegram_user_id", 0) or 0)
                         user_pk = int(getattr(user, "id", 0) or 0)
                         if uid <= 0 or user_pk <= 0:
                             continue
 
-                        pnl_row = await session.execute(
-                            select(func.coalesce(func.sum(MT5Execution.realized_pnl_pct), 0.0)).where(
-                                MT5Execution.user_id.in_([user_pk, uid]),
-                                MT5Execution.executed_at >= window_start,
-                                MT5Execution.realized_pnl_pct.is_not(None),
-                            )
-                        )
-                        pnl_24h = float(pnl_row.scalar_one_or_none() or 0.0)
+                        pnl_24h = sum(pnl_by_id.get(i, 0.0) for i in {user_pk, uid})
                         cap = float(getattr(user, "max_daily_drawdown_pct", 0.0) or 0.0)
                         if cap <= 0 or pnl_24h > -abs(cap):
                             continue

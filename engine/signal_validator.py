@@ -127,13 +127,15 @@ async def notify_signal_correction(
             query = select(SignalDelivery).where(SignalDelivery.signal_id == original_signal_id)
             result = await session.execute(query)
             deliveries = result.scalars().all()
+            # Every recipient in one query, not one per delivery (28 Dec 2026).
+            _ids = sorted({int(d.user_id) for d in deliveries})
+            users_by_id = {
+                int(u.id): u for u in (await session.execute(select(User).where(User.id.in_(_ids)))).scalars().all()
+            } if _ids else {}
 
             for delivery in deliveries:
                 try:
-                    # Get user
-                    user_query = select(User).where(User.id == delivery.user_id)
-                    user_result = await session.execute(user_query)
-                    user = user_result.scalar_one_or_none()
+                    user = users_by_id.get(int(delivery.user_id))
 
                     if user is None:
                         continue

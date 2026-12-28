@@ -7280,11 +7280,10 @@ async def update_execution_settings(
                     f"copyexec_user_optin:{int(telegram_id)}",
                 ]
             )
-        for key_name in optin_keys:
-            await session.execute(
-                text("DELETE FROM runtime_state WHERE key=:key"),
-                {"key": key_name},
-            )
+        await session.execute(
+            text("DELETE FROM runtime_state WHERE key = ANY(CAST(:keys AS TEXT[]))"),
+            {"keys": optin_keys},
+        )
 
         if updated.execution_mode in {"auto", "copy_trade"}:
             selected_keys = [

@@ -113,12 +113,15 @@ async def publish_once(*, now: datetime | None = None, telegram_post=None) -> di
         users = (await session.execute(text(
             "SELECT id, telegram_user_id FROM users WHERE COALESCE(account_status, 'active') = 'active' "
             "AND lower(COALESCE(tier, 'free')) = 'free'"))).all()
-        for user_id, _tg in users:
+        if users:
+            # One INSERT ... SELECT for every free user instead of one INSERT each (28 Dec 2026).
             await session.execute(
                 text("INSERT INTO notification_events(notification_id,user_id,event_type,title,body,severity,"
-                     "channel_data,created_at) VALUES (:nid,:uid,'alert','Today''s top setups',:body,'info',"
-                     "CAST(:data AS JSONB),NOW()) ON CONFLICT(notification_id) DO NOTHING"),
-                {"nid": f"teaser:{key[13:]}:{int(user_id)}"[:36], "uid": int(user_id), "body": body[:4000],
+                     "channel_data,created_at) SELECT left(:prefix || id::text, 36), id, 'alert', "
+                     "'Today''s top setups', :body, 'info', CAST(:data AS JSONB), NOW() FROM users "
+                     "WHERE COALESCE(account_status, 'active') = 'active' AND lower(COALESCE(tier, 'free')) = 'free' "
+                     "ON CONFLICT(notification_id) DO NOTHING"),
+                {"prefix": f"teaser:{key[13:]}:", "body": body[:4000],
                  "data": json.dumps({"kind": "daily_teaser", "url": "/track-record"})},
             )
         await session.commit()

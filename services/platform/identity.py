@@ -1428,13 +1428,14 @@ async def enable_totp(session: Any, *, user_id: int, code: str) -> list[str]:
     step = verify_totp(secret, code, last_used_step=row[1])
     recovery_codes = [secrets.token_hex(5).upper() for _ in range(10)]
     await session.execute(text("DELETE FROM account_recovery_codes WHERE user_id=:uid"), {"uid": int(user_id)})
-    for recovery in recovery_codes:
-        await session.execute(
-            text(
-                "INSERT INTO account_recovery_codes(recovery_code_id,user_id,code_hash) VALUES(gen_random_uuid()::text,:uid,:code_hash)"
-            ),
-            {"uid": int(user_id), "code_hash": _sha256(recovery)},
-        )
+    # All ten codes in one statement instead of ten round trips (28 Dec 2026).
+    await session.execute(
+        text(
+            "INSERT INTO account_recovery_codes(recovery_code_id,user_id,code_hash) "
+            "SELECT gen_random_uuid()::text, :uid, h FROM unnest(CAST(:hashes AS TEXT[])) AS h"
+        ),
+        {"uid": int(user_id), "hashes": [_sha256(recovery) for recovery in recovery_codes]},
+    )
     await session.execute(
         text(
             "UPDATE user_mfa_totp SET enabled=TRUE,verified_at=NOW(),last_used_step=:step,updated_at=NOW() WHERE user_id=:uid"

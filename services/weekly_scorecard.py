@@ -69,12 +69,14 @@ async def publish_once(*, now: datetime | None = None, telegram_post=None) -> di
         users = (await session.execute(text(
             "SELECT id, telegram_user_id FROM users "
             "WHERE COALESCE(account_status, 'active') = 'active'"))).all()
-        for user_id, _tg in users:
+        if users:
+            # One INSERT ... SELECT for every active user instead of one INSERT each (28 Dec 2026).
             await session.execute(
                 text("INSERT INTO notification_events(notification_id,user_id,event_type,title,body,severity,"
-                     "channel_data,created_at) VALUES (:nid,:uid,'alert','Weekly scorecard',:body,'info',"
-                     "CAST(:data AS JSONB),NOW()) ON CONFLICT(notification_id) DO NOTHING"),
-                {"nid": f"{key}:{user_id}", "uid": int(user_id), "body": body[:4000],
+                     "channel_data,created_at) SELECT :prefix || id::text, id, 'alert', 'Weekly scorecard', "
+                     ":body, 'info', CAST(:data AS JSONB), NOW() FROM users "
+                     "WHERE COALESCE(account_status, 'active') = 'active' ON CONFLICT(notification_id) DO NOTHING"),
+                {"prefix": f"{key}:", "body": body[:4000],
                  "data": json.dumps({"kind": "weekly_scorecard", "url": "/track-record"})},
             )
         await session.commit()

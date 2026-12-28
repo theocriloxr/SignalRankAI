@@ -6236,14 +6236,21 @@ def main_loop(DRY_RUN: bool = False):
                                                 )
                                             )
                                             user_ids = [row[0] for row in result.fetchall()]
+                                            # All recipients in one query, not one per user (28 Dec 2026).
+                                            _recipients = {
+                                                int(_uid): (_tg, _tier) for _uid, _tg, _tier in (
+                                                    await session.execute(
+                                                        select(User.id, User.telegram_user_id, User.tier).where(
+                                                            User.id.in_(user_ids)
+                                                        )
+                                                    )
+                                                ).all()
+                                            } if user_ids else {}
 
                                             # Get user telegram IDs and send notifications
                                             for uid in user_ids:
                                                 try:
-                                                    user_result = await session.execute(
-                                                        select(User.telegram_user_id, User.tier).where(User.id == uid)
-                                                    )
-                                                    user_row = user_result.first()
+                                                    user_row = _recipients.get(int(uid))
                                                     if user_row:
                                                         telegram_id, tier = user_row
                                                         # Format outcome message
