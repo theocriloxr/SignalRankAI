@@ -16,7 +16,7 @@ def test_release_identity_and_single_migration_head() -> None:
     assert RELEASE_FINGERPRINT == "v1.5.1-unified-ecosystem-completion-full-suite-20260806"
     audit = audit_versions(ROOT)
     assert audit["ok"] is True
-    assert audit["heads"] == ["0064_economic_event_history"]
+    assert audit["heads"] == ["0065_time_window_indexes"]
 
 
 def test_outcome_projection_guard_is_in_active_chain_and_orm() -> None:

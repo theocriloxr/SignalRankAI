@@ -193,7 +193,7 @@ Source of truth for entitlements: `core/tier_policy.py`; commands by tier:
 
 | ID | Pri | Requirement | Acceptance criteria |
 |---|---|---|---|
-| FR-DB-01 | P0 | One linear Alembic migration graph; upgrade from legacy is proven | AC single head (`0064_economic_event_history`); upgrade on an empty database succeeds |
+| FR-DB-01 | P0 | One linear Alembic migration graph; upgrade from legacy is proven | AC single head (`0065_time_window_indexes`); upgrade on an empty database succeeds |
 | FR-DB-02 | P0 | PgBouncer-safe sessions, each labelled | AC no prepared-statement reuse; SRA-DB-001/002 tests |
 | FR-DB-03 | P0 | Deploys fast-forward only; the image gate passes | AC `run_release_manifest --group image` PASS |
 
