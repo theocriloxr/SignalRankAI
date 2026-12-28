@@ -74,7 +74,7 @@ async def run(stop: asyncio.Event | None = None, *, pause_seconds: float | None 
     pause = float(os.getenv("ASSET_CLASS_BACKFILL_PAUSE_SECONDS", "0.5")) if pause_seconds is None else pause_seconds
     cutoff = now_utc_naive() - timedelta(days=max(1, _env_int("ASSET_CLASS_BACKFILL_DAYS", 120)))
 
-    async with get_session(priority="analytics", label="asset_class_backfill.state", timeout_seconds=20) as session:
+    async with get_session(priority="analytics", label="asset_class_backfill.state", timeout_seconds=20, drop_if_busy=False) as session:
         if await _state_get(session, DONE_KEY):
             await session.rollback()
             return {"status": "already_done"}
@@ -88,7 +88,7 @@ async def run(stop: asyncio.Event | None = None, *, pause_seconds: float | None 
     failures = 0
     while stop is None or not stop.is_set():
         try:
-            async with get_session(priority="analytics", label="asset_class_backfill.window", timeout_seconds=120) as session:
+            async with get_session(priority="analytics", label="asset_class_backfill.window", timeout_seconds=120, drop_if_busy=False) as session:
                 ids = [int(r[0]) for r in (await session.execute(text(
                     "SELECT id FROM decision_log WHERE meta->>'outcome_tracked_at' IS NOT NULL AND id < :before "
                     "ORDER BY id DESC LIMIT :window"), {"before": before, "window": window})).all()]
@@ -145,7 +145,7 @@ async def run(stop: asyncio.Event | None = None, *, pause_seconds: float | None 
     if not finished:
         logger.info("[asset_class_backfill] paused before=%s %s", before, counts)
         return {"status": "paused", **counts}
-    async with get_session(priority="analytics", label="asset_class_backfill.done", timeout_seconds=20) as session:
+    async with get_session(priority="analytics", label="asset_class_backfill.done", timeout_seconds=20, drop_if_busy=False) as session:
         await _state_set(session, DONE_KEY, {"finished_at": now_utc_naive().isoformat(), **counts})
         await session.commit()
     try:
@@ -171,7 +171,7 @@ async def backfill_signal_classes() -> dict[str, Any]:
     from core.asset_class_key import canonical_asset_class
     from db.session import get_session
 
-    async with get_session(priority="analytics", label="signal_class_backfill", timeout_seconds=60) as session:
+    async with get_session(priority="analytics", label="signal_class_backfill", timeout_seconds=60, drop_if_busy=False) as session:
         if await _state_get(session, SIGNALS_DONE_KEY):
             await session.rollback()
             return {"status": "already_done"}

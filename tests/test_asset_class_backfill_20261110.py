@@ -153,7 +153,7 @@ def test_a_failed_window_is_retried_not_fatal(monkeypatch):
             return None
 
     @contextlib.asynccontextmanager
-    async def fake_get_session(*, priority=None, label="", timeout_seconds=None):
+    async def fake_get_session(*, priority=None, label="", timeout_seconds=None, **_kw):
         yield _Session(label)
 
     async def no_sleep(_seconds):

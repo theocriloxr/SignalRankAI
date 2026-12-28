@@ -16166,8 +16166,8 @@
       "line_count": 205,
       "path": "services/asset_class_backfill.py",
       "reason": "production/build source",
-      "sha256": "c3f4036a361d5ce07c1017248c466583edc2fe23bd41d931c5cafc6fedc53a8b",
-      "size_bytes": 9941
+      "sha256": "a298cdc48e3c038efeeffa35b1400776798738a6b0198666661fb6d470049719",
+      "size_bytes": 10021
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16462,8 +16462,8 @@
       "line_count": 114,
       "path": "services/data_corrections.py",
       "reason": "production/build source",
-      "sha256": "d84b0a896bb4a8e437443e5bc0683926d94e91f6c43a286c2e020bd727483aca",
-      "size_bytes": 5488
+      "sha256": "39fc35b2df954301ed4e677285a2b2c6c80ebddeaf3a5dcf021234ae2fefd37f",
+      "size_bytes": 5548
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16830,8 +16830,8 @@
       "line_count": 225,
       "path": "services/post_deploy_maintenance.py",
       "reason": "production/build source",
-      "sha256": "fa45a9cc917b6f56b619c65890b7195d4eb0634b2cad196a5064b7b5a056cdd8",
-      "size_bytes": 10774
+      "sha256": "8785d7ded160b2d77523e3d185643db511580d03b9870b241ac8ef3a5bab760b",
+      "size_bytes": 10814
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16878,8 +16878,8 @@
       "line_count": 169,
       "path": "services/rank_alerts.py",
       "reason": "production/build source",
-      "sha256": "045f599d06e89c36b121c913c4eba25f83024013e088670e8f760adc68be2be3",
-      "size_bytes": 7846
+      "sha256": "0fa9b4d4c32c8f30ccb93f347726629e5833fbebd1384146505dcd0177745563",
+      "size_bytes": 7866
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16966,8 +16966,8 @@
       "line_count": 1023,
       "path": "services/trade_ideas.py",
       "reason": "production/build source",
-      "sha256": "6874634b0d802247962946cc2a0b00b95f54cf59b01aa4500502409d91a30499",
-      "size_bytes": 54541
+      "sha256": "d92af698cf41d58c6b08cae41b431ae7524f060602529c079e8f208bda234be6",
+      "size_bytes": 54601
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -18766,8 +18766,8 @@
       "line_count": 170,
       "path": "tests/test_asset_class_backfill_20261110.py",
       "reason": "automated test evidence",
-      "sha256": "d417baf6aac64b608abde51e62bf2d9a1d712051825af0f8be3ed7071333871c",
-      "size_bytes": 7589
+      "sha256": "e379c6d2d942b72761bb9958ebdffbd883de92f5c5a1566dbf6c2515ced7a97a",
+      "size_bytes": 7596
     },
     {
       "disposition": "TEST_ONLY",
@@ -20715,11 +20715,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 107,
+      "line_count": 119,
       "path": "tests/test_paced_job_20261228.py",
       "reason": "automated test evidence",
-      "sha256": "fc68803b425574ae2bad4da9468951ea7020c840a3c745bee1761ed477589ba3",
-      "size_bytes": 3976
+      "sha256": "46984f301e4445388ff65fc9051b34f355d3b174e6951f55b7a897d9fc2db7f7",
+      "size_bytes": 4580
     },
     {
       "disposition": "TEST_ONLY",

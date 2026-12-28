@@ -105,3 +105,15 @@ def test_days_before_the_forward_start_are_not_read(monkeypatch):
     cfg = dict(daily_pick.config(), evidence_since=datetime(2100, 1, 1))
     judged = asyncio.run(daily_pick.population_evidence(cfg))
     assert judged["days_skipped"] == [] and judged["ready_for_live"] is False
+
+
+def test_short_jobs_wait_for_the_database_instead_of_giving_up():
+    """Rank alerts, idea tracking and post-deploy jobs woke together and refused each other (28 Dec)."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "services"
+    for name in ("rank_alerts", "trade_ideas", "post_deploy_maintenance", "data_corrections", "asset_class_backfill"):
+        calls = re.findall(r'get_session\(priority="analytics"[^()]*\)', (root / f"{name}.py").read_text())
+        assert calls, name
+        assert all("drop_if_busy=False" in call for call in calls), name

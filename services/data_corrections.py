@@ -86,7 +86,7 @@ async def run_once() -> dict[str, Any]:
 
     if str(os.getenv("DATA_CORRECTIONS_ENABLED", "1")).strip().lower() not in {"1", "true", "yes", "on"}:
         return {"status": "disabled"}
-    async with get_session(priority="analytics", label="data_corrections.marker", timeout_seconds=20) as session:
+    async with get_session(priority="analytics", label="data_corrections.marker", timeout_seconds=20, drop_if_busy=False) as session:
         done = (await session.execute(text("SELECT value FROM runtime_state WHERE key=:k"), {"k": MARKER})).first()
         await session.rollback()
     if done:
@@ -94,7 +94,7 @@ async def run_once() -> dict[str, Any]:
     counts: dict[str, Any] = {}
     for name, sql in STEPS:
         try:
-            async with get_session(priority="analytics", label=f"data_corrections.{name}", timeout_seconds=120) as session:
+            async with get_session(priority="analytics", label=f"data_corrections.{name}", timeout_seconds=120, drop_if_busy=False) as session:
                 params = {"tag": TAG} if ":tag" in sql else {}
                 result = await session.execute(text(sql), params)
                 counts[name] = int(getattr(result, "rowcount", 0) or 0)
@@ -103,7 +103,7 @@ async def run_once() -> dict[str, Any]:
             counts[name] = f"failed:{type(exc).__name__}"
             logger.warning("[data_corrections] step=%s failed error=%s", name, type(exc).__name__)
     if not any(isinstance(v, str) for v in counts.values()):
-        async with get_session(priority="analytics", label="data_corrections.done", timeout_seconds=20) as session:
+        async with get_session(priority="analytics", label="data_corrections.done", timeout_seconds=20, drop_if_busy=False) as session:
             await session.execute(
                 text("INSERT INTO runtime_state(key, value, expires_at, updated_at) VALUES (:k, CAST(:v AS JSONB), NULL, NOW()) "
                      "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()"),

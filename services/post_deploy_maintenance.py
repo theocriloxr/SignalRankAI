@@ -49,7 +49,7 @@ async def refresh_ledgers_for_corrected_outcomes() -> int:
     from db.session import get_session
     from services.performance_ledger import reconcile_user_performance_ledger
 
-    async with get_session(priority="analytics", label="post_deploy.ledger_users", timeout_seconds=30) as session:
+    async with get_session(priority="analytics", label="post_deploy.ledger_users", timeout_seconds=30, drop_if_busy=False) as session:
         users = [
             int(r[0]) for r in (await session.execute(
                 text(
@@ -65,7 +65,7 @@ async def refresh_ledgers_for_corrected_outcomes() -> int:
     for telegram_user_id in users:
         try:
             async with get_session(priority="analytics", label="post_deploy.ledger_refresh",
-                                   timeout_seconds=60) as session:
+                                   timeout_seconds=60, drop_if_busy=False) as session:
                 await reconcile_user_performance_ledger(session, telegram_user_id=telegram_user_id)
                 await session.commit()
             refreshed += 1
