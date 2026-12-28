@@ -40,6 +40,8 @@ export function OwnerControls({ authority }: { authority: string }) {
     <ScopedKillSwitches owner={owner}/>
     <AccountMergeReview owner={owner}/>
     <ClaudeBrief/>
+    <DailyPick/>
+    <ClaudeResearch/>
     <ReplayEvidence/>
     <GateScorecard/>
     <AiSpend/>
@@ -476,6 +478,88 @@ function ClaudeBrief() {
       </TableWrap>}
       {keep.length > 0 && <p><strong>Keep as is:</strong> {keep.join(" · ")}</p>}
       {missing.length > 0 && <p className="ui-muted">Missing data: {missing.join(" · ")}</p>}
+    </> : null}
+  </Card>;
+}
+
+const PICK_OUTCOME: Record<string, string> = { tp1: "Target first", sl: "Stopped", neither: "Neither" };
+
+/** Shadow daily pick (28 Dec 2026): the day's best setup by measured win rate; never delivered. */
+function DailyPick() {
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await client.GET("/api/v1/platform/operator/daily-pick");
+        if (cancelled) return;
+        if (result.response.ok && result.data) setData(record(result.data));
+        else setError(refusal(result.response.status, result.error));
+      } catch { if (!cancelled) setError("The daily pick could not be loaded."); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const rule = record(data?.rule);
+  const ev = record(data?.rule_evidence);
+  const own = record(data?.picks_record);
+  const picks = rows(data?.picks);
+  const pct = (v: unknown) => (typeof v === "number" ? `${(v * 100).toFixed(0)}%` : "—");
+  const range = (v: unknown) => (Array.isArray(v) ? `${pct(v[0])}–${pct(v[1])}` : "—");
+  return <Card title="Daily pick (shadow)" eyebrow="One setup a day"
+    description={`Each day the best turned-away setup whose replayed win rate is at least ${pct(rule.min_win)} with expectancy of at least ${display(rule.min_expectancy_r)}R, any risk/reward. Recorded and scored, never sent. It is ready for live only when real outcomes beat break-even on ${display(rule.min_independent)}+ setups.`}
+  >
+    {error && <Feedback error>{error}</Feedback>}
+    {data && <dl className="ui-kv">
+      <div className="ui-kv-row"><dt>Rule on all qualifying setups since {display(ev.since, "28 Dec")}</dt>
+        <dd>{ev.independent_setups ? `${display(ev.independent_setups)} setups, won ${pct(ev.win_rate)} (${range(ev.win_rate_95)}), ${display(ev.realised_r_per_trade)}R per trade` : "Collecting"}</dd></div>
+      <div className="ui-kv-row"><dt>Ready for live</dt><dd>{ev.ready_for_live
+        ? <Badge tone="positive">Yes: evidence beats break-even</Badge>
+        : <Badge tone="neutral">Not yet</Badge>}</dd></div>
+      <div className="ui-kv-row"><dt>Daily picks so far</dt>
+        <dd>{own.independent_setups ? `${display(own.independent_setups)} decided, won ${pct(own.win_rate)}, ${display(own.realised_r_per_trade)}R per pick` : "No decided picks yet"}</dd></div>
+    </dl>}
+    {picks.length > 0 && <TableWrap label="Recent daily picks"><thead><tr><th>Day</th><th>Setup</th><th>Replay win</th><th>R</th><th>Claude</th><th>Result</th></tr></thead>
+      <tbody>{picks.map((p, i) => <tr key={i}><th>{display(p.day)}</th>
+        <td>{`${display(p.asset)} ${display(p.timeframe)} ${display(p.direction).toUpperCase()}`}</td>
+        <td>{pct(p.win)}</td><td>{display(p.target_r)}</td><td>{display(p.claude, "—")}</td>
+        <td>{PICK_OUTCOME[display(p.outcome, "")] ?? "Open"}</td></tr>)}</tbody>
+    </TableWrap>}
+  </Card>;
+}
+
+/** Weekly Claude trading research (28 Dec 2026): hypotheses with sources; nothing is applied. */
+function ClaudeResearch() {
+  const [data, setData] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await client.GET("/api/v1/platform/operator/claude-research");
+        if (cancelled) return;
+        if (result.response.ok && result.data) setData(record(result.data));
+        else setError(refusal(result.response.status, result.error));
+      } catch { if (!cancelled) setError("The research could not be loaded."); }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const res = record(data?.result);
+  const hyps = rows(res.hypotheses);
+  const sources = Array.isArray(data?.sources) ? (data?.sources as unknown[]).map(String) : [];
+  return <Card title="Claude's trading research" eyebrow="Weekly · advisory"
+    description="Each week Claude reads the system's evidence, studies published research on its weak spots, and proposes ideas to test in shadow. Nothing is applied without your decision."
+  >
+    {error && <Feedback error>{error}</Feedback>}
+    {data && !data.result && <p className="ui-muted">{display(data.note, data.error ? `The last pass failed (${display(data.error)}).` : "No research yet.")}</p>}
+    {data?.result ? <>
+      <p>{display(res.summary)}</p>
+      {hyps.length > 0 && <TableWrap label="Ideas to test in shadow"><thead><tr><th>Idea</th><th>Shadow test</th><th>Success if</th><th>Overfit risk</th></tr></thead>
+        <tbody>{hyps.map((h, i) => <tr key={i}><th>{display(h.title)}<br/><span className="ui-muted">{display(h.idea)}</span></th>
+          <td>{display(h.shadow_test)}</td><td>{display(h.success_metric)}</td><td>{display(h.overfitting_risk)}</td></tr>)}</tbody>
+      </TableWrap>}
+      {sources.length > 0 && <details><summary>{`Sources (${sources.length})`}</summary><ul>
+        {sources.map((u) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer nofollow">{u}</a></li>)}</ul></details>}
     </> : null}
   </Card>;
 }

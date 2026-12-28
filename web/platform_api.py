@@ -1426,6 +1426,28 @@ async def operator_replay_evidence(
     return data
 
 
+@router.get("/operator/claude-research")
+async def operator_claude_research(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Weekly Claude trading research: hypotheses with sources and shadow tests (owner/admin only)."""
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.claude_research import latest
+
+    return latest() or {"ok": False, "result": None, "sources": [],
+                        "note": "The first research pass runs about two hours after the analytics service starts, "
+                                "once ANTHROPIC_API_KEY is set; then weekly."}
+
+
+@router.get("/operator/daily-pick")
+async def operator_daily_pick(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    """Shadow daily pick: the day's best setup by measured win rate and how the picks ended (owner/admin)."""
+    if _platform_operator_authority(user) not in {"OWNER", "ADMIN"}:
+        raise HTTPException(status_code=403, detail="Operator access required")
+    from services.daily_pick import summary
+
+    return summary()
+
+
 @router.get("/operator/claude-brief")
 async def operator_claude_brief(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     """Daily Claude system brief: advisory reading of the system's own evidence (owner/admin only)."""
@@ -3821,8 +3843,13 @@ async def ai_analyze(
             }
         best = max(candidates, key=lambda item: float(item.score or 0.0))
         setup = asdict(best)
+        from services.setup_analysis import claude_read, replay_odds
+
+        replay = await replay_odds(candles, timeframe, setup)
+        claude = await claude_read(asset=asset, timeframe=timeframe, setup=setup, indicators=indicators,
+                                   replay=replay, user_id=int(user["id"]))
         explanation = None
-        if openai_available():
+        if claude is None and openai_available():
             try:
                 from services.ai_cost_ledger import ai_usage_attribution
 
@@ -3836,6 +3863,8 @@ async def ai_analyze(
             "timeframe": timeframe,
             "setup": setup,
             "openai": explanation,
+            "replay": replay,
+            "claude": claude,
             "candles": len(candles),
             "analysis_only": True,
             "disclaimer": "Analysis is educational and does not bypass SignalRankAI delivery, risk, freshness, or execution gates.",

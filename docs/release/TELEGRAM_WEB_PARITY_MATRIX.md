@@ -266,6 +266,8 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/operator/ai-test` | `/ai_test` |
 | GET | `/operator/business` | — |
 | GET | `/operator/claude-brief` | — |
+| GET | `/operator/claude-research` | — |
+| GET | `/operator/daily-pick` | — |
 | GET | `/operator/diagnostics` | — |
 | POST | `/operator/force-signal` | `/force_signal` |
 | GET | `/operator/gate-scorecard` | — |
@@ -340,4 +342,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 136 commands (52 without a web section), 17 web sections, 166 routes (104 without a name-matched command).
+Summary: 136 commands (52 without a web section), 17 web sections, 168 routes (106 without a name-matched command).

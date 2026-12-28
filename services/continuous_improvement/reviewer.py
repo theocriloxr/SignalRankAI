@@ -85,7 +85,7 @@ async def review_snapshot(
         )
     )
     if external and external.get("ok"):
-        recommendations.extend(normalize_recommendations(external.get("review") or {}, provider="openai"))
+        recommendations.extend(normalize_recommendations(external.get("review") or {}, provider=_external_label()))
     if gemini and gemini.get("ok"):
         recommendations.extend(normalize_recommendations(gemini.get("review") or {}, provider="gemini"))
     deduped = {item.recommendation_id: item for item in recommendations}
@@ -101,6 +101,16 @@ async def review_snapshot(
         "external_status": ",".join(f"{name}:{status}" for name, status in statuses.items()),
         "provider_status": statuses,
     }
+
+
+def _external_label() -> str:
+    """The aggregate review runs on the configured AI backend; label it truthfully (28 Dec 2026)."""
+    try:
+        from services.openai_ai import ai_backend
+
+        return "claude" if ai_backend() == "claude" else "openai"
+    except Exception:
+        return "openai"
 
 
 async def _none() -> None:

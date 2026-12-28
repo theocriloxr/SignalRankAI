@@ -16,7 +16,7 @@ from config import config
 from db.repository import get_active_subscription
 from engine.market_state import get_market_state_async
 from engine.strategies.signal_generator import SignalGenerator
-from data.news import get_news_sentiment, fetch_news_headlines
+from data.news import get_news_sentiment
 import inspect
 from core.redis_state import KillSwitchState, state
 from core.command_limits import (
@@ -4848,84 +4848,22 @@ async def analyze_command(update, context) -> None:
 
 		best = sorted(signals, key=lambda s: s.score, reverse=True)[0]
 
-		# News sentiment + AI adjustments
-		sentiment = get_news_sentiment(asset)
-		alignment = 1 if (sentiment > 0 and best.direction == "long") or (sentiment < 0 and best.direction == "short") else -1 if sentiment != 0 else 0
-		adj_scale = max(min(abs(sentiment), 3.0), 0.0) / 3.0
-		score_adj = (adj_scale * 8.0) * (1 if alignment == 1 else -1 if alignment == -1 else 0)
-		adjusted_score = max(min(best.score + score_adj, 99.0), 50.0)
-		adjusted_conf = max(min(best.confidence + (adj_scale * 0.08 * alignment), 0.95), 0.25)
+		# Real analysis (28 Dec 2026): the engine's own plan, a replay of this market's past bars
+		# against that plan, and Claude's structured read. No invented "AI" levels.
+		from dataclasses import asdict as _asdict
+		from services.setup_analysis import claude_read, format_telegram, replay_odds
 
-		# Volatility-aware AI recalibration using ATR + news alignment
-		atr = indicators.get("atr")
-		rsi = indicators.get("rsi")
-		adx = indicators.get("adx")
-		macd = indicators.get("macd", {}) or {}
-		macd_hist = macd.get("hist") if isinstance(macd, dict) else None
-		ema_fast = indicators.get("ema_fast")
-		ema_slow = indicators.get("ema_slow")
-
-		atr_mult = 1.3 if alignment == 1 else 1.8 if alignment == -1 else 1.5
-		if not atr:
-			atr = abs(best.entry - best.stop_loss) or (best.entry * 0.01)
-
-		if best.direction == "long":
-			ai_sl = round(best.entry - (atr * atr_mult), 6)
-			ai_tps = [
-				round(best.entry + (atr * 2.5), 6),
-				round(best.entry + (atr * 4.0), 6),
-				round(best.entry + (atr * 6.0), 6),
-			]
-		else:
-			ai_sl = round(best.entry + (atr * atr_mult), 6)
-			ai_tps = [
-				round(best.entry - (atr * 2.5), 6),
-				round(best.entry - (atr * 4.0), 6),
-				round(best.entry - (atr * 6.0), 6),
-			]
-
-		headlines = fetch_news_headlines(asset)[:3]
-		news_lines = []
-		if headlines:
-			for title, published_at, score in headlines:
-				news_lines.append(f"• {title} ({score:+d})")
-
-		sentiment_label = "Positive" if sentiment > 0 else "Negative" if sentiment < 0 else "Neutral"
-
-		trend_label = "Bullish" if (ema_fast and ema_slow and ema_fast > ema_slow) else "Bearish" if (ema_fast and ema_slow and ema_fast < ema_slow) else "Neutral"
-
-		msg_lines = [
-			f"🧠 AI Market Analysis ({asset} {tf})",
-			f"Direction: {best.direction.upper()}",
-			f"Entry: {best.entry}",
-			f"Stop Loss: {best.stop_loss} → AI {ai_sl}",
-		]
-		msg_lines.append("Take Profits (AI):")
-		for i, tp_price in enumerate(ai_tps, 1):
-			msg_lines.append(f"  TP{i}: {tp_price}")
-		msg_lines += [
-			f"Strategy: {best.strategy_name} ({best.strategy_group})",
-			f"Score: {best.score:.1f} → AI-adjusted {adjusted_score:.1f}",
-			f"Confidence: {best.confidence:.2f} → AI-adjusted {adjusted_conf:.2f}",
-			f"News Sentiment: {sentiment_label} ({sentiment:.2f})",
-			f"Trend: {trend_label} | RSI: {rsi:.1f}" if isinstance(rsi, (int, float)) else f"Trend: {trend_label}",
-			f"ADX: {adx:.1f}" if isinstance(adx, (int, float)) else "ADX: n/a",
-			f"MACD hist: {macd_hist:.3f}" if isinstance(macd_hist, (int, float)) else "MACD hist: n/a",
-		]
-		# Compact risk plan (position sizing + max risk %)
-		sl_distance = abs(best.entry - ai_sl) if isinstance(ai_sl, (int, float)) else abs(best.entry - best.stop_loss)
-		risk_pct = 1.0
-		msg_lines += [
-			"",
-			"Risk Plan (compact):",
-			f"• Max risk: {risk_pct:.1f}% of account",
-			f"• Position size: (Account × {risk_pct/100:.2f}) ÷ {sl_distance:.6f}",
-		]
-		if news_lines:
-			msg_lines.append("Top Headlines:")
-			msg_lines += news_lines
-		msg_lines.append("\n⚠️ Educational only. Not financial advice.")
-		await update.message.reply_text("\n".join(msg_lines))
+		setup = _asdict(best)
+		try:
+			sentiment = float(get_news_sentiment(asset))
+		except Exception:
+			sentiment = None
+		replay = await replay_odds(candles, tf, setup)
+		read = await claude_read(
+			asset=asset, timeframe=tf, setup=setup, indicators=indicators, replay=replay,
+			news_sentiment=sentiment,
+		)
+		await update.message.reply_text(format_telegram(asset, tf, setup, replay, read))
 		return
 	except Exception as e:
 		await update.message.reply_text(safe_command_error("Analysis failed.", e))

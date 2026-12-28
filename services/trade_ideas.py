@@ -726,6 +726,16 @@ async def submit(session: Any, *, user_id: int, tier: str, raw: dict[str, Any], 
     if await used_today(session, user_id) >= limit:
         raise IdeaError(f"You have used today's {limit} trade analyses on your plan. /upgrade for more.")
     result = await analyse(idea, candles=candles, session=session)
+    if _TIER_RANK.get(str(tier or "free").lower(), 0) >= 1 and _env_int("TRADE_CHECK_CLAUDE_ENABLED", 1):
+        # Claude's plain-language read (28 Dec 2026): paid plans; the numeric verdict stays authoritative.
+        try:
+            from services.setup_analysis import claude_coach
+
+            coach = await claude_coach(result, user_id=int(user_id))
+            if coach:
+                result["claude"] = coach
+        except Exception as exc:
+            logger.info("[trade_ideas] claude read unavailable error=%s", type(exc).__name__)
     idea_id = str(uuid4())
     await session.execute(text(
         "INSERT INTO user_trade_ideas(idea_id,user_id,asset,asset_class,timeframe,direction,order_type,entry,stop_loss,"

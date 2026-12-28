@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      # Claude proposes the patch (AI_BACKEND defaults to claude). Gemini reviews when its key is set;
+      # otherwise a separate reject-first Claude review does (28 Dec 2026).
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       CONTINUOUS_REFACTOR_SOURCE_SHARING_ENABLED: "1"
@@ -27,6 +30,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # The branch production deploys from; main is far behind it.
+          ref: ${{ vars.CONTINUOUS_REFACTOR_BASE || 'feat/frontend-rebuild-and-stage1-hardening' }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -75,9 +80,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh pr create --draft --base main \
+          gh pr create --draft --base "${{ vars.CONTINUOUS_REFACTOR_BASE || 'feat/frontend-rebuild-and-stage1-hardening' }}" \
             --title "Governed refactor: ${{ steps.handoff.outputs.recommendation_id }}" \
-            --body "Automated draft generated from aggregate evidence. OpenAI proposed the bounded patch, Gemini independently approved it, and repository certification passed. Human review and merge are still required. No production mutation is authorized."
+            --body "Automated draft generated from aggregate evidence. Claude proposed the bounded patch, an independent reviewer (Gemini, or a separate reject-first Claude review) approved it, and repository certification passed. Human review and merge are still required. No production mutation is authorized."
       - uses: actions/upload-artifact@v4
         if: always()
         with:

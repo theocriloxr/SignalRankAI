@@ -1,5 +1,5 @@
 {
-  "count": 176,
+  "count": 178,
   "flags": [
     {
       "dangerous": false,
@@ -259,6 +259,14 @@
     },
     {
       "dangerous": false,
+      "name": "CLAUDE_RESEARCH_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
       "name": "CONTINUOUS_IMPROVEMENT_GEMINI_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
@@ -344,6 +352,14 @@
       "required_safe_default": "0",
       "rollback": "set CRYPTO_WS_ENABLED=0 and redeploy",
       "safe_default_satisfied": true
+    },
+    {
+      "dangerous": false,
+      "name": "DAILY_PICK_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
     },
     {
       "dangerous": false,

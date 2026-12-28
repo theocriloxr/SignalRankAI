@@ -12,6 +12,8 @@ test("owner controls only reach the scoped switch, merge review, AI spend, repla
     "GET /api/v1/platform/operator/account-merges/{merge_id}",
     "GET /api/v1/platform/operator/ai-spend",
     "GET /api/v1/platform/operator/claude-brief",
+    "GET /api/v1/platform/operator/claude-research",
+    "GET /api/v1/platform/operator/daily-pick",
     "GET /api/v1/platform/operator/gate-scorecard",
     "GET /api/v1/platform/operator/replay-evidence",
     "POST /api/v1/platform/operator/account-merges/{merge_id}/apply",

@@ -177,6 +177,14 @@ async def gather() -> dict[str, Any]:
             await session.rollback()
     except Exception as exc:
         evidence["unavailable"].append(f"decision_funnel: {type(exc).__name__}")
+    try:
+        from services.daily_pick import summary as pick_summary
+
+        pick = pick_summary()
+        evidence["daily_pick"] = {"rule": pick.get("rule"), "rule_evidence": pick.get("rule_evidence"),
+                                  "picks_record": pick.get("picks_record")}
+    except Exception as exc:
+        evidence["unavailable"].append(f"daily_pick: {type(exc).__name__}")
     for key in ("gate_scorecard", "replay_evidence_30d", "track_record", "decision_funnel"):
         if not evidence.get(key):
             evidence["unavailable"].append(f"{key}: empty")

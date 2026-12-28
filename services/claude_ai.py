@@ -260,6 +260,87 @@ async def structured_call(*, task: str, system: str, payload: Mapping[str, Any],
     return result
 
 
+async def research_call(*, task: str, system: str, prompt: str, max_searches: int = 8,
+                        max_tokens: int = 16000, effort: str = "high", model_name: str | None = None,
+                        timeout_seconds: float = 300.0, max_turns: int = 4) -> dict[str, Any]:
+    """Claude with the web search server tool (28 Dec 2026). Returns the final text and the cited URLs.
+
+    Never raises. Spend goes through the AI cost ledger like every other call (search fees,
+    $10 per 1,000 searches, are on top and capped by ``max_searches``). Search results are
+    third-party content: callers must treat the text as untrusted research notes.
+    """
+    name = (model_name or model()).strip()
+    if not claude_available():
+        return {"ok": False, "provider": PROVIDER, "model": name, "error": "not_available"}
+    admitted, reason = _admit()
+    if not admitted:
+        return {"ok": False, "provider": PROVIDER, "model": name, "error": reason}
+
+    import anthropic
+
+    from services import ai_cost_ledger
+
+    admission = await ai_cost_ledger.admit(
+        provider=PROVIDER, model=name, task=task,
+        estimated_prompt_tokens=ai_cost_ledger.estimate_tokens(system + prompt) * 6,  # search results add input
+        max_output_tokens=max_tokens * max_turns,
+    )
+    if not admission.admitted:
+        return admission.refusal()
+    started = time.perf_counter()
+    totals: dict[str, int] = {}
+    messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+    tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": max(1, int(max_searches))}]
+    response = None
+    error = None
+    try:
+        client = _get_client().with_options(timeout=float(timeout_seconds))
+        for _turn in range(max(1, int(max_turns))):
+            params = {"model": name, "max_tokens": max_tokens, "system": system, "messages": messages,
+                      "tools": tools, "output_config": {"effort": effort if effort in _EFFORTS else "high"}}
+            if _env_bool("CLAUDE_REVIEW_FALLBACKS", True):
+                response = await client.beta.messages.create(betas=[_FALLBACK_BETA], fallbacks="default", **params)
+            else:
+                response = await client.messages.create(**params)
+            for key, value in _usage(response).items():
+                totals[key] = totals.get(key, 0) + int(value)
+            if getattr(response, "stop_reason", None) != "pause_turn":
+                break
+            messages.append({"role": "assistant", "content": response.content})
+    except anthropic.AuthenticationError:
+        _open_circuit("auth", 1800)
+        error = "auth"
+    except anthropic.RateLimitError:
+        _open_circuit("rate_limit", 120)
+        error = "rate_limit"
+    except anthropic.BadRequestError:
+        error = "bad_request"
+    except anthropic.APITimeoutError:
+        error = "timeout"
+    except Exception as exc:
+        error = type(exc).__name__
+    prompt_tokens, completion_tokens = ai_cost_ledger.claude_usage_tokens(totals)
+    stop = getattr(response, "stop_reason", None) if response is not None else None
+    failed = error is not None or stop in _FAILED_STOPS or stop == "pause_turn"
+    await ai_cost_ledger.settle(admission, outcome="error" if failed else "ok", prompt_tokens=prompt_tokens,
+                                completion_tokens=completion_tokens,
+                                latency_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                                error=error or (str(stop) if failed else None), billable=bool(totals))
+    if failed:
+        return {"ok": False, "provider": PROVIDER, "model": name, "error": error or str(stop)}
+    texts, urls = [], []
+    for block in response.content:
+        if getattr(block, "type", "") == "text":
+            texts.append(getattr(block, "text", "") or "")
+            for cite in getattr(block, "citations", None) or []:
+                url = getattr(cite, "url", None)
+                if url and url not in urls:
+                    urls.append(str(url))
+    return {"ok": True, "provider": PROVIDER, "model": str(getattr(response, "model", "") or name),
+            "text": "\n".join(texts).strip(), "sources": urls[:40], "usage": totals,
+            "latency_ms": round((time.perf_counter() - started) * 1000.0, 2)}
+
+
 async def review_signal(signal: Mapping[str, Any], candles: Sequence[Mapping[str, Any]] | None = None,
                         news_sentiment: float | None = None) -> dict[str, Any]:
     from services.openai_ai import _SIGNAL_REVIEW_SCHEMA, SIGNAL_REVIEW_SYSTEM, _signal_context

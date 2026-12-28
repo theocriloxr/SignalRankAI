@@ -579,6 +579,12 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
         if _enabled("CLAUDE_BRIEF_ENABLED", True):
             from services.claude_brief import claude_brief_loop
             tasks.append(asyncio.create_task(claude_brief_loop(stop), name="claude-brief"))
+        if _enabled("DAILY_PICK_ENABLED", True):
+            from services.daily_pick import daily_pick_loop
+            tasks.append(asyncio.create_task(daily_pick_loop(stop), name="daily-pick"))
+        if _enabled("CLAUDE_RESEARCH_ENABLED", True):
+            from services.claude_research import claude_research_loop
+            tasks.append(asyncio.create_task(claude_research_loop(stop), name="claude-research"))
         if _enabled("CONTINUOUS_IMPROVEMENT_REVIEW_ENABLED", True):
             from services.continuous_improvement.scheduler import continuous_improvement_loop
             tasks.append(

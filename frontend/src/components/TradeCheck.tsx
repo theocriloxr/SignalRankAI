@@ -117,6 +117,26 @@ export function PositionSize({ entry, stop }: { entry?: string; stop?: string })
   </form>;
 }
 
+const claudeVerdicts: Record<string, { label: string; tone: string }> = {
+  take: { label: "Take", tone: "positive" }, wait: { label: "Wait", tone: "warning" }, avoid: { label: "Avoid", tone: "negative" },
+};
+
+/** Claude's plain-language read of the check (28 Dec 2026, paid plans). The numbers above stay authoritative. */
+function ClaudeRead({ data }: { data: Row }) {
+  const c = record(data.claude);
+  if (!c.summary) return null;
+  const v = claudeVerdicts[display(c.verdict, "")];
+  const list = (key: string) => (Array.isArray(c[key]) ? (c[key] as unknown[]).map(String) : []);
+  return <section className="tc-claude" aria-label="Claude's read">
+    <h3>Claude&rsquo;s read {v && <span className={`ui-badge ui-badge--${v.tone}`}>{v.label}</span>}</h3>
+    <p>{display(c.summary)}</p>
+    {list("reasons_for").length > 0 && <p><strong>For:</strong> {list("reasons_for").join(" · ")}</p>}
+    {list("reasons_against").length > 0 && <p><strong>Against:</strong> {list("reasons_against").join(" · ")}</p>}
+    {display(c.invalidation, "") && <p><strong>Invalid if:</strong> {display(c.invalidation)}</p>}
+    {display(c.verdict, "") === "wait" && display(c.wait_for, "") && <p><strong>Wait for:</strong> {display(c.wait_for)}</p>}
+  </section>;
+}
+
 function Result({ data, onUse }: { data: Row; onUse?: (levels: Levels) => void }) {
   const verdict = verdicts[display(data.verdict, "unrated")] ?? verdicts.unrated;
   const hist = rows(data.historical);
@@ -148,6 +168,7 @@ function Result({ data, onUse }: { data: Row; onUse?: (levels: Levels) => void }
     {hist.length > 0 && <div className="ui-table-wrap"><table className="ui-table tc-table"><thead><tr><th>Target</th><th>R/R</th><th>Hit first</th><th>Worst case</th><th>Samples</th></tr></thead>
       <tbody>{hist.map((h, i) => <tr key={i}><th>TP{display(h.target)}</th><td>{numberLabel(rr[i], 2)}</td><td>{pct(h.rate)}</td>
         <td>{pct(h.lower_95)}</td><td>{display(h.samples)}</td></tr>)}</tbody></table></div>}
+    <ClaudeRead data={data}/>
     <Replay data={data}/>
     <Suggestion data={data} onUse={onUse}/>
     {Array.isArray(data.warnings) && data.warnings.length > 0 && <ul className="tc-warnings">
