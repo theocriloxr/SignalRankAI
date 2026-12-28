@@ -4,7 +4,7 @@ NO-GO. Source ingestion is not implementation or verification.
 
 Private source wording is deliberately omitted. Use each source anchor/hash with the local bundle; repository details remain in requirements.json.
 
-Rows: 27134. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27121.
+Rows: 27136. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27123.
 
 | Requirement | Source anchor | Status |
 | --- | --- | --- |
@@ -16591,14 +16591,14 @@ Rows: 27134. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-01e1f25f8477e64a | CURRENT_RELEASE.md:95  | INCOMPLETE |
 | SR-SOURCE-c06cfda203b745d9 | CURRENT_RELEASE.md:123  | INCOMPLETE |
 | SR-SOURCE-f09783e045c851bd | CURRENT_RELEASE.md:131  | INCOMPLETE |
-| SR-SOURCE-98275f3b26cd6ac7 | CURRENT_RELEASE.md:136  | INCOMPLETE |
-| SR-SOURCE-dda5012fb2dacfc9 | CURRENT_RELEASE.md:142  | INCOMPLETE |
-| SR-SOURCE-e58f1ddf3c18e164 | CURRENT_RELEASE.md:148  | INCOMPLETE |
-| SR-SOURCE-f926fa14f38697b1 | CURRENT_RELEASE.md:154  | INCOMPLETE |
-| SR-SOURCE-1c87efab5494bfcc | CURRENT_RELEASE.md:163  | INCOMPLETE |
-| SR-SOURCE-6d3e71bf570c4602 | CURRENT_RELEASE.md:170  | INCOMPLETE |
-| SR-SOURCE-6f588959a6ce8002 | CURRENT_RELEASE.md:177  | INCOMPLETE |
-| SR-SOURCE-1138721bb2ae69cc | CURRENT_RELEASE.md:188  | INCOMPLETE |
+| SR-SOURCE-5deda1b1f7b01d57 | CURRENT_RELEASE.md:137  | INCOMPLETE |
+| SR-SOURCE-56bf8634613e205b | CURRENT_RELEASE.md:143  | INCOMPLETE |
+| SR-SOURCE-36d9159269483039 | CURRENT_RELEASE.md:149  | INCOMPLETE |
+| SR-SOURCE-e0f7f0d88ec5efe6 | CURRENT_RELEASE.md:155  | INCOMPLETE |
+| SR-SOURCE-d90c9c1b2675fa7c | CURRENT_RELEASE.md:164  | INCOMPLETE |
+| SR-SOURCE-c806b5ac7b663578 | CURRENT_RELEASE.md:171  | INCOMPLETE |
+| SR-SOURCE-a1be3ff482590ade | CURRENT_RELEASE.md:178  | INCOMPLETE |
+| SR-SOURCE-5ba2dcb91347eddb | CURRENT_RELEASE.md:189  | INCOMPLETE |
 | SR-SOURCE-3af3cf23c65406aa | DEPLOYMENT_FINAL_R4_VALIDATION.md:1  | INCOMPLETE |
 | SR-SOURCE-7ecfeca3c40af866 | DEPLOYMENT_FINAL_R4_VALIDATION.md:6  | INCOMPLETE |
 | SR-SOURCE-2e2f8302f41afe90 | DEPLOYMENT_FINAL_R4_VALIDATION.md:13  | INCOMPLETE |
@@ -21599,6 +21599,8 @@ Rows: 27134. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-5d9079da504c8652 | docs/security/CONTAINER_LINT_DISPOSITIONS.md:1  | INCOMPLETE |
 | SR-SOURCE-b0698499f77027cb | docs/security/CONTAINER_LINT_DISPOSITIONS.md:6  | INCOMPLETE |
 | SR-SOURCE-de833ae597c92f0f | docs/security/CONTAINER_LINT_DISPOSITIONS.md:29  | INCOMPLETE |
+| SR-SOURCE-dea9833b42921bc9 | docs/security/PYTHON_AUDIT_EXCEPTIONS.md:1  | INCOMPLETE |
+| SR-SOURCE-4fa3fc8d63aa75bf | docs/security/PYTHON_AUDIT_EXCEPTIONS.md:7  | INCOMPLETE |
 | SR-SOURCE-62749d7fe98f6a9f | docs/security/THREAT_MODEL.md:1  | INCOMPLETE |
 | SR-SOURCE-6475fb1ad54ccef5 | docs/security/THREAT_MODEL.md:13  | INCOMPLETE |
 | SR-SOURCE-a647ba47517ee38a | docs/security/THREAT_MODEL.md:32  | INCOMPLETE |

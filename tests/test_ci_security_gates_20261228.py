@@ -28,3 +28,26 @@ def test_desk_calls_are_only_fetched_over_https(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: pytest.fail("must not open a non-https URL"))
     icc_desk_calls._fetch()
     assert icc_desk_calls._state["error"]
+
+
+def test_pillow_audit_exception_stays_narrow_and_unreachable():
+    """docs/security/PYTHON_AUDIT_EXCEPTIONS.md: remove all of this once Pillow ships a fix."""
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    gates = json.loads((root / "certification/release_manifest.yaml").read_text(encoding="utf-8"))["gates"]
+    command = next(g["command"] for g in gates if g["id"] == "security-pip-audit")
+    assert re.findall(r"--ignore-vuln[ =](\S+)", command) == ["CVE-2026-137940"]
+    assert re.search(r"(?mi)^pillow==13\.0\.0\b", (root / "requirements.lock").read_text(encoding="utf-8")), (
+        "Pillow changed: check whether the audit exception can be removed")
+
+    skipped = {"tests", "node_modules", ".git", ".venv", "venv"}
+    for path in root.rglob("*.py"):
+        if skipped & set(path.relative_to(root).parts):
+            continue
+        source = path.read_text(encoding="utf-8", errors="ignore")
+        assert "ImageMath" not in source, path
+        if re.search(r"(?m)^\s*(from PIL|import PIL)", source):
+            assert not re.search(r"\bImage\.open\(", source), path

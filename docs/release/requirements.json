@@ -482,9 +482,9 @@
   "inventory_is_verification": false,
   "source_policy": "Historical statements and examples are context, not new permission or independently validated obligations. Specific current requirements supersede conflicting old architecture claims; no source text is discarded.",
   "summary": {
-    "documents": 408,
-    "requirements_and_source_sections": 10142,
-    "source_clauses": 61200,
+    "documents": 409,
+    "requirements_and_source_sections": 10144,
+    "source_clauses": 61217,
     "interfaces": {
       "ENDPOINT": 209,
       "API": 184,
@@ -694,9 +694,9 @@
     },
     {
       "path": "CURRENT_RELEASE.md",
-      "sha256_lf": "9a19e39875db34cae30c8cdf12bf965f094293f94917a3e368862ecabba2371d",
+      "sha256_lf": "287e46d459d0fa4942c3386b723145a229f07848176e093fb2acb00404b529aa",
       "encoding": "utf-8-sig",
-      "line_count": 203,
+      "line_count": 204,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 15
     },
@@ -3547,6 +3547,14 @@
       "line_count": 36,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 3
+    },
+    {
+      "path": "docs/security/PYTHON_AUDIT_EXCEPTIONS.md",
+      "sha256_lf": "a125590f2dd3318d445af29d637c1c6c01c86ea3fa34a10c298201606144ebd2",
+      "encoding": "utf-8-sig",
+      "line_count": 20,
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "section_count": 2
     },
     {
       "path": "docs/security/THREAT_MODEL.md",
@@ -22575,10 +22583,10 @@
       "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
-      "source_sha256": "0eff337ac010520362bc48c94fd16c0b7d6050a8fea2d6a37809875578b3d8ce",
+      "source_sha256": "411fc23f02742f985f6a547e8aa33a4d1b1af23f6f4d47b3eda31336fd14a5cb",
       "line_start": 131,
-      "line_end": 135,
-      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. npm production audit: 0.\n",
+      "line_end": 136,
+      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report.\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.\n",
       "clauses": [
         {
           "line": 131,
@@ -22586,18 +22594,22 @@
         },
         {
           "line": 133,
-          "text": "- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`."
+          "text": "- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report."
         },
         {
           "line": 134,
-          "text": "- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. npm production audit: 0."
+          "text": "- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`."
+        },
+        {
+          "line": 135,
+          "text": "- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-98275f3b26cd6ac7",
+      "id": "SR-SOURCE-5deda1b1f7b01d57",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:136",
+      "source": "CURRENT_RELEASE.md:137",
       "requirement": "27 Dec 2026: Claude is the AI backend (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22608,32 +22620,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "eb9e837a9bd9b94a4188fd10694be006619caa58c0040f9ea0aaeb4b8c60e7db",
-      "line_start": 136,
-      "line_end": 141,
+      "line_start": 137,
+      "line_end": 142,
       "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)\n\n- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once.\n- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded.\n- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server.\n",
       "clauses": [
         {
-          "line": 136,
+          "line": 137,
           "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)"
         },
         {
-          "line": 138,
+          "line": 139,
           "text": "- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once."
         },
         {
-          "line": 139,
+          "line": 140,
           "text": "- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded."
         },
         {
-          "line": 140,
+          "line": 141,
           "text": "- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-dda5012fb2dacfc9",
+      "id": "SR-SOURCE-56bf8634613e205b",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:142",
+      "source": "CURRENT_RELEASE.md:143",
       "requirement": "27 Dec 2026: gate scorecard (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22644,32 +22656,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "9f266aea8a897b566bb6115badf959a837dab64075d6a7c13374ad1aa42f647a",
-      "line_start": 142,
-      "line_end": 147,
+      "line_start": 143,
+      "line_end": 148,
       "text": "### 27 Dec 2026: gate scorecard (no schema change)\n\n- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal.\n- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record.\n- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed.\n",
       "clauses": [
         {
-          "line": 142,
+          "line": 143,
           "text": "### 27 Dec 2026: gate scorecard (no schema change)"
         },
         {
-          "line": 144,
+          "line": 145,
           "text": "- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal."
         },
         {
-          "line": 145,
+          "line": 146,
           "text": "- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record."
         },
         {
-          "line": 146,
+          "line": 147,
           "text": "- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-e58f1ddf3c18e164",
+      "id": "SR-SOURCE-36d9159269483039",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:148",
+      "source": "CURRENT_RELEASE.md:149",
       "requirement": "25 Dec 2026: shadow trade replays and design pass (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22680,32 +22692,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "7b90bc9f7499b967f6235ae51a1bca7945a2424088862b9802509c35dad1680a",
-      "line_start": 148,
-      "line_end": 153,
+      "line_start": 149,
+      "line_end": 154,
       "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)\n\n- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this.\n- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision.\n- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case).\n",
       "clauses": [
         {
-          "line": 148,
+          "line": 149,
           "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)"
         },
         {
-          "line": 150,
+          "line": 151,
           "text": "- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this."
         },
         {
-          "line": 151,
+          "line": 152,
           "text": "- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision."
         },
         {
-          "line": 152,
+          "line": 153,
           "text": "- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-f926fa14f38697b1",
+      "id": "SR-SOURCE-e0f7f0d88ec5efe6",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:154",
+      "source": "CURRENT_RELEASE.md:155",
       "requirement": "24-25 Dec 2026 (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22716,44 +22728,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "6da7428fcee70b22307f5658d90db4d73f2c57d14390069fe67bfc9a38d74917",
-      "line_start": 154,
-      "line_end": 162,
+      "line_start": 155,
+      "line_end": 163,
       "text": "### 24-25 Dec 2026 (no schema change)\n\n- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged.\n- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %).\n- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it.\n- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only.\n- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts.\n- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty).\n",
       "clauses": [
         {
-          "line": 154,
+          "line": 155,
           "text": "### 24-25 Dec 2026 (no schema change)"
         },
         {
-          "line": 156,
+          "line": 157,
           "text": "- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged."
         },
         {
-          "line": 157,
+          "line": 158,
           "text": "- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %)."
         },
         {
-          "line": 158,
+          "line": 159,
           "text": "- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it."
         },
         {
-          "line": 159,
+          "line": 160,
           "text": "- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only."
         },
         {
-          "line": 160,
+          "line": 161,
           "text": "- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts."
         },
         {
-          "line": 161,
+          "line": 162,
           "text": "- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-1c87efab5494bfcc",
+      "id": "SR-SOURCE-d90c9c1b2675fa7c",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:163",
+      "source": "CURRENT_RELEASE.md:164",
       "requirement": "Certification boundary",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22764,36 +22776,36 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "b4235de443c6e19e66d503b5fcc930831c6c19b526a0a42144b530d9926619c6",
-      "line_start": 163,
-      "line_end": 169,
+      "line_start": 164,
+      "line_end": 170,
       "text": "## Certification boundary\n\nThis release candidate is **not** production/live-money certified until all\nrequired gates in `certification/release_manifest.yaml` pass for one immutable\nSHA. Required external/runtime evidence includes:\n\n1. clean-room compile/schema/targeted regression pass;",
       "clauses": [
         {
-          "line": 163,
+          "line": 164,
           "text": "## Certification boundary"
         },
         {
-          "line": 165,
+          "line": 166,
           "text": "This release candidate is **not** production/live-money certified until all"
         },
         {
-          "line": 166,
+          "line": 167,
           "text": "required gates in `certification/release_manifest.yaml` pass for one immutable"
         },
         {
-          "line": 167,
+          "line": 168,
           "text": "SHA. Required external/runtime evidence includes:"
         },
         {
-          "line": 169,
+          "line": 170,
           "text": "1. clean-room compile/schema/targeted regression pass;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-6d3e71bf570c4602",
+      "id": "SR-SOURCE-c806b5ac7b663578",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:170",
+      "source": "CURRENT_RELEASE.md:171",
       "requirement": "2. GitHub/static security and frontend/mobile build gates or equivalent",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22804,44 +22816,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "2e8cfdaf1cc719787fb83adf67f1c0e49dadbf6df35fb49dbabd65116ea71cf9",
-      "line_start": 170,
-      "line_end": 176,
+      "line_start": 171,
+      "line_end": 177,
       "text": "2. GitHub/static security and frontend/mobile build gates or equivalent\n   independent evidence;\n3. isolated Railway staging using separate PostgreSQL and Redis state;\n4. current-head migration and restore drill;\n5. provider freshness certification for each enabled asset class;\n6. demo broker lifecycle and reconciliation certification;\n7. database storage headroom and session-hold SLOs;",
       "clauses": [
         {
-          "line": 170,
+          "line": 171,
           "text": "2. GitHub/static security and frontend/mobile build gates or equivalent"
         },
         {
-          "line": 171,
+          "line": 172,
           "text": "   independent evidence;"
         },
         {
-          "line": 172,
+          "line": 173,
           "text": "3. isolated Railway staging using separate PostgreSQL and Redis state;"
         },
         {
-          "line": 173,
+          "line": 174,
           "text": "4. current-head migration and restore drill;"
         },
         {
-          "line": 174,
+          "line": 175,
           "text": "5. provider freshness certification for each enabled asset class;"
         },
         {
-          "line": 175,
+          "line": 176,
           "text": "6. demo broker lifecycle and reconciliation certification;"
         },
         {
-          "line": 176,
+          "line": 177,
           "text": "7. database storage headroom and session-hold SLOs;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-6f588959a6ce8002",
+      "id": "SR-SOURCE-a1be3ff482590ade",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:177",
+      "source": "CURRENT_RELEASE.md:178",
       "requirement": "8. Telegram/web delivery and outcome reconciliation SLOs;",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22852,48 +22864,48 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "ea3c61d25e31d5f05b4bba3877b911a72357095db71db099bb1af92ce08dfe11",
-      "line_start": 177,
-      "line_end": 187,
+      "line_start": 178,
+      "line_end": 188,
       "text": "8. Telegram/web delivery and outcome reconciliation SLOs;\n9. 24–72 hour immutable-SHA staging soak;\n10. explicit human approval for any controlled live-money pilot.\n\nNo successful build or deployment by itself changes this boundary.\n\nThe [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0\ncorrections, local PostgreSQL evidence, the GitHub billing blocker, active\nbranch governance and remaining dependency/runtime certification gaps.\nNo local result grants exact-SHA staging or live-money certification.\n",
       "clauses": [
         {
-          "line": 177,
+          "line": 178,
           "text": "8. Telegram/web delivery and outcome reconciliation SLOs;"
         },
         {
-          "line": 178,
+          "line": 179,
           "text": "9. 24–72 hour immutable-SHA staging soak;"
         },
         {
-          "line": 179,
+          "line": 180,
           "text": "10. explicit human approval for any controlled live-money pilot."
         },
         {
-          "line": 181,
+          "line": 182,
           "text": "No successful build or deployment by itself changes this boundary."
         },
         {
-          "line": 183,
+          "line": 184,
           "text": "The [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0"
         },
         {
-          "line": 184,
+          "line": 185,
           "text": "corrections, local PostgreSQL evidence, the GitHub billing blocker, active"
         },
         {
-          "line": 185,
+          "line": 186,
           "text": "branch governance and remaining dependency/runtime certification gaps."
         },
         {
-          "line": 186,
+          "line": 187,
           "text": "No local result grants exact-SHA staging or live-money certification."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-1138721bb2ae69cc",
+      "id": "SR-SOURCE-5ba2dcb91347eddb",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:188",
+      "source": "CURRENT_RELEASE.md:189",
       "requirement": "Historical evidence retained",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22904,60 +22916,60 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "32103fc8c9313d5a5480e07c7f1e8f0ed330f535866e86a2a486a45027ab2c7c",
-      "line_start": 188,
-      "line_end": 203,
+      "line_start": 189,
+      "line_end": 204,
       "text": "## Historical evidence retained\n\nThe following remain useful historical references but apply only to the older\nrelease they document:\n\n- `FINAL_COMPLETION_REPORT_20260926.md`\n- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`\n- `docs/security/THREAT_MODEL.md`\n- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`\n- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`\n- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`\n\nProduction promotion remains a separate controlled operation. Real execution,\nautomatic execution, copy trading, prop execution and real payouts must remain\ndisabled until the exact release candidate is certified and the user explicitly\nauthorizes a controlled pilot.",
       "clauses": [
         {
-          "line": 188,
+          "line": 189,
           "text": "## Historical evidence retained"
         },
         {
-          "line": 190,
+          "line": 191,
           "text": "The following remain useful historical references but apply only to the older"
         },
         {
-          "line": 191,
+          "line": 192,
           "text": "release they document:"
         },
         {
-          "line": 193,
+          "line": 194,
           "text": "- `FINAL_COMPLETION_REPORT_20260926.md`"
         },
         {
-          "line": 194,
+          "line": 195,
           "text": "- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`"
         },
         {
-          "line": 195,
+          "line": 196,
           "text": "- `docs/security/THREAT_MODEL.md`"
         },
         {
-          "line": 196,
+          "line": 197,
           "text": "- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`"
         },
         {
-          "line": 197,
+          "line": 198,
           "text": "- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`"
         },
         {
-          "line": 198,
+          "line": 199,
           "text": "- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`"
         },
         {
-          "line": 200,
+          "line": 201,
           "text": "Production promotion remains a separate controlled operation. Real execution,"
         },
         {
-          "line": 201,
+          "line": 202,
           "text": "automatic execution, copy trading, prop execution and real payouts must remain"
         },
         {
-          "line": 202,
+          "line": 203,
           "text": "disabled until the exact release candidate is certified and the user explicitly"
         },
         {
-          "line": 203,
+          "line": 204,
           "text": "authorizes a controlled pilot."
         }
       ]
@@ -255271,6 +255283,110 @@
         {
           "line": 36,
           "text": "reviewed and documented."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-dea9833b42921bc9",
+      "kind": "SOURCE",
+      "source": "docs/security/PYTHON_AUDIT_EXCEPTIONS.md:1",
+      "requirement": "Python audit exceptions",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "2ce846a261f70a9b21e6d04df40777e0640dd430a318329b7be77fb937ad5061",
+      "line_start": 1,
+      "line_end": 6,
+      "text": "# Python audit exceptions\n\n`pip-audit` blocks a release on any known vulnerability in `requirements.lock`\nunless it is listed here and named by its exact ID in the `security-pip-audit`\ngate of `certification/release_manifest.yaml`.\n",
+      "clauses": [
+        {
+          "line": 1,
+          "text": "# Python audit exceptions"
+        },
+        {
+          "line": 3,
+          "text": "`pip-audit` blocks a release on any known vulnerability in `requirements.lock`"
+        },
+        {
+          "line": 4,
+          "text": "unless it is listed here and named by its exact ID in the `security-pip-audit`"
+        },
+        {
+          "line": 5,
+          "text": "gate of `certification/release_manifest.yaml`."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-4fa3fc8d63aa75bf",
+      "kind": "SOURCE",
+      "source": "docs/security/PYTHON_AUDIT_EXCEPTIONS.md:7",
+      "requirement": "CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), Pillow 13.0.0",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "46a4a2bf4d406c41b700b6db143269a260e70d51b3137548723a29afd7bd4f6f",
+      "line_start": 7,
+      "line_end": 20,
+      "text": "## CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), Pillow 13.0.0\n\nApproved by the project owner on 28 December 2026.\n\n- **Flaw:** a crafted TIFF processed with `ImageMath` can crash Pillow.\n- **Why not upgrade:** 13.0.0 is the newest release and no fixed version exists.\n- **Why it does not reach us:** Pillow is imported only by\n  `signalrank_telegram/signal_charts.py`, which draws our own charts. SignalRank\n  never opens image files with it and never uses `ImageMath`.\n- **Controls:** only this ID is ignored, so any other finding still fails the\n  gate. `tests/test_ci_security_gates_20261228.py` fails if our code starts using\n  `ImageMath` or opening images, or if the locked Pillow version changes.\n- **Remove when:** a Pillow release fixes the flaw. Upgrade the lock and delete\n  this entry, the `--ignore-vuln` option and the test together.",
+      "clauses": [
+        {
+          "line": 7,
+          "text": "## CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), Pillow 13.0.0"
+        },
+        {
+          "line": 9,
+          "text": "Approved by the project owner on 28 December 2026."
+        },
+        {
+          "line": 11,
+          "text": "- **Flaw:** a crafted TIFF processed with `ImageMath` can crash Pillow."
+        },
+        {
+          "line": 12,
+          "text": "- **Why not upgrade:** 13.0.0 is the newest release and no fixed version exists."
+        },
+        {
+          "line": 13,
+          "text": "- **Why it does not reach us:** Pillow is imported only by"
+        },
+        {
+          "line": 14,
+          "text": "  `signalrank_telegram/signal_charts.py`, which draws our own charts. SignalRank"
+        },
+        {
+          "line": 15,
+          "text": "  never opens image files with it and never uses `ImageMath`."
+        },
+        {
+          "line": 16,
+          "text": "- **Controls:** only this ID is ignored, so any other finding still fails the"
+        },
+        {
+          "line": 17,
+          "text": "  gate. `tests/test_ci_security_gates_20261228.py` fails if our code starts using"
+        },
+        {
+          "line": 18,
+          "text": "  `ImageMath` or opening images, or if the locked Pillow version changes."
+        },
+        {
+          "line": 19,
+          "text": "- **Remove when:** a Pillow release fixes the flaw. Upgrade the lock and delete"
+        },
+        {
+          "line": 20,
+          "text": "  this entry, the `--ignore-vuln` option and the test together."
         }
       ]
     },

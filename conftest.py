@@ -1,5 +1,6 @@
 import os
 import asyncio
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,9 @@ os.environ.setdefault("PYTHONUNBUFFERED", "1")
 # Provider unit tests must not write AI cost ledger rows into whatever database
 # DATABASE_URL names; the ledger's own tests enable it explicitly.
 os.environ.setdefault("AI_COST_LEDGER_ENABLED", "0")
+# Training tests must not rewrite the tracked ml/ml_drift.json while the governance
+# test compares the working tree (they clashed when run in parallel, 28 Dec 2026).
+os.environ.setdefault("ML_DRIFT_REPORT_PATH", str(Path(tempfile.gettempdir()) / f"ml_drift_test_{os.getpid()}.json"))
 
 
 async def _inline_to_thread(func, /, *args, **kwargs):

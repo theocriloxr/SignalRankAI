@@ -444,7 +444,7 @@ async def refresh(lookback_days: int = 365) -> dict[str, Any]:
     from db.session import get_session
     from utils.timeutils import now_utc_naive
 
-    async with get_session(priority="analytics", label="trade_review_store", timeout_seconds=30) as session:
+    async with get_session(priority="analytics", label="trade_review_store", timeout_seconds=30, drop_if_busy=False) as session:
         row = await session.get(RuntimeState, SNAPSHOT_KEY)
         if row is None:
             session.add(RuntimeState(key=SNAPSHOT_KEY, value=snapshot, updated_at=now_utc_naive()))
@@ -495,6 +495,7 @@ async def trade_review_loop(stop) -> None:
         pass
     interval = max(1800.0, float(os.getenv("TRADE_REVIEW_INTERVAL_SECONDS", "21600") or 21600))
     while not stop.is_set():
+        wait = interval
         try:
             snap = await refresh(int(os.getenv("TRADE_REVIEW_LOOKBACK_DAYS", "365") or 365))
             log.info("[trade_review] resolved=%s lessons=%s harmful=%s overall=%s",
@@ -503,8 +504,9 @@ async def trade_review_loop(stop) -> None:
                      snap.get("overall"))
         except Exception as exc:
             log.warning("[trade_review] refresh failed error=%s", type(exc).__name__)
+            wait = min(interval, 1800.0)  # a busy database must not cost a whole six-hour cycle
         try:
-            await asyncio.wait_for(stop.wait(), timeout=interval)
+            await asyncio.wait_for(stop.wait(), timeout=wait)
         except asyncio.TimeoutError:
             continue
 

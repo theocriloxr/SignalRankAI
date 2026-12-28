@@ -112,8 +112,42 @@ def test_short_jobs_wait_for_the_database_instead_of_giving_up():
     import re
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1] / "services"
-    for name in ("rank_alerts", "trade_ideas", "post_deploy_maintenance", "data_corrections", "asset_class_backfill"):
-        calls = re.findall(r'get_session\(priority="analytics"[^()]*\)', (root / f"{name}.py").read_text())
+    root = Path(__file__).resolve().parents[1]
+    for name in ("services/rank_alerts", "services/trade_ideas", "services/post_deploy_maintenance",
+                 "services/data_corrections", "services/asset_class_backfill", "services/daily_teaser",
+                 "services/gate_scorecard", "ml/trade_review", "ml/lifecycle_status"):
+        calls = re.findall(r'get_session\(priority=(?:"analytics"|DBPriority\.ANALYTICS)[^()]*\)',
+                           (root / f"{name}.py").read_text())
         assert calls, name
         assert all("drop_if_busy=False" in call for call in calls), name
+
+
+def test_failed_trade_review_retries_soon_instead_of_next_cycle(monkeypatch):
+    from ml import trade_review
+
+    waits = []
+
+    class Stop:
+        def is_set(self):
+            return len(waits) > 2
+
+        def wait(self):
+            return None
+
+    async def wait_for(_awaitable, timeout):
+        waits.append(timeout)
+        raise asyncio.TimeoutError
+
+    outcomes = iter([RuntimeError("busy"), {}])
+
+    async def refresh(_days):
+        result = next(outcomes)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(trade_review, "refresh", refresh)
+    monkeypatch.setattr(asyncio, "wait_for", wait_for)
+    monkeypatch.setenv("TRADE_REVIEW_INTERVAL_SECONDS", "21600")
+    asyncio.run(trade_review.trade_review_loop(Stop()))
+    assert waits[1:] == [1800.0, 21600.0]

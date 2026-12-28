@@ -252,7 +252,7 @@ def _session(label: str):
     from db.priority import DBPriority
     from db.session import get_session
 
-    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=15.0)
+    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=15.0, drop_if_busy=False)
 
 
 async def _limit(session: Any) -> None:

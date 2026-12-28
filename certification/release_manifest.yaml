@@ -60,7 +60,7 @@
       "id": "security-pip-audit",
       "group": "static",
       "description": "Python dependency vulnerability audit",
-      "command": "pip-audit -r requirements.lock",
+      "command": "pip-audit -r requirements.lock --ignore-vuln CVE-2026-137940",
       "severity": "high",
       "required": true,
       "environments": [

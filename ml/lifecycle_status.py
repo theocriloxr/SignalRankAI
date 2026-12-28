@@ -108,7 +108,7 @@ async def _persist_run(record: dict[str, Any]) -> None:
 
         from db.session import get_session
 
-        async with get_session(priority="analytics", label="ml_lifecycle.persist", timeout_seconds=20) as session:
+        async with get_session(priority="analytics", label="ml_lifecycle.persist", timeout_seconds=20, drop_if_busy=False) as session:
             await session.execute(
                 text("INSERT INTO runtime_state(key, value, expires_at, updated_at) VALUES (:k, CAST(:v AS JSONB), NULL, NOW()) "
                      "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()"),

@@ -2864,7 +2864,7 @@ def train_model(X_train, y_train, feature_cols, sample_weights=None, timestamps=
         logger.debug("full metrics unavailable: %s", _metrics_exc)
 
     # Drift detection: compare with last run (if available)
-    drift_path = Path(__file__).parent / "ml_drift.json"
+    drift_path = Path(os.getenv("ML_DRIFT_REPORT_PATH") or Path(__file__).parent / "ml_drift.json")
     drift = {}
     try:
         if drift_path.exists():
