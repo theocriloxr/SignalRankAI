@@ -141,7 +141,8 @@ def _session(label: str, timeout: float = 15.0):
     from db.priority import DBPriority
     from db.session import get_session
 
-    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=timeout)
+    # Wait for a turn within the timeout; by default analytics work is refused when busy.
+    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=timeout, drop_if_busy=False)
 
 
 async def _limit(session: Any, ms: int = 8000) -> None:
@@ -324,9 +325,12 @@ async def population_evidence(cfg: dict[str, Any]) -> dict[str, Any]:
     """Score the rule on every stored candidate replay (trade_replay_shadow), one day at a time,
     one setup per asset/timeframe/direction per 6 hours (repeats of one setup are not independent)."""
     rows: list[tuple[int, float]] = []
+    skipped: list[str] = []
     today = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
     for back in range(int(cfg["evidence_days"]), 0, -1):
         start = today - timedelta(days=back)
+        if start + timedelta(days=1) <= cfg["evidence_since"]:
+            continue  # before the forward-evidence start: nothing on this day can count
         try:
             async with _session("daily_pick.evidence", 20.0) as session:
                 await _limit(session, 15000)
@@ -348,10 +352,13 @@ async def population_evidence(cfg: dict[str, Any]) -> dict[str, Any]:
                 rows.extend((1 if str(o).startswith("tp") else 0, float(r)) for o, r in result.all())
                 await session.rollback()
         except Exception as exc:
+            skipped.append(start.date().isoformat())
             logger.info("[daily_pick] evidence day %s skipped: %s", start.date(), type(exc).__name__)
     judged = judge_population(rows)
+    judged["days_skipped"] = skipped
     judged["ready_for_live"] = bool(
-        judged["independent_setups"] >= cfg["min_independent"]
+        not skipped  # a day that could not be read may be the losing one
+        and judged["independent_setups"] >= cfg["min_independent"]
         and judged["cautious_expectancy_r"] is not None and judged["cautious_expectancy_r"] >= cfg["min_cautious_r"]
     )
     judged["days"] = int(cfg["evidence_days"])
@@ -410,9 +417,12 @@ async def daily_pick_loop(stop: asyncio.Event | None = None) -> None:
         started = time.monotonic()
         try:
             await run_once(with_evidence=(passes % 6 == 0))
+            passes += 1
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.warning("[daily_pick] pass failed: %s", str(exc)[:300])
-        passes += 1
+            # Retry soon and keep the evidence refresh pending, rather than lose the hour.
+            logger.warning("[daily_pick] pass failed, retrying in 300s: %s", str(exc)[:300])
+            await asyncio.sleep(300)
+            continue
         await asyncio.sleep(max(300, cfg["interval_seconds"] - int(time.monotonic() - started)))

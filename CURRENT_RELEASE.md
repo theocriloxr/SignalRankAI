@@ -52,6 +52,7 @@ chain with:
 - `0064_economic_event_history`: nullable `forecast`, `previous`, `actual`, `updated_at` on `economic_events`; the news sync now refreshes from the providers, upserts released figures and keeps history (default ten years) instead of deleting events two days after release. Additive columns only.
 - `0063_user_trade_ideas`: new table `user_trade_ideas` for trades users submit for analysis (Telegram `/check_trade`, website/app Analyse page, API); the idea tracker labels each one from candles after its entry is touched, the owner of the idea is notified, and resolved ideas join training as low-weight fit-only rows. Additive table and indexes only.
 - `0065_time_window_indexes`: `outcomes(closed_at)` and `ml_shadow_predictions(model_name, created_at)`, built concurrently (no write blocking) and validated. Track-record, evidence and replay reads fetch only their time window. No data changes.
+- Claude brief and research jobs (`services/paced_job.py`) are timed from the last stored success: a restart does not repeat a paid run and a busy database is retried in 15 minutes. Daily-pick evidence lists `days_skipped` and is never `ready_for_live` while a day could not be read.
 
 The current release candidate also includes:
 

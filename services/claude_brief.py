@@ -22,7 +22,6 @@ import asyncio
 import json
 import logging
 import os
-import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -109,7 +108,8 @@ def _session(label: str, timeout: float = 15.0):
     from db.priority import DBPriority
     from db.session import get_session
 
-    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=timeout)
+    # Wait for a turn within the timeout; by default analytics work is refused when busy.
+    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=timeout, drop_if_busy=False)
 
 
 def _compact_track_record(record: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -261,14 +261,8 @@ async def claude_brief_loop(stop: asyncio.Event | None = None) -> None:
     if not enabled():
         logger.info("[claude_brief] disabled")
         return
-    interval = _env_int("CLAUDE_BRIEF_INTERVAL_SECONDS", 86_400, 3_600, 604_800)
-    await asyncio.sleep(_env_int("CLAUDE_BRIEF_STARTUP_DELAY_SECONDS", 1_800, 0, 86_400))
-    while stop is None or not stop.is_set():
-        started = time.monotonic()
-        try:
-            await run_once()
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            logger.warning("[claude_brief] pass failed: %s", str(exc)[:300])
-        await asyncio.sleep(max(600, interval - int(time.monotonic() - started)))
+    from services.paced_job import paced_loop
+
+    await paced_loop(name="claude_brief", run_once=run_once, latest=latest, logger=logger, stop=stop,
+                     interval=_env_int("CLAUDE_BRIEF_INTERVAL_SECONDS", 86_400, 3_600, 604_800),
+                     startup_delay=_env_int("CLAUDE_BRIEF_STARTUP_DELAY_SECONDS", 1_800, 0, 86_400))

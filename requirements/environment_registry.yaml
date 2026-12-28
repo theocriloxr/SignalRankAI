@@ -2850,7 +2850,7 @@
       "name": "CLAUDE_BRIEF_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_brief.py:105"
+        "services/claude_brief.py:104"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2965,7 +2965,7 @@
       "name": "CLAUDE_RESEARCH_EFFORT",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_research.py:146"
+        "services/claude_research.py:145"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2975,7 +2975,7 @@
       "name": "CLAUDE_RESEARCH_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "services/claude_research.py:93"
+        "services/claude_research.py:92"
       ],
       "required_by_code": true,
       "sensitive": false

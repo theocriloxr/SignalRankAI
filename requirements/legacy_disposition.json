@@ -1,5 +1,5 @@
 {
-  "file_count": 2914,
+  "file_count": 2916,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 202,
+      "line_count": 203,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "a713b54330f0f8b7927b9a51e72465ffd1fe03d50ff14f845096c5c446f11d86",
-      "size_bytes": 26948
+      "sha256": "9a19e39875db34cae30c8cdf12bf965f094293f94917a3e368862ecabba2371d",
+      "size_bytes": 27232
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -14758,7 +14758,7 @@
       "line_count": 17470,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "0a0f3549092207e542bac3bd2fd8b8a82bd2f9a864f926222f0233222177c9d4",
+      "sha256": "dc9d2f96833db161278a256ed5dbd500574e0cb7aa40621c693d7c45cd742a7b",
       "size_bytes": 508362
     },
     {
@@ -16315,19 +16315,19 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 274,
+      "line_count": 268,
       "path": "services/claude_brief.py",
       "reason": "production/build source",
-      "sha256": "924021f5a695055300b347c7415142dae97b24f496a28c419fe22024cd35bbcd",
-      "size_bytes": 12123
+      "sha256": "c59547862bbb1d969a02213b5b9c4e967addfd24af9b0a4d4139bf1683a5a335",
+      "size_bytes": 12026
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 190,
+      "line_count": 183,
       "path": "services/claude_research.py",
       "reason": "production/build source",
-      "sha256": "c8a107eedd136c6dd1d58df00f551b5f4af2ff43d6dde818f448d85faba87909",
-      "size_bytes": 8827
+      "sha256": "44a77f8d45e9c66c7f39154f290413f5dec0982feb12e416bf3c136d55a21ef0",
+      "size_bytes": 8619
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16443,11 +16443,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 418,
+      "line_count": 428,
       "path": "services/daily_pick.py",
       "reason": "production/build source",
-      "sha256": "a0dd9d3515bd923d685ef824be018edf0e7db7f977658b2b15f0d2cf2c7dba1d",
-      "size_bytes": 20284
+      "sha256": "c8285606b051c7f76a73a0e82623f063ddc40015be44f0d90e7dfe3bcf6e500a",
+      "size_bytes": 20913
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -16680,6 +16680,14 @@
       "reason": "production/build source",
       "sha256": "6e3e84b468cd6365af3c42c4535038289c2190276b5f96887cd8023da9cf2a86",
       "size_bytes": 23849
+    },
+    {
+      "disposition": "PRESERVE_BEHAVIOUR",
+      "line_count": 57,
+      "path": "services/paced_job.py",
+      "reason": "production/build source",
+      "sha256": "3905e7c31addcc0b9b4adeb7abc499da22463002d398ddfb0673823d4553de15",
+      "size_bytes": 2479
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -20707,6 +20715,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 107,
+      "path": "tests/test_paced_job_20261228.py",
+      "reason": "automated test evidence",
+      "sha256": "fc68803b425574ae2bad4da9468951ea7020c840a3c745bee1761ed477589ba3",
+      "size_bytes": 3976
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 6,
       "path": "tests/test_pair_discovery_quality.py",
       "reason": "automated test evidence",
@@ -23327,7 +23343,7 @@
   "summary": {
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 892,
-    "PRESERVE_BEHAVIOUR": 1478,
-    "TEST_ONLY": 543
+    "PRESERVE_BEHAVIOUR": 1479,
+    "TEST_ONLY": 544
   }
 }

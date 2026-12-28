@@ -23,7 +23,6 @@ import asyncio
 import json
 import logging
 import os
-import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -177,14 +176,8 @@ async def claude_research_loop(stop: asyncio.Event | None = None) -> None:
     if not enabled():
         logger.info("[claude_research] disabled")
         return
-    interval = _env_int("CLAUDE_RESEARCH_INTERVAL_SECONDS", 7 * 86400, 86400, 30 * 86400)
-    await asyncio.sleep(_env_int("CLAUDE_RESEARCH_STARTUP_DELAY_SECONDS", 7200, 0, 86400))
-    while stop is None or not stop.is_set():
-        started = time.monotonic()
-        try:
-            await run_once()
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            logger.warning("[claude_research] pass failed: %s", str(exc)[:300])
-        await asyncio.sleep(max(3600, interval - int(time.monotonic() - started)))
+    from services.paced_job import paced_loop
+
+    await paced_loop(name="claude_research", run_once=run_once, latest=latest, logger=logger, stop=stop,
+                     interval=_env_int("CLAUDE_RESEARCH_INTERVAL_SECONDS", 7 * 86400, 86400, 30 * 86400),
+                     startup_delay=_env_int("CLAUDE_RESEARCH_STARTUP_DELAY_SECONDS", 7200, 0, 86400))
