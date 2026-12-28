@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import client from "../lib/client";
+import { optimistic } from "../lib/optimistic";
 import { display, rows, timeLabel, type Row } from "../lib/presentation";
 
 function WatchlistPanel({item,onChanged}:{item:Row;onChanged:()=>void}){
@@ -15,7 +16,11 @@ function WatchlistPanel({item,onChanged}:{item:Row;onChanged:()=>void}){
   const [confirmDelete,setConfirmDelete]=useState(false);
   const [deleting,setDeleting]=useState(false);
   const name=display(item.name,"Untitled watchlist");
-  const watched=rows(item.items).map(x=>({id:display(x.instrument_id,""),label:display(x.display_symbol,display(x.instrument_id,""))})).filter(x=>x.id);
+  // Optimistic edits (28 Dec 2026): shown at once, undone if the server refuses.
+  const [added,setAdded]=useState<{id:string;label:string}[]>([]);
+  const [removed,setRemoved]=useState<Set<string>>(()=>new Set());
+  const fromServer=rows(item.items).map(x=>({id:display(x.instrument_id,""),label:display(x.display_symbol,display(x.instrument_id,""))})).filter(x=>x.id);
+  const watched=[...fromServer,...added.filter(a=>!fromServer.some(x=>x.id===a.id))].filter(x=>!removed.has(x.id));
   const existing=new Set(watched.map(x=>x.id));
 
   async function search(e:FormEvent<HTMLFormElement>){
@@ -30,31 +35,41 @@ function WatchlistPanel({item,onChanged}:{item:Row;onChanged:()=>void}){
     }catch{setMessage("Search didn't work just now. Try again.");}
     finally{setSearching(false);}
   }
-  async function add(instrumentId:string){
+  async function add(instrumentId:string,label:string){
     if(!id||!instrumentId||adding)return;
-    setAdding(instrumentId);setMessage("");
-    try{
-      const r=await client.POST("/api/v1/platform/watchlists/{watchlist_id}/items",{
-        params:{path:{watchlist_id:id}},body:{instrument_id:instrumentId},
-      });
-      if(r.response.ok && r.data && r.data.added===true){
-        setMessage("Added.");
-        onChanged();
-      }else setMessage(r.response.status===404?"The instrument or watchlist is no longer available. Refresh and search again.":"That wasn't added. Try again.");
-    }catch{setMessage("We couldn't confirm that change. Refresh to check.");}
-    finally{setAdding("");}
+    setAdding(instrumentId);
+    await optimistic({
+      apply:()=>{setAdded(v=>[...v,{id:instrumentId,label}]);setRemoved(v=>{const n=new Set(v);n.delete(instrumentId);return n;});setMessage(`${label} added.`);},
+      rollback:()=>setAdded(v=>v.filter(x=>x.id!==instrumentId)),
+      send:async()=>{
+        const r=await client.POST("/api/v1/platform/watchlists/{watchlist_id}/items",{
+          params:{path:{watchlist_id:id}},body:{instrument_id:instrumentId},
+        });
+        if(r.response.ok && r.data && r.data.added===true)return {ok:true};
+        return {ok:false,message:r.response.status===404?"The instrument or watchlist is no longer available, so it wasn't added. Refresh and search again.":`${label} wasn't added. Try again.`};
+      },
+      onSuccess:onChanged,
+      onFailure:setMessage,
+    });
+    setAdding("");
   }
   async function remove(instrumentId:string,label:string){
     if(!id||removing)return;
-    setRemoving(instrumentId);setMessage("");
-    try{
-      const r=await client.DELETE("/api/v1/platform/watchlists/{watchlist_id}/items/{instrument_id}",{
-        params:{path:{watchlist_id:id,instrument_id:instrumentId}},
-      });
-      if(r.response.ok){setMessage(`${label} removed from ${name}.`);onChanged();}
-      else setMessage(r.response.status===404?"That instrument is no longer on this list. Refresh to see the current list.":"That wasn't removed. Try again.");
-    }catch{setMessage("We couldn't confirm that change. Refresh to check.");}
-    finally{setRemoving("");}
+    setRemoving(instrumentId);
+    await optimistic({
+      apply:()=>{setRemoved(v=>new Set(v).add(instrumentId));setMessage(`${label} removed from ${name}.`);},
+      rollback:()=>setRemoved(v=>{const n=new Set(v);n.delete(instrumentId);return n;}),
+      send:async()=>{
+        const r=await client.DELETE("/api/v1/platform/watchlists/{watchlist_id}/items/{instrument_id}",{
+          params:{path:{watchlist_id:id,instrument_id:instrumentId}},
+        });
+        if(r.response.ok)return {ok:true};
+        return {ok:false,message:r.response.status===404?"That instrument is no longer on this list. Refresh to see the current list.":`${label} wasn't removed, so it's back on the list. Try again.`};
+      },
+      onSuccess:onChanged,
+      onFailure:setMessage,
+    });
+    setRemoving("");
   }
   async function deleteList(){
     if(!id||deleting)return;
@@ -88,7 +103,7 @@ function WatchlistPanel({item,onChanged}:{item:Row;onChanged:()=>void}){
         return <div className="ws-result-row" key={instrumentId||String(i)}>
           <div><strong>{display(instrument.display_symbol,display(instrument.canonical_symbol,"Instrument"))}</strong>
             <small>{display(instrument.asset_class)} · {display(instrument.instrument_type)} · {instrument.tradable===true?"Tradable":"Tradability not known"}</small></div>
-          <button className="ui-btn" type="button" disabled={!instrumentId||watched||Boolean(adding)} onClick={()=>add(instrumentId)}>{watched?"Already watched":adding===instrumentId?"Adding…":"Add to watchlist"}</button>
+          <button className="ui-btn" type="button" disabled={!instrumentId||watched||Boolean(adding)} onClick={()=>add(instrumentId,display(instrument.display_symbol,display(instrument.canonical_symbol,instrumentId)))}>{watched?"Already watched":"Add to watchlist"}</button>
         </div>;
       })}
     </section>}

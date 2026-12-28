@@ -231,6 +231,24 @@ async def load_snapshot(session) -> dict[str, Any] | None:
     return snapshot
 
 
+SNAPSHOT_CACHE = "segment_evidence_snapshot"
+
+
+async def load_snapshot_cached(session) -> dict[str, Any] | None:
+    """``load_snapshot`` for display reads (website setup records), cached until the next refresh.
+
+    The refresh invalidates it after it commits. Gate decisions keep calling ``load_snapshot``
+    so they always read the stored row (28 Dec 2026).
+    """
+    from services import read_cache
+
+    async def _load():
+        snapshot = await load_snapshot(session)
+        return dict(snapshot) if snapshot is not None else None
+
+    return await read_cache.cached(SNAPSHOT_CACHE, 600.0, _load)
+
+
 def snapshot_is_current(snapshot: Mapping[str, Any] | None, *, now: float | None = None) -> bool:
     """Current while younger than two refresh intervals."""
     if not snapshot:
@@ -444,4 +462,7 @@ async def refresh_once() -> int:
             )
         await session.commit()
     await _with_retry(store, "segment_evidence_refresh.store")
+    from services import read_cache
+
+    read_cache.invalidate(SNAPSHOT_CACHE)
     return len(snapshot["segments"])

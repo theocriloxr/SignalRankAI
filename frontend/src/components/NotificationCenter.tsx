@@ -2,25 +2,32 @@
 
 import { useState } from "react";
 import client from "../lib/client";
+import { optimistic } from "../lib/optimistic";
 import { display, rows, timeLabel, type Row } from "../lib/presentation";
 
 function NotificationRecord({item,refresh}:{item:Row;refresh:()=>void}) {
   const [busy,setBusy]=useState(false);
+  const [readNow,setReadNow]=useState(false);
   const [message,setMessage]=useState("");
   const id=display(item.notification_id,"");
-  const unread=item.read_at===null||item.read_at===undefined;
+  const unread=!readNow&&(item.read_at===null||item.read_at===undefined);
   async function markRead(){
     if(!id||busy||!unread)return;
-    setBusy(true);setMessage("");
-    try{
-      const result=await client.POST("/api/v1/platform/notifications/{notification_id}/read",{
-        params:{path:{notification_id:id}},
-      });
-      if(result.response.ok && result.data && result.data.read===true){
-        refresh();
-      }else setMessage(result.response.status===401?"Sign in again to update this notification.":"That didn't save. Try again.");
-    }catch{setMessage("We couldn't confirm that. Try again.");}
-    finally{setBusy(false);}
+    setBusy(true);
+    await optimistic({
+      apply:()=>{setReadNow(true);setMessage("");},
+      rollback:()=>setReadNow(false),
+      send:async()=>{
+        const result=await client.POST("/api/v1/platform/notifications/{notification_id}/read",{
+          params:{path:{notification_id:id}},
+        });
+        if(result.response.ok && result.data && result.data.read===true)return {ok:true};
+        return {ok:false,message:result.response.status===401?"Sign in again to update this notification.":"That didn't save, so it's unread again. Try again."};
+      },
+      onSuccess:refresh,
+      onFailure:setMessage,
+    });
+    setBusy(false);
   }
   return <article className="ws-note">
     <div className="ws-note-head">
@@ -32,7 +39,7 @@ function NotificationRecord({item,refresh}:{item:Row;refresh:()=>void}) {
     </div>
     <p>{display(item.body,"No details.")}</p>
     <footer><span>{timeLabel(item.created_at)}</span>
-      {unread&&<button type="button" className="ui-btn" disabled={busy||!id} onClick={markRead}>{busy?"Updating…":"Mark as read"}</button>}
+      {unread&&<button type="button" className="ui-btn" disabled={busy||!id} onClick={markRead}>Mark as read</button>}
     </footer>
     {message&&<p role="alert" className="ui-feedback ui-feedback--error">{message}</p>}
   </article>;

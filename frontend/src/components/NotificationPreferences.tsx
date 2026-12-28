@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import client from "../lib/client";
+import { optimistic } from "../lib/optimistic";
 import { record, statusText, type Row } from "../lib/presentation";
 
 const channels=[
@@ -43,16 +44,19 @@ export function NotificationPreferences(){
     if(!selected.length){setMessage("Change at least one channel first.");return;}
     const body:Partial<Record<Channel,boolean>>={};
     for(const channel of selected)body[channel.key]=choices[channel.key]==="on";
-    setSaving(true);setMessage("");
-    try{
-      const r=await client.PUT("/api/v1/platform/notifications/preferences",{body});
-      if(r.response.ok && r.data){
-        setCurrent(record(r.data.preferences));
-        setChoices(emptySelections);
-        setMessage("Saved.");
-      }else setMessage(r.response.status===401?"Your session expired. Sign in again.":"That didn't save. Try again.");
-    }catch{setMessage("We couldn't confirm the change. Check your connection and refresh.");}
-    finally{setSaving(false);}
+    const previous=current, previousChoices=choices;
+    setSaving(true);
+    await optimistic({
+      apply:()=>{setCurrent({...current,...body});setChoices(emptySelections);setMessage("Saved.");},
+      rollback:()=>{setCurrent(previous);setChoices(previousChoices);},
+      send:async()=>{
+        const r=await client.PUT("/api/v1/platform/notifications/preferences",{body});
+        if(r.response.ok && r.data){setCurrent(record(r.data.preferences));return {ok:true};}
+        return {ok:false,message:r.response.status===401?"Your session expired. Sign in again.":"That didn't save, so we've put your settings back. Try again."};
+      },
+      onFailure:setMessage,
+    });
+    setSaving(false);
   }
   return <section className="ui-card" aria-labelledby="sr-notification-preferences">
     <h2 id="sr-notification-preferences">Where we send notifications</h2>
@@ -70,7 +74,7 @@ export function NotificationPreferences(){
         </select>
       </label>)}
       </div>
-      <button type="submit" className="ui-btn ui-btn--primary" disabled={saving}>{saving?"Saving…":"Save"}</button>
+      <button type="submit" className="ui-btn ui-btn--primary" disabled={saving}>Save</button>
       {message&&<p className="ui-feedback" role="status">{message}</p>}
     </form>}
   </section>;

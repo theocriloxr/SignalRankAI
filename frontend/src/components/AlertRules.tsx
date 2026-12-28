@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import client from "../lib/client";
+import { optimistic } from "../lib/optimistic";
 import { display, finite, record, rows, timeLabel, type Row } from "../lib/presentation";
 
 const alertKinds = [
@@ -23,6 +24,7 @@ export function AlertRules({data,onChanged}:{data:Row;onChanged:()=>void}){
   const [busy,setBusy]=useState(false);
   const [deactivating,setDeactivating]=useState("");
   const [confirmId,setConfirmId]=useState("");
+  const [turnedOff,setTurnedOff]=useState<Set<string>>(()=>new Set());
   const [notice,setNotice]=useState("");
   const [error,setError]=useState(false);
 
@@ -57,14 +59,19 @@ export function AlertRules({data,onChanged}:{data:Row;onChanged:()=>void}){
 
   async function disable(id:string){
     if(!id||deactivating||confirmId!==id)return;
-    setDeactivating(id);setNotice("");setError(false);
-    try{
-      const response=await client.DELETE("/api/v1/platform/alerts/{alert_id}",{params:{path:{alert_id:id}}});
-      if(response.response.ok&&response.data&&response.data.disabled===true){
-        setConfirmId("");setNotice("Alert turned off.");onChanged();
-      }else{setError(true);setNotice("The alert is still on. Try again.");}
-    }catch{setError(true);setNotice("We couldn't confirm that. Refresh to check.");}
-    finally{setDeactivating("");}
+    setDeactivating(id);
+    await optimistic({
+      apply:()=>{setTurnedOff(v=>new Set(v).add(id));setConfirmId("");setError(false);setNotice("Alert turned off.");},
+      rollback:()=>setTurnedOff(v=>{const n=new Set(v);n.delete(id);return n;}),
+      send:async()=>{
+        const response=await client.DELETE("/api/v1/platform/alerts/{alert_id}",{params:{path:{alert_id:id}}});
+        if(response.response.ok&&response.data&&response.data.disabled===true)return {ok:true};
+        return {ok:false,message:"The alert is still on. Try again."};
+      },
+      onSuccess:onChanged,
+      onFailure:m=>{setError(true);setNotice(m);},
+    });
+    setDeactivating("");
   }
 
   return <section className="ws-stack">
@@ -74,8 +81,9 @@ export function AlertRules({data,onChanged}:{data:Row;onChanged:()=>void}){
         const id=display(item.alert_id,"");
         const rule=record(item.condition);
         const destinations=Array.isArray(item.channels)?item.channels.filter((v):v is string=>typeof v==="string"):[];
+        const active=item.active===true&&!turnedOff.has(id);
         return <article className="ui-card" key={id||i}>
-          <p className="ui-eyebrow">{item.active===true?"On":"Off"}</p>
+          <p className="ui-eyebrow">{active?"On":"Off"}</p>
           <h2>{display(item.asset,display(item.instrument_id,"Instrument"))} · {display(item.alert_type).replaceAll("_"," ")}</h2>
           <dl className="ui-kv">
             <div className="ui-kv-row"><dt>Threshold</dt><dd>{item.alert_type==="price_above"||item.alert_type==="price_below"?display(rule.value):"On an event"}</dd></div>
@@ -83,11 +91,11 @@ export function AlertRules({data,onChanged}:{data:Row;onChanged:()=>void}){
             <div className="ui-kv-row"><dt>Last trigger</dt><dd>{timeLabel(item.last_triggered_at)}</dd></div>
             <div className="ui-kv-row"><dt>Created</dt><dd>{timeLabel(item.created_at)}</dd></div>
           </dl>
-          {item.active===true && id && (confirmId===id?
+          {active && id && (confirmId===id?
             <div className="ui-confirm" role="group" aria-label="Turn off this alert?">
               <p>It stops sending messages. You can create it again later.</p>
               <button className="ui-btn" type="button" disabled={Boolean(deactivating)} onClick={()=>setConfirmId("")}>Keep rule</button>
-              <button className="ui-btn" type="button" disabled={Boolean(deactivating)} onClick={()=>disable(id)}>{deactivating?"Disabling…":"Turn off"}</button>
+              <button className="ui-btn" type="button" disabled={Boolean(deactivating)} onClick={()=>disable(id)}>Turn off</button>
             </div>:
             <button className="ui-btn" type="button" onClick={()=>setConfirmId(id)}>Turn off</button>)}
         </article>;

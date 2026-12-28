@@ -12,7 +12,7 @@ export function SiteCredit({compact=false,navigation=false}:{compact?:boolean;na
   return <footer className={compact ? "site-footer site-footer--compact" : "site-footer"}>
     {navigation && <div className="site-footer-top">
       <div className="site-footer-brand">
-        <Link className="brand-mark" href="/" aria-label="SignalRankAI home"><Image src="/brand/icon.svg" alt="" width={30} height={30} unoptimized /><span className="brand-word">SignalRank<span>AI</span></span></Link>
+        <Link className="brand-mark" href="/" aria-label="SignalRankAI home"><Image src="/brand/icon.svg" alt="" width={30} height={30} loading="lazy" decoding="async" unoptimized /><span className="brand-word">SignalRank<span>AI</span></span></Link>
         <p>Multi-asset trading intelligence with evidence, explicit rejection and risk-aware account workflows.</p>
       </div>
       <nav className="site-footer-directory" aria-label="Product and help pages">

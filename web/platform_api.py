@@ -3222,7 +3222,7 @@ async def _setup_record(session: Any, row: Mapping[str, Any]) -> dict[str, Any] 
     from services import segment_evidence
 
     try:
-        snapshot = await segment_evidence.load_snapshot(session)
+        snapshot = await segment_evidence.load_snapshot_cached(session)
     except Exception:
         return None
     if not segment_evidence.snapshot_is_current(snapshot):
@@ -5852,7 +5852,7 @@ async def setup_records(user: dict[str, Any] = Depends(current_user)) -> dict[st
 
     deck = {"zone flip retest", "trendline break retest", "channel break"}
     async with get_session(label="platform.setup_records", timeout_seconds=8.0) as session:
-        snapshot = await segment_evidence.load_snapshot(session) or {}
+        snapshot = await segment_evidence.load_snapshot_cached(session) or {}
         await session.rollback()
     f1 = planned_exit_fractions()[0] or 0.5
     z = segment_evidence.confidence_z()
@@ -7432,41 +7432,52 @@ async def performance(user: dict[str, Any] = Depends(current_user)) -> dict[str,
     return {"summary": data, "breakdown": breakdown}
 
 
+BILLING_PRODUCTS_CACHE = "billing_products"
+
+
 @router.get("/billing/products")
 async def billing_products(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     """Return current public checkout products from the server catalogue."""
     from payments.catalog import ProductCatalogueError, resolve_checkout_product
 
-    products: list[dict[str, Any]] = []
-    async with get_session(label="platform.billing.products", timeout_seconds=10.0) as session:
-        rows = (
-            await session.execute(
-                text("SELECT product_id FROM subscription_products WHERE active=TRUE ORDER BY product_id")
-            )
-        ).all()
-        for row in rows:
-            try:
-                product = await resolve_checkout_product(session, str(row[0]), currency="NGN")
-            except ProductCatalogueError:
-                continue
-            from payments.checkout import is_recurring_product
-            recurring = is_recurring_product(product)
-            products.append({
-                "product_id": product.product_id,
-                "tier": product.tier,
-                "display_name": product.display_name,
-                "duration_days": product.duration_days,
-                "currency": product.currency,
-                "price_ngn": product.price_ngn,
-                "recurring": recurring,
-                "renewal_disclosure": (
-                    "Renews automatically until cancelled. Cancel auto-renew from Account."
-                    if recurring else
-                    "One-off paid period. No automatic renewal is configured for this product."
-                ),
-            })
-        await session.rollback()
-    return {"products": products}
+    from services import read_cache
+
+    # The catalogue only changes when the bootstrap reseeds it, which invalidates this cache. Display
+    # only: checkout re-reads the price live (28 Dec 2026).
+    async def _load() -> list[dict[str, Any]]:
+        products: list[dict[str, Any]] = []
+        async with get_session(label="platform.billing.products", timeout_seconds=10.0) as session:
+            rows = (
+                await session.execute(
+                    text("SELECT product_id FROM subscription_products WHERE active=TRUE ORDER BY product_id")
+                )
+            ).all()
+            for row in rows:
+                try:
+                    product = await resolve_checkout_product(session, str(row[0]), currency="NGN")
+                except ProductCatalogueError:
+                    continue
+                from payments.checkout import is_recurring_product
+                recurring = is_recurring_product(product)
+                products.append({
+                    "product_id": product.product_id,
+                    "tier": product.tier,
+                    "display_name": product.display_name,
+                    "duration_days": product.duration_days,
+                    "currency": product.currency,
+                    "price_ngn": product.price_ngn,
+                    "recurring": recurring,
+                    "renewal_disclosure": (
+                        "Renews automatically until cancelled. Cancel auto-renew from Account."
+                        if recurring else
+                        "One-off paid period. No automatic renewal is configured for this product."
+                    ),
+                })
+            await session.rollback()
+        return products
+
+    products = await read_cache.cached(BILLING_PRODUCTS_CACHE, 300.0, _load)
+    return {"products": [dict(p) for p in products]}
 
 
 @router.post("/billing/checkout", status_code=201)

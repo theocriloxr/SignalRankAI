@@ -39,7 +39,7 @@ function Navigation({ active }: { active: string }) {
 
 function Brand() {
   return <Link className="brand-mark" href="/" aria-label="SignalRankAI homepage">
-    <Image src="/brand/icon.svg" alt="" width={30} height={30} unoptimized /><span className="brand-word">SignalRank<span>AI</span></span>
+    <Image src="/brand/icon.svg" alt="" width={30} height={30} loading="eager" unoptimized /><span className="brand-word">SignalRank<span>AI</span></span>
   </Link>;
 }
 

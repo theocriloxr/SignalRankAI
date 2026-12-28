@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import client from "../lib/client";
+import { optimistic } from "../lib/optimistic";
 import { display, finite, record, numberLabel, type Row } from "../lib/presentation";
 
 function allowedValues(raw: unknown): string[] {
@@ -23,6 +24,8 @@ export function TradingPreferences({ data, onSaved }: { data: Row; onSaved: () =
   const [daily, setDaily] = useState(String(finite(prefs.max_signals_per_day) ?? ""));
   const [classes, setClasses] = useState<string[]>(allowedValues(prefs.asset_classes));
   const [saving, setSaving] = useState(false);
+  // Last values the server confirmed, restored if an optimistic save is refused (28 Dec 2026).
+  const saved = useRef({profile, risk, score, daily, classes});
   const [result, setResult] = useState("");
   const [isError, setIsError] = useState(false);
   const floor = finite(policy.minimum_signal_score);
@@ -43,42 +46,46 @@ export function TradingPreferences({ data, onSaved }: { data: Row; onSaved: () =
       return;
     }
 
-    setSaving(true);setResult("");
-    try {
-      const response = await client.PUT("/api/v1/platform/trading-profile",{
-        body:{
-          trade_profile:profile,
-          risk_profile:risk,
-          min_signal_score:minScore,
-          max_signals_per_day:maxDaily,
-          asset_classes:classes,
-        },
-      });
-      if (response.response.ok && response.data) {
+    const before = saved.current;
+    setSaving(true);
+    await optimistic({
+      apply: () => { setIsError(false); setResult("Saved."); },
+      rollback: () => {
+        setProfile(before.profile); setRisk(before.risk); setScore(before.score);
+        setDaily(before.daily); setClasses(before.classes);
+      },
+      send: async () => {
+        const response = await client.PUT("/api/v1/platform/trading-profile",{
+          body:{
+            trade_profile:profile,
+            risk_profile:risk,
+            min_signal_score:minScore,
+            max_signals_per_day:maxDaily,
+            asset_classes:classes,
+          },
+        });
+        if (!response.response.ok || !response.data) return {ok:false, message:
+          response.response.status===403?"One of these isn't on your plan, so we've put your settings back.":
+          response.response.status===401?"Your session has expired. Sign in again.":"That didn't save, so we've put your settings back. Try again."};
+        // The server may adjust values to the plan; show what it actually stored.
         const confirmed = record(response.data.preferences);
         const gotScore = finite(confirmed.min_signal_score);
         const gotDaily = finite(confirmed.max_signals_per_day);
         if (gotScore === null || gotDaily === null) {
           setIsError(true);
           setResult("Saved, but we couldn't read back your limits. Refresh to check.");
-        } else {
-          setScore(String(gotScore));
-          setDaily(String(gotDaily));
-          setProfile(display(confirmed.trade_profile, profile));
-          setRisk(display(confirmed.risk_profile, risk));
-          setClasses(allowedValues(confirmed.asset_classes));
-          setIsError(false);
-          setResult("Saved.");
-          onSaved();
+          return {ok:true};
         }
-      } else {
-        setIsError(true);
-        setResult(response.response.status===403?"One of these isn't on your plan.":response.response.status===401?"Your session has expired. Sign in again.":"That didn't save. Try again.");
-      }
-    } catch {
-      setIsError(true);
-      setResult("We couldn't confirm the change. Refresh to check.");
-    } finally {setSaving(false);}
+        const next = {profile: display(confirmed.trade_profile, profile), risk: display(confirmed.risk_profile, risk),
+          score: String(gotScore), daily: String(gotDaily), classes: allowedValues(confirmed.asset_classes)};
+        saved.current = next;
+        setScore(next.score); setDaily(next.daily); setProfile(next.profile); setRisk(next.risk); setClasses(next.classes);
+        return {ok:true};
+      },
+      onSuccess: onSaved,
+      onFailure: message => { setIsError(true); setResult(message); },
+    });
+    setSaving(false);
   }
 
   return <section className="ui-card" aria-labelledby="sr-pref-title">
@@ -117,7 +124,7 @@ export function TradingPreferences({ data, onSaved }: { data: Row; onSaved: () =
         <div className="ui-check-row">{allowedClasses.map(c=><label className="ui-check" key={c}><input type="checkbox" checked={classes.includes(c)}
           onChange={e=>setClasses(current=>e.target.checked?[...current,c]:current.filter(x=>x!==c))}/><span>{c}</span></label>)}</div>
       </fieldset>
-      <button type="submit" className="ui-btn ui-btn--primary" disabled={!supported||saving}>{saving?"Saving preferences…":"Save"}</button>
+      <button type="submit" className="ui-btn ui-btn--primary" disabled={!supported||saving}>Save</button>
       {result&&<p className={isError?"ui-feedback ui-feedback--error":"ui-feedback"} role={isError?"alert":"status"}>{result}</p>}
     </form>
   </section>;

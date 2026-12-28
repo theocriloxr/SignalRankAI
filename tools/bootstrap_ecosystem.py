@@ -35,6 +35,10 @@ async def _run(with_discovery: bool, top: int) -> dict:
                 "deterministic ecosystem seed verification failed: " + ",".join(output["seed_verification"]["blockers"])
             )
         await session.commit()
+        from services import read_cache
+
+        # After the commit, so no process can reload and keep the old catalogue (28 Dec 2026).
+        read_cache.invalidate("billing_products")
 
         if with_discovery:
             registry = DynamicInstrumentRegistry()

@@ -4,7 +4,7 @@ import { Icon } from "./ui/Icon";
 
 export function BrandLink() {
   return <Link href="/" className="brand-mark" aria-label="SignalRankAI home">
-    <Image src="/brand/icon.svg" alt="" width={30} height={30} unoptimized /><span className="brand-word">SignalRank<span>AI</span></span>
+    <Image src="/brand/icon.svg" alt="" width={30} height={30} loading="eager" unoptimized /><span className="brand-word">SignalRank<span>AI</span></span>
   </Link>;
 }
 
