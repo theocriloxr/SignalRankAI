@@ -23,6 +23,7 @@ How it works (analytics process, hourly by default):
   expectancy on at least 300 independent setups (one per asset/timeframe/direction per 6 h),
   counting only setups from ``DAILY_PICK_EVIDENCE_SINCE`` (28 Dec 2026) on: the thresholds
   were chosen on earlier data, so only later data can confirm them. Nothing here delivers a signal; going live is a separate, explicit step.
+* The main owner alone gets a private, clearly marked test message (:mod:`services.daily_pick_preview`).
 """
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ logger = logging.getLogger(__name__)
 LATEST_KEY = "daily_pick:latest"
 HISTORY_KEY = "daily_pick:history"
 EVIDENCE_KEY = "daily_pick:evidence"
+NO_PICK_KEY = "daily_pick:no_pick_note"
 TF_MS = {"5m": 300_000, "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 HORIZON = {"5m": 78, "15m": 64, "30m": 48, "1h": 48, "4h": 42, "1d": 20}
 POOL_BARS = 2_000
@@ -367,6 +369,20 @@ async def population_evidence(cfg: dict[str, Any]) -> dict[str, Any]:
     return judged
 
 
+async def _owner_preview(history: list[dict[str, Any]]) -> None:
+    from services import daily_pick_preview as preview
+
+    await preview.notify(history, lambda: _redis_set(HISTORY_KEY, history, 120 * 86400))
+
+    def claim(day: str) -> bool:
+        if _redis_get(NO_PICK_KEY) == day:
+            return False
+        _redis_set(NO_PICK_KEY, day, 3 * 86400)
+        return True
+
+    await preview.notify_no_pick(history, claim)
+
+
 async def run_once(*, with_evidence: bool = False) -> dict[str, Any]:
     cfg = config()
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -384,6 +400,10 @@ async def run_once(*, with_evidence: bool = False) -> dict[str, Any]:
                         pick["direction"], pick["win"], pick["target_r"], pick["expectancy_r"])
     history = history[-90:]
     _redis_set(HISTORY_KEY, history, 120 * 86400)
+    try:
+        await _owner_preview(history)
+    except Exception as exc:  # a message must never cost the pick or its evidence
+        logger.warning("[daily_pick] owner preview failed: %s", type(exc).__name__)
     if with_evidence:
         _redis_set(EVIDENCE_KEY, await population_evidence(cfg), 7 * 86400)
     return stats
@@ -402,7 +422,8 @@ def summary() -> dict[str, Any]:
                                          "min_cautious_r")},
             "picks": picks, "picks_record": judge_population(decided),
             "rule_evidence": _redis_get(EVIDENCE_KEY), "mode": "shadow",
-            "note": "Shadow only: picks are recorded and scored, never delivered. Live delivery is a separate step "
+            "note": "Shadow only: picks are recorded and scored, never delivered to users. The main owner gets a "
+                    "private test message. Live delivery is a separate step "
                     "once the rule's evidence is ready."}
 
 
@@ -411,6 +432,9 @@ async def daily_pick_loop(stop: asyncio.Event | None = None) -> None:
     if not cfg["enabled"]:
         logger.info("[daily_pick] disabled")
         return
+    from services.daily_pick_preview import readiness
+
+    logger.info("[daily_pick] enabled owner_preview=%s", readiness())
     await asyncio.sleep(_env_int("DAILY_PICK_STARTUP_DELAY_SECONDS", 600, 0, 7200))
     passes = 0
     while stop is None or not stop.is_set():
