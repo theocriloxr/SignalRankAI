@@ -1,5 +1,5 @@
 {
-  "file_count": 2919,
+  "file_count": 2920,
   "files": [
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 205,
+      "line_count": 206,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "085c65cc2e64c45e54c5cb019ae3aed01884f3470513202b76acf9817fc9f63d",
-      "size_bytes": 27964
+      "sha256": "7fa4a3e7c585fa7822cdb8cca5d4e18228549f6b0fd634161351c6d7d7dd21c6",
+      "size_bytes": 28427
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -7702,7 +7702,7 @@
       "line_count": 27146,
       "path": "docs/release/CROSSCHAT_REQUIREMENTS_MATRIX.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "2453e77f9734a141108ffcf7964c8ab7867740c2fd7305e16f7ff96740cadc6e",
+      "sha256": "36f4aaf920b15a2217a00b99371de82ffaf7434b49c80ee56a41941acb0f7e84",
       "size_bytes": 3022411
     },
     {
@@ -7750,7 +7750,7 @@
       "line_count": 11009,
       "path": "docs/release/REQUIREMENTS_TRACEABILITY.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "8542f675dacde64d9b3d367c7f294fa6384272b320111e0bedd957ed7d379f36",
+      "sha256": "6c59167c691a4668a15ef5d718b17d26c4c411f007a19e59c2256872a91052b9",
       "size_bytes": 4997304
     },
     {
@@ -10659,11 +10659,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 535739,
+      "line_count": 535743,
       "path": "docs/release/requirements.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "0f1b85a7121d9a94f39044851485cc7984d7a30d578acac3fc56008f82687397",
-      "size_bytes": 25025279
+      "sha256": "ac1719f25a7212853a57af8b1e77fcc025eb9e84dc47613c477869e351d64b46",
+      "size_bytes": 25026270
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -10678,7 +10678,7 @@
       "line_count": null,
       "path": "docs/release/requirements_universe.jsonl",
       "reason": "documentation/specification/evidence",
-      "sha256": "75554155a958dc5c5e54091a69e1104edee896e4312a8de33c86810c51746ec8",
+      "sha256": "bca3d252ffec1bea2fbb6228e4b56a7fa2c7090b35dff62682549b34096e2c1c",
       "size_bytes": 18614326
     },
     {
@@ -10686,7 +10686,7 @@
       "line_count": 67,
       "path": "docs/release/source_coverage.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "086d6ebbf6db485f787a3467de001fe2d10b969a55ea03c9ea102b60b2135510",
+      "sha256": "165a943d79cef1ce84cd061a868d65d300791c53c0c4210f27dbca72fe1b83b9",
       "size_bytes": 2986
     },
     {
@@ -14763,11 +14763,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 17476,
+      "line_count": 17486,
       "path": "requirements/environment_registry.yaml",
       "reason": "machine-readable governance",
-      "sha256": "72f50467e19085f66da9cdda8820d79a28897d73708c5937f879879c165d0988",
-      "size_bytes": 508445
+      "sha256": "c211b3e3a5d230c5303fb10155187448e48cd08c1050ed306522e42cf5d5bc6b",
+      "size_bytes": 508707
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -16899,11 +16899,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 443,
+      "line_count": 491,
       "path": "services/replay_shadow.py",
       "reason": "production/build source",
-      "sha256": "0a1233c34a9a11ada3f8cd2af22af39d7a75a3e60ab3f843960d594fac8ee9e4",
-      "size_bytes": 20754
+      "sha256": "e8eaa7ce02adc0b2f7521cd04a1856365822694b08714c734c3dbdfeeee6075f",
+      "size_bytes": 23659
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -21491,6 +21491,14 @@
     },
     {
       "disposition": "TEST_ONLY",
+      "line_count": 125,
+      "path": "tests/test_replay_forward_first_20261229.py",
+      "reason": "automated test evidence",
+      "sha256": "736fc55bd25a2f48692fc42b38e0d3c48874a6139d95200afdc4301a1c730bcf",
+      "size_bytes": 3638
+    },
+    {
+      "disposition": "TEST_ONLY",
       "line_count": 134,
       "path": "tests/test_replay_shadow_20261225.py",
       "reason": "automated test evidence",
@@ -23368,6 +23376,6 @@
     "DELETE_GENERATED_ONLY": 1,
     "DOCUMENTATION_ONLY": 893,
     "PRESERVE_BEHAVIOUR": 1479,
-    "TEST_ONLY": 546
+    "TEST_ONLY": 547
   }
 }

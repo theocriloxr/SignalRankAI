@@ -11,6 +11,9 @@ How it works:
   ML-refused setups, candidate-model forward observations and the other shadow
   layers. Rows younger than ``REPLAY_SHADOW_LAG_HOURS`` are left for a later pass
   so their outcome has time to be tracked.
+* Rows logged since ``REPLAY_SHADOW_FORWARD_SINCE`` are replayed first: they are the
+  forward evidence the daily pick waits for. The older backfill uses the time left
+  over (29 Dec 2026: working oldest first, it was 19 days behind).
 * For each one it runs :func:`engine.trade_replay.replay_trade` on stored
   ``market_candles`` that closed **before the row was created**: exactly what a
   live replay would have seen then, so the backfill is point in time.
@@ -49,7 +52,8 @@ TF_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000, "30m": 1_800_000, "1h": 3_
          "4h": 14_400_000, "1d": 86_400_000}
 HORIZON = {"1m": 120, "5m": 78, "15m": 64, "30m": 48, "1h": 48, "4h": 42, "1d": 20}
 POOL_BARS = 2_000
-_cursor: int | None = None
+CURSOR_KEY = "replay_shadow:cursors"
+_cursors: dict[str, int] = {}
 
 
 def _env_int(name: str, default: int, lo: int, hi: int) -> int:
@@ -58,6 +62,13 @@ def _env_int(name: str, default: int, lo: int, hi: int) -> int:
     except ValueError:
         value = default
     return max(lo, min(hi, value))
+
+
+def _forward_since() -> datetime:
+    try:
+        return datetime.fromisoformat(str(os.getenv("REPLAY_SHADOW_FORWARD_SINCE") or "2026-12-28").strip()[:10])
+    except ValueError:
+        return datetime(2026, 12, 28)
 
 
 def config() -> dict[str, Any]:
@@ -69,6 +80,7 @@ def config() -> dict[str, Any]:
         "replays": _env_int("REPLAY_SHADOW_REPLAYS", 1_000, 200, 10_000),
         "lag_hours": _env_int("REPLAY_SHADOW_LAG_HOURS", 72, 1, 720),
         "backfill_days": _env_int("REPLAY_SHADOW_BACKFILL_DAYS", 30, 1, 365),
+        "forward_since": _forward_since(),
     }
 
 
@@ -112,7 +124,9 @@ def _session(label: str):
     from db.session import get_session
 
     # Background work: it must never take a critical or interactive slot.
-    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=15.0)
+    # Critical work is admitted ahead of it, so it may queue: giving up at once threw away
+    # finished replays whenever the write found the database busy.
+    return get_session(priority=DBPriority.ANALYTICS, label=label, timeout_seconds=15.0, drop_if_busy=False)
 
 
 async def _limit(session: Any) -> None:
@@ -133,9 +147,34 @@ async def _start_cursor(session: Any, cfg: dict[str, Any]) -> int:
     return int(first or 0)
 
 
+async def _start_cursors(session: Any, cfg: dict[str, Any]) -> dict[str, int]:
+    """Resume both sweeps; ``floor`` is the first forward row, where the backfill ends."""
+    from db.models import RuntimeState
+
+    row = await session.get(RuntimeState, CURSOR_KEY)
+    saved = row.value if row is not None and isinstance(row.value, dict) else {}
+    since = cfg["forward_since"].date().isoformat()
+    if saved.get("since") == since and saved.get("floor") and all(isinstance(saved.get(k), int) for k in ("floor", "forward", "backfill")):
+        return {k: int(saved[k]) for k in ("floor", "forward", "backfill")}
+    floor = (await session.execute(text(
+        "SELECT id FROM decision_log WHERE created_at >= :s ORDER BY created_at LIMIT 1"
+    ), {"s": cfg["forward_since"]})).scalar()
+    backfill = await _start_cursor(session, cfg)
+    if not floor:  # nothing logged since the forward date yet
+        return {"floor": 0, "forward": 0, "backfill": backfill}
+    return {"floor": int(floor), "forward": max(int(floor), backfill), "backfill": backfill}
+
+
+async def _save_cursors(session: Any, cfg: dict[str, Any], cursors: dict[str, int]) -> None:
+    value = {"since": cfg["forward_since"].date().isoformat(), **cursors}
+    await session.execute(text(
+        "INSERT INTO runtime_state(key, value, expires_at, updated_at) VALUES (:k, CAST(:v AS JSONB), NULL, NOW()) "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()"
+    ), {"k": CURSOR_KEY, "v": json.dumps(value)})
+
+
 async def run_once(*, now: datetime | None = None) -> dict[str, int]:
     """One bounded pass. Each step uses its own short background session."""
-    global _cursor
     from engine.trade_replay import ReplayRefused, replay_trade
 
     cfg = config()
@@ -148,8 +187,11 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
     cutoff = now - timedelta(hours=int(cfg["lag_hours"]))
     async with _session("replay_shadow.bounds") as session:
         await _limit(session)
-        if _cursor is None:
-            _cursor = await _start_cursor(session, cfg)
+        if not _cursors:
+            started = await _start_cursors(session, cfg)
+            if started["floor"]:
+                _cursors.update(started)
+        cursors = _cursors or started
         # Stop just before the first row that is still too young to have a settled outcome.
         young = (await session.execute(text(
             "SELECT id FROM decision_log WHERE created_at >= :c ORDER BY created_at LIMIT 1"), {"c": cutoff}
@@ -157,30 +199,36 @@ async def run_once(*, now: datetime | None = None) -> dict[str, int]:
         top = int(young) - 1 if young else int((await session.execute(text(
             "SELECT id FROM decision_log ORDER BY id DESC LIMIT 1"))).scalar() or 0)
         await session.rollback()
-    while _cursor <= top and loop.time() < deadline:
-        lo, hi = _cursor, min(_cursor + int(cfg["window_ids"]), top + 1)
-        # Read, then let the connection go: the replays are CPU work and need no database.
-        async with _session("replay_shadow.read") as session:
-            await _limit(session)
-            rows = (await session.execute(text(
-                "SELECT id, asset, timeframe, created_at, meta FROM decision_log "
-                "WHERE id >= :lo AND id < :hi AND meta->>'outcome_tracked_at' IS NOT NULL ORDER BY id"
-            ), {"lo": lo, "hi": hi})).mappings().all()
-            series = _plan_rows(rows)
-            bars = await _load_bars(session, series)
-            await session.rollback()
-        stats["windows"] += 1
-        stats["scanned"] += len(rows)
-        new = await _compute(series, bars, cfg, replay_trade, ReplayRefused, stats)
-        if new:
+    # Forward rows first; the backfill stops where they begin, so no row is replayed twice.
+    sweeps = [("forward", top)] if cursors["floor"] else []
+    sweeps.append(("backfill", min(top, cursors["floor"] - 1) if cursors["floor"] else top))
+    for name, last in sweeps:
+        while cursors[name] <= last and loop.time() < deadline:
+            lo, hi = cursors[name], min(cursors[name] + int(cfg["window_ids"]), last + 1)
+            # Read, then let the connection go: the replays are CPU work and need no database.
+            async with _session("replay_shadow.read") as session:
+                await _limit(session)
+                rows = (await session.execute(text(
+                    "SELECT id, asset, timeframe, created_at, meta FROM decision_log "
+                    "WHERE id >= :lo AND id < :hi AND meta->>'outcome_tracked_at' IS NOT NULL ORDER BY id"
+                ), {"lo": lo, "hi": hi})).mappings().all()
+                series = _plan_rows(rows)
+                bars = await _load_bars(session, series)
+                await session.rollback()
+            stats["windows"] += 1
+            stats["scanned"] += len(rows)
+            new = await _compute(series, bars, cfg, replay_trade, ReplayRefused, stats)
+            # Results and position commit together: a restart neither repeats nor skips a window.
             async with _session("replay_shadow.write") as session:
                 await _limit(session)
                 session.add_all(new)
+                await _save_cursors(session, cfg, {**cursors, name: hi})
                 await session.commit()
-        _cursor = hi
+            cursors[name] = hi
     if stats["stored"] or stats["windows"]:
-        logger.info("[replay_shadow] scanned=%s stored=%s refused=%s windows=%s cursor=%s",
-                    stats["scanned"], stats["stored"], stats["refused"], stats["windows"], _cursor)
+        logger.info("[replay_shadow] scanned=%s stored=%s refused=%s windows=%s forward=%s backfill=%s",
+                    stats["scanned"], stats["stored"], stats["refused"], stats["windows"], cursors["forward"],
+                    cursors["backfill"])
     return stats
 
 
