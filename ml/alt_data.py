@@ -303,7 +303,8 @@ def refresh(force: bool = False, crypto_assets: Iterable[str] | None = None,
     """Load (or reload after the TTL) every series; returns points per series. Never raises.
 
     ``crypto_assets``: load funding and open interest for these now (training). Without it, a
-    few of the assets live scoring asked for are loaded per call, so an engine cycle stays short.
+    assets live scoring asked for are loaded for at most 30 seconds, so an engine cycle stays short.
+    (Until 30 Dec 2026 it was four per call, which left most coins at 0 for 100 minutes after a restart.)
     """
     if not _enabled():
         return {}
@@ -315,12 +316,13 @@ def refresh(force: bool = False, crypto_assets: Iterable[str] | None = None,
     for name, loader in loaders:
         _attempt(name, loader, force)
         out[name] = len(_series.get(name, ([], []))[0])
-    started, attempts = time.monotonic(), 0
+    started = time.monotonic()
+    if crypto_assets is None:
+        budget_seconds = min(budget_seconds, 30.0)
     for asset in list(crypto_assets if crypto_assets is not None else list(_wanted_crypto)):
-        if time.monotonic() - started > budget_seconds or (crypto_assets is None and attempts >= 4):
+        if time.monotonic() - started > budget_seconds:
             break
         if _attempt(f"funding_rate:{asset}", lambda a=asset: _load_crypto(a)):
-            attempts += 1
             time.sleep(0.25)  # OKX statistics allow 5 requests per 2 s
         out[f"funding_rate:{asset}"] = len(_series.get(f"funding_rate:{asset}", ([], []))[0])
     return out

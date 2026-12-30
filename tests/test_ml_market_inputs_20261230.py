@@ -268,3 +268,31 @@ def test_past_releases_are_loaded_for_training():
     assert asyncio.run(alt_data.load_news_history(Session)) == 1
     at = released.replace(tzinfo=timezone.utc).timestamp()
     assert alt_data.context_at("EURUSD", at + 1200)["minutes_since_high_impact_news"] == 20
+
+
+def test_one_refresh_covers_every_coin_within_its_time_limit(monkeypatch):
+    clock = [0.0]
+    loaded = []
+
+    def load(asset):
+        clock[0] += 1.0
+        loaded.append(asset)
+        alt_data._store(f"funding_rate:{asset}", [(1.0, 0.0001)])
+
+    for name in ("_load_fear_greed", "_load_hy_spread", "_load_yield_spread", "_load_btc"):
+        monkeypatch.setattr(alt_data, name, lambda: None)
+    for name in ("_load_trend", "_load_cot"):
+        monkeypatch.setattr(alt_data, name, lambda _n: None)
+    monkeypatch.setattr(alt_data, "_load_crypto", load)
+    monkeypatch.setattr(alt_data.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(alt_data.time, "monotonic", lambda: clock[0])
+    for n in range(25):
+        alt_data.live_context(f"C{n}USDT")
+    alt_data.refresh()
+    assert len(loaded) == 25
+    for n in range(25, 90):
+        alt_data.live_context(f"C{n}USDT")
+    alt_data.refresh()
+    assert len(loaded) == 25 + 31  # stops after 30 seconds
+    alt_data.refresh()
+    assert len(set(loaded)) == len(loaded) == 87  # and carries on with the rest next time

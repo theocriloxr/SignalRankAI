@@ -331,11 +331,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 214,
+      "line_count": 215,
       "path": "CURRENT_RELEASE.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "bc4c290a455374133bf7048011eeb3ca9fdd0d3b2b35ea85f61a94a81919fa84",
-      "size_bytes": 30608
+      "sha256": "f0f6d98f323ddaae23d3a5c7146ecb634b6a0119e95d049f4c8d1041d0124316",
+      "size_bytes": 30752
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -7702,7 +7702,7 @@
       "line_count": 27169,
       "path": "docs/release/CROSSCHAT_REQUIREMENTS_MATRIX.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "7878a04551b201461d102fddf2fb27831700e795f320b6d1756bfde94191512c",
+      "sha256": "4f3f2b7c1d68a0a8b41eaf57d9f55f41432aec73ec16057f01de7232e64083b3",
       "size_bytes": 3024540
     },
     {
@@ -7750,7 +7750,7 @@
       "line_count": 11032,
       "path": "docs/release/REQUIREMENTS_TRACEABILITY.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "a5d3d7caeb71be1a1d4a4e5f310ff3bfbd91c084cf0d6426683985206c8e9f2f",
+      "sha256": "976c3986be38b554b5767c8e274e959ea0e3b910f9d9ead4c43201f3c376c68e",
       "size_bytes": 5007352
     },
     {
@@ -10659,11 +10659,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 536955,
+      "line_count": 536959,
       "path": "docs/release/requirements.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "efb9f2c3d4b88caac4a0aab2ef4e6ae2c237a6ea58dfb73639605c2fdef609e8",
-      "size_bytes": 25093609
+      "sha256": "e673c392775f944576d03fd8f912719257201dd6017caa191bb2370cd302b037",
+      "size_bytes": 25093962
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -10678,7 +10678,7 @@
       "line_count": null,
       "path": "docs/release/requirements_universe.jsonl",
       "reason": "documentation/specification/evidence",
-      "sha256": "4af06c9df85b454eff159e1692600049b669b91d96be9777ae0e3dca975f7a13",
+      "sha256": "34f5f7d0200d45c759d941fa8a83c08abfbed40f0e833192ef18a1ccaaa5116f",
       "size_bytes": 18630946
     },
     {
@@ -10686,7 +10686,7 @@
       "line_count": 67,
       "path": "docs/release/source_coverage.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "f6f486f5e0480bf44f36cd06d53c28eaa25198e813e22406df7e3b35523ed4b7",
+      "sha256": "a05d500c181ce51648ef741b7fe52f6d064449fc35304cb7d773cc4e5c96b1dd",
       "size_bytes": 2986
     },
     {
@@ -13507,11 +13507,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 551,
+      "line_count": 553,
       "path": "ml/alt_data.py",
       "reason": "production/build source",
-      "sha256": "d11d97a8c01a8039a40b66072a6b55fca28a083fb8965065222d2d2df2f83f66",
-      "size_bytes": 24592
+      "sha256": "8d9deea9c25032dd0e1fb57cf6973c12d35ff183d01c26242cf12f9c42d3e6bb",
+      "size_bytes": 24698
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -20419,11 +20419,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 270,
+      "line_count": 298,
       "path": "tests/test_ml_market_inputs_20261230.py",
       "reason": "automated test evidence",
-      "sha256": "eb3994720e283ac75b94d859bce082ae102a6cb1ba4671bb87e00a3da8466896",
-      "size_bytes": 11849
+      "sha256": "96b82f629ea322df7ff738e96772649a0a1a0e0fd57b9251d9104f5e5efdb045",
+      "size_bytes": 12937
     },
     {
       "disposition": "TEST_ONLY",
