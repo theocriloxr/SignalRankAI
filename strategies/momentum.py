@@ -245,7 +245,7 @@ class StochRSIMomentumStrategy(BaseStrategy):
                 "targets": levels["tp_levels"],
                 "confidence": min(0.85, confidence),
                 "rr_ratio": levels["rr_ratio"],
-                "reasoning": f"Stoch RSI ({stoch_rsi:.2f}) oversold, price above EMA. Bounce trade for LONG. R:R={levels['rr_ratio']:.2f}",
+                "reasoning": f"Price is near the bottom of its 14-bar range (stochastic {stoch_rsi:.2f}), price above EMA. Bounce trade for LONG. R:R={levels['rr_ratio']:.2f}",
             }
 
         # SELL: Stoch RSI overbought (>0.8) AND price below EMA (in downtrend)
@@ -275,6 +275,6 @@ class StochRSIMomentumStrategy(BaseStrategy):
                 "targets": levels["tp_levels"],
                 "confidence": min(0.85, confidence),
                 "rr_ratio": levels["rr_ratio"],
-                "reasoning": f"Stoch RSI ({stoch_rsi:.2f}) overbought, price below EMA. Reversal trade for SHORT. R:R={levels['rr_ratio']:.2f}",
+                "reasoning": f"Price is near the top of its 14-bar range (stochastic {stoch_rsi:.2f}), price below EMA. Reversal trade for SHORT. R:R={levels['rr_ratio']:.2f}",
             }
         return None

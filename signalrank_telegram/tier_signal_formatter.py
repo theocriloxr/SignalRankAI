@@ -782,6 +782,26 @@ def _setup_record_line(signal: DictType[str, Any]) -> str:
     return line
 
 
+def _trading_cost_line(signal: DictType[str, Any]) -> str:
+    """What typical spread and fees take out of this plan, in R (30 Dec 2026)."""
+    entry, stop = _safe_float(signal.get("entry")), _safe_float(signal.get("stop_loss"))
+    asset = signal.get("asset") or signal.get("symbol")
+    if not asset or entry is None or stop is None or entry <= 0 or entry == stop:
+        return ""
+    try:
+        from services.trade_ideas import round_trip_cost_r
+
+        cost = round_trip_cost_r(str(asset), entry, abs(entry - stop))
+    except Exception:
+        return ""
+    if cost < 0.005:
+        return ""
+    line = f"💸 Typical trading costs: about {cost:.2f}R (R = the amount you risk)."
+    if cost >= 0.25:
+        line += " That is high, because the stop is close to the entry."
+    return line
+
+
 def _best_rr(signal: DictType[str, Any], entry: Any, stop_loss: Any, tp_levels: List[float]) -> Optional[float]:
     """Prefer actual target-derived R/R over profile minimum placeholders."""
     rr_calc = _compute_rr(entry, stop_loss, tp_levels[-1] if tp_levels else None)
@@ -1024,6 +1044,8 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
         lines.append(f"📦 Suggested Size: {_h(suggested_size)}")
     if _setup_record_line(signal):
         lines.append(_h(_setup_record_line(signal)))
+    if _trading_cost_line(signal):
+        lines.append(_h(_trading_cost_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")
@@ -1316,6 +1338,8 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
         lines.append(f"📦 Suggested Size: {_h(suggested_size)}")
     if _setup_record_line(signal):
         lines.append(_h(_setup_record_line(signal)))
+    if _trading_cost_line(signal):
+        lines.append(_h(_trading_cost_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")

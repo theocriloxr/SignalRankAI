@@ -482,15 +482,15 @@
   "inventory_is_verification": false,
   "source_policy": "Historical statements and examples are context, not new permission or independently validated obligations. Specific current requirements supersede conflicting old architecture claims; no source text is discarded.",
   "summary": {
-    "documents": 410,
-    "requirements_and_source_sections": 10151,
-    "source_clauses": 61297,
+    "documents": 411,
+    "requirements_and_source_sections": 10155,
+    "source_clauses": 61329,
     "interfaces": {
       "ENDPOINT": 209,
       "API": 184,
       "WEB": 57,
       "MOBILE": 14,
-      "COMMAND": 210,
+      "COMMAND": 211,
       "CALLBACK": 28,
       "PROVIDER": 37,
       "BROKER": 13,
@@ -694,9 +694,9 @@
     },
     {
       "path": "CURRENT_RELEASE.md",
-      "sha256_lf": "05458001090c743a55dd0a56e672e1804859d3aa3d6de73e56dea69757c7587c",
+      "sha256_lf": "1fd7a2569b557120eebb03ef5291b18561d4ab7a0e0af17ca71d9a618319ec66",
       "encoding": "utf-8-sig",
-      "line_count": 210,
+      "line_count": 212,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 15
     },
@@ -3491,6 +3491,14 @@
       "line_count": 107,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 7
+    },
+    {
+      "path": "docs/research/EVIDENCE_FILTER_REPLAY_20261230.md",
+      "sha256_lf": "653d0299bcb348e147cdc9e61a45a4136c8a11da073a722a9956e6ac77ff3aa8",
+      "encoding": "utf-8-sig",
+      "line_count": 41,
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "section_count": 4
     },
     {
       "path": "docs/research/GATE_OUTCOMES_20261225.md",
@@ -22591,10 +22599,10 @@
       "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
-      "source_sha256": "b00c2a8c71b670330d68d91c0c791101757112119187f9092e4b676e80971ece",
+      "source_sha256": "f549c38e993551918d35d8e1f10c4b7698b6ce7f3107fab4d063cbb831aec0f3",
       "line_start": 131,
-      "line_end": 142,
-      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report.\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- Database admission: a freed slot goes to critical or interactive work already waiting for it, ahead of analytics. The adaptive health check waits up to 30 s (`ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS`) and renews approval leases as critical work. On 28 Dec about three quarters of checks failed on the analytics service; no profile was approved at the time.\n- Replay evidence: setups logged since 28 Dec (`REPLAY_SHADOW_FORWARD_SINCE`) are replayed before the older backfill, which on 29 Dec was 19 days behind and would have delayed the daily pick evidence by over a week. Replays wait for a busy database instead of being discarded, and position commits with results. On 25 Nov-10 Dec data the daily pick rule scored 1,787 separate setups at 41% won and +0.013R before costs: about break-even, so it stays shadow only.\n- Daily pick owner preview (`services/daily_pick_preview.py`, owner request 29 Dec): the main owner alone gets a private Telegram message, marked as an unproven test, with the pick, its result, or an evening note when nothing qualified. Never stored as a signal; no user, channel or other operator receives it. Off switch: `DAILY_PICK_OWNER_PREVIEW=0`.\n- ML evidence (30 Dec, owner request to fix overfitting and the other bottlenecks): the strategy track record no longer sees unfinished trades; challengers are judged per trade on separate windows with a day-clustered lower bound above zero, and need at least 3 effective days of forward proof; wins and losses weigh the same in training and public-history rows cannot outweigh the bot's own; the drift baseline uses own rows. Every promotion check is as strict as before or stricter. Details: docs/ML_BOTTLENECK_CONTROLS.md.\n- Model inputs, repeated setups, live probability correction, Monthly Trend Hold (shadow first) and a\n  random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.\n",
+      "line_end": 144,
+      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report.\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- Database admission: a freed slot goes to critical or interactive work already waiting for it, ahead of analytics. The adaptive health check waits up to 30 s (`ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS`) and renews approval leases as critical work. On 28 Dec about three quarters of checks failed on the analytics service; no profile was approved at the time.\n- Replay evidence: setups logged since 28 Dec (`REPLAY_SHADOW_FORWARD_SINCE`) are replayed before the older backfill, which on 29 Dec was 19 days behind and would have delayed the daily pick evidence by over a week. Replays wait for a busy database instead of being discarded, and position commits with results. On 25 Nov-10 Dec data the daily pick rule scored 1,787 separate setups at 41% won and +0.013R before costs: about break-even, so it stays shadow only.\n- Daily pick owner preview (`services/daily_pick_preview.py`, owner request 29 Dec): the main owner alone gets a private Telegram message, marked as an unproven test, with the pick, its result, or an evening note when nothing qualified. Never stored as a signal; no user, channel or other operator receives it. Off switch: `DAILY_PICK_OWNER_PREVIEW=0`.\n- ML evidence (30 Dec, owner request to fix overfitting and the other bottlenecks): the strategy track record no longer sees unfinished trades; challengers are judged per trade on separate windows with a day-clustered lower bound above zero, and need at least 3 effective days of forward proof; wins and losses weigh the same in training and public-history rows cannot outweigh the bot's own; the drift baseline uses own rows. Every promotion check is as strict as before or stricter. Details: docs/ML_BOTTLENECK_CONTROLS.md.\n- Model inputs, repeated setups, live probability correction, Monthly Trend Hold (shadow first) and a\n  random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md\n- `/edge` (owner): each setup over years of history next to its last 60 days; trading cost in R on signal cards;\n  replay of the 60-day filter: docs/research/EVIDENCE_FILTER_REPLAY_20261230.md\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.\n",
       "clauses": [
         {
           "line": 131,
@@ -22634,14 +22642,22 @@
         },
         {
           "line": 141,
+          "text": "- `/edge` (owner): each setup over years of history next to its last 60 days; trading cost in R on signal cards;"
+        },
+        {
+          "line": 142,
+          "text": "  replay of the 60-day filter: docs/research/EVIDENCE_FILTER_REPLAY_20261230.md"
+        },
+        {
+          "line": 143,
           "text": "- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-56bf8634613e205b",
+      "id": "SR-SOURCE-1df006b5b32085f4",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:143",
+      "source": "CURRENT_RELEASE.md:145",
       "requirement": "27 Dec 2026: Claude is the AI backend (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22652,32 +22668,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "eb9e837a9bd9b94a4188fd10694be006619caa58c0040f9ea0aaeb4b8c60e7db",
-      "line_start": 143,
-      "line_end": 148,
+      "line_start": 145,
+      "line_end": 150,
       "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)\n\n- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once.\n- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded.\n- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server.\n",
       "clauses": [
         {
-          "line": 143,
+          "line": 145,
           "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)"
         },
         {
-          "line": 145,
+          "line": 147,
           "text": "- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once."
         },
         {
-          "line": 146,
+          "line": 148,
           "text": "- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded."
         },
         {
-          "line": 147,
+          "line": 149,
           "text": "- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-36d9159269483039",
+      "id": "SR-SOURCE-f24dbc027f2bfa34",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:149",
+      "source": "CURRENT_RELEASE.md:151",
       "requirement": "27 Dec 2026: gate scorecard (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22688,32 +22704,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "9f266aea8a897b566bb6115badf959a837dab64075d6a7c13374ad1aa42f647a",
-      "line_start": 149,
-      "line_end": 154,
+      "line_start": 151,
+      "line_end": 156,
       "text": "### 27 Dec 2026: gate scorecard (no schema change)\n\n- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal.\n- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record.\n- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed.\n",
       "clauses": [
         {
-          "line": 149,
+          "line": 151,
           "text": "### 27 Dec 2026: gate scorecard (no schema change)"
         },
         {
-          "line": 151,
+          "line": 153,
           "text": "- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal."
         },
         {
-          "line": 152,
+          "line": 154,
           "text": "- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record."
         },
         {
-          "line": 153,
+          "line": 155,
           "text": "- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-e0f7f0d88ec5efe6",
+      "id": "SR-SOURCE-e8a84a370b772709",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:155",
+      "source": "CURRENT_RELEASE.md:157",
       "requirement": "25 Dec 2026: shadow trade replays and design pass (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22724,32 +22740,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "7b90bc9f7499b967f6235ae51a1bca7945a2424088862b9802509c35dad1680a",
-      "line_start": 155,
-      "line_end": 160,
+      "line_start": 157,
+      "line_end": 162,
       "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)\n\n- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this.\n- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision.\n- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case).\n",
       "clauses": [
         {
-          "line": 155,
+          "line": 157,
           "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)"
         },
         {
-          "line": 157,
+          "line": 159,
           "text": "- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this."
         },
         {
-          "line": 158,
+          "line": 160,
           "text": "- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision."
         },
         {
-          "line": 159,
+          "line": 161,
           "text": "- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-a421d01801e5366d",
+      "id": "SR-SOURCE-1c87efab5494bfcc",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:161",
+      "source": "CURRENT_RELEASE.md:163",
       "requirement": "24-25 Dec 2026 (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22760,44 +22776,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "6da7428fcee70b22307f5658d90db4d73f2c57d14390069fe67bfc9a38d74917",
-      "line_start": 161,
-      "line_end": 169,
+      "line_start": 163,
+      "line_end": 171,
       "text": "### 24-25 Dec 2026 (no schema change)\n\n- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged.\n- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %).\n- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it.\n- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only.\n- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts.\n- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty).\n",
       "clauses": [
         {
-          "line": 161,
+          "line": 163,
           "text": "### 24-25 Dec 2026 (no schema change)"
         },
         {
-          "line": 163,
+          "line": 165,
           "text": "- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged."
         },
         {
-          "line": 164,
+          "line": 166,
           "text": "- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %)."
         },
         {
-          "line": 165,
+          "line": 167,
           "text": "- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it."
         },
         {
-          "line": 166,
+          "line": 168,
           "text": "- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only."
         },
         {
-          "line": 167,
+          "line": 169,
           "text": "- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts."
         },
         {
-          "line": 168,
+          "line": 170,
           "text": "- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-6d3e71bf570c4602",
+      "id": "SR-SOURCE-9dfdd31eb1cdce27",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:170",
+      "source": "CURRENT_RELEASE.md:172",
       "requirement": "Certification boundary",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22808,36 +22824,36 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "b4235de443c6e19e66d503b5fcc930831c6c19b526a0a42144b530d9926619c6",
-      "line_start": 170,
-      "line_end": 176,
+      "line_start": 172,
+      "line_end": 178,
       "text": "## Certification boundary\n\nThis release candidate is **not** production/live-money certified until all\nrequired gates in `certification/release_manifest.yaml` pass for one immutable\nSHA. Required external/runtime evidence includes:\n\n1. clean-room compile/schema/targeted regression pass;",
       "clauses": [
         {
-          "line": 170,
+          "line": 172,
           "text": "## Certification boundary"
         },
         {
-          "line": 172,
+          "line": 174,
           "text": "This release candidate is **not** production/live-money certified until all"
         },
         {
-          "line": 173,
+          "line": 175,
           "text": "required gates in `certification/release_manifest.yaml` pass for one immutable"
         },
         {
-          "line": 174,
+          "line": 176,
           "text": "SHA. Required external/runtime evidence includes:"
         },
         {
-          "line": 176,
+          "line": 178,
           "text": "1. clean-room compile/schema/targeted regression pass;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-6f588959a6ce8002",
+      "id": "SR-SOURCE-58c3038e0753ac6e",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:177",
+      "source": "CURRENT_RELEASE.md:179",
       "requirement": "2. GitHub/static security and frontend/mobile build gates or equivalent",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22848,44 +22864,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "2e8cfdaf1cc719787fb83adf67f1c0e49dadbf6df35fb49dbabd65116ea71cf9",
-      "line_start": 177,
-      "line_end": 183,
+      "line_start": 179,
+      "line_end": 185,
       "text": "2. GitHub/static security and frontend/mobile build gates or equivalent\n   independent evidence;\n3. isolated Railway staging using separate PostgreSQL and Redis state;\n4. current-head migration and restore drill;\n5. provider freshness certification for each enabled asset class;\n6. demo broker lifecycle and reconciliation certification;\n7. database storage headroom and session-hold SLOs;",
       "clauses": [
         {
-          "line": 177,
+          "line": 179,
           "text": "2. GitHub/static security and frontend/mobile build gates or equivalent"
         },
         {
-          "line": 178,
+          "line": 180,
           "text": "   independent evidence;"
         },
         {
-          "line": 179,
+          "line": 181,
           "text": "3. isolated Railway staging using separate PostgreSQL and Redis state;"
         },
         {
-          "line": 180,
+          "line": 182,
           "text": "4. current-head migration and restore drill;"
         },
         {
-          "line": 181,
+          "line": 183,
           "text": "5. provider freshness certification for each enabled asset class;"
         },
         {
-          "line": 182,
+          "line": 184,
           "text": "6. demo broker lifecycle and reconciliation certification;"
         },
         {
-          "line": 183,
+          "line": 185,
           "text": "7. database storage headroom and session-hold SLOs;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-7777ba7c43499a95",
+      "id": "SR-SOURCE-c25f9845c4955545",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:184",
+      "source": "CURRENT_RELEASE.md:186",
       "requirement": "8. Telegram/web delivery and outcome reconciliation SLOs;",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22896,48 +22912,48 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "ea3c61d25e31d5f05b4bba3877b911a72357095db71db099bb1af92ce08dfe11",
-      "line_start": 184,
-      "line_end": 194,
+      "line_start": 186,
+      "line_end": 196,
       "text": "8. Telegram/web delivery and outcome reconciliation SLOs;\n9. 24–72 hour immutable-SHA staging soak;\n10. explicit human approval for any controlled live-money pilot.\n\nNo successful build or deployment by itself changes this boundary.\n\nThe [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0\ncorrections, local PostgreSQL evidence, the GitHub billing blocker, active\nbranch governance and remaining dependency/runtime certification gaps.\nNo local result grants exact-SHA staging or live-money certification.\n",
       "clauses": [
         {
-          "line": 184,
+          "line": 186,
           "text": "8. Telegram/web delivery and outcome reconciliation SLOs;"
         },
         {
-          "line": 185,
+          "line": 187,
           "text": "9. 24–72 hour immutable-SHA staging soak;"
         },
         {
-          "line": 186,
+          "line": 188,
           "text": "10. explicit human approval for any controlled live-money pilot."
         },
         {
-          "line": 188,
+          "line": 190,
           "text": "No successful build or deployment by itself changes this boundary."
         },
         {
-          "line": 190,
+          "line": 192,
           "text": "The [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0"
         },
         {
-          "line": 191,
+          "line": 193,
           "text": "corrections, local PostgreSQL evidence, the GitHub billing blocker, active"
         },
         {
-          "line": 192,
+          "line": 194,
           "text": "branch governance and remaining dependency/runtime certification gaps."
         },
         {
-          "line": 193,
+          "line": 195,
           "text": "No local result grants exact-SHA staging or live-money certification."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-0d8f4138d389011c",
+      "id": "SR-SOURCE-a15ce36ea0a4fa5b",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:195",
+      "source": "CURRENT_RELEASE.md:197",
       "requirement": "Historical evidence retained",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22948,60 +22964,60 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "32103fc8c9313d5a5480e07c7f1e8f0ed330f535866e86a2a486a45027ab2c7c",
-      "line_start": 195,
-      "line_end": 210,
+      "line_start": 197,
+      "line_end": 212,
       "text": "## Historical evidence retained\n\nThe following remain useful historical references but apply only to the older\nrelease they document:\n\n- `FINAL_COMPLETION_REPORT_20260926.md`\n- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`\n- `docs/security/THREAT_MODEL.md`\n- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`\n- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`\n- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`\n\nProduction promotion remains a separate controlled operation. Real execution,\nautomatic execution, copy trading, prop execution and real payouts must remain\ndisabled until the exact release candidate is certified and the user explicitly\nauthorizes a controlled pilot.",
       "clauses": [
         {
-          "line": 195,
+          "line": 197,
           "text": "## Historical evidence retained"
         },
         {
-          "line": 197,
+          "line": 199,
           "text": "The following remain useful historical references but apply only to the older"
         },
         {
-          "line": 198,
+          "line": 200,
           "text": "release they document:"
         },
         {
-          "line": 200,
+          "line": 202,
           "text": "- `FINAL_COMPLETION_REPORT_20260926.md`"
         },
         {
-          "line": 201,
+          "line": 203,
           "text": "- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`"
         },
         {
-          "line": 202,
+          "line": 204,
           "text": "- `docs/security/THREAT_MODEL.md`"
         },
         {
-          "line": 203,
+          "line": 205,
           "text": "- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`"
         },
         {
-          "line": 204,
+          "line": 206,
           "text": "- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`"
         },
         {
-          "line": 205,
+          "line": 207,
           "text": "- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`"
         },
         {
-          "line": 207,
+          "line": 209,
           "text": "Production promotion remains a separate controlled operation. Real execution,"
         },
         {
-          "line": 208,
+          "line": 210,
           "text": "automatic execution, copy trading, prop execution and real payouts must remain"
         },
         {
-          "line": 209,
+          "line": 211,
           "text": "disabled until the exact release candidate is certified and the user explicitly"
         },
         {
-          "line": 210,
+          "line": 212,
           "text": "authorizes a controlled pilot."
         }
       ]
@@ -249443,6 +249459,206 @@
         {
           "line": 107,
           "text": "  which calibration limit it missed."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-b4ed62e8e00ab9bd",
+      "kind": "SOURCE",
+      "source": "docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:1",
+      "requirement": "Does the 60-day setup filter choose winners? (30 Dec 2026)",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "1d262955fa844b36a622aedf7551ee88408b7e645906f1fce57427fe92192972",
+      "line_start": 1,
+      "line_end": 6,
+      "text": "# Does the 60-day setup filter choose winners? (30 Dec 2026)\n\nThe live filter (`services/segment_evidence.py`) lets a strategy, timeframe and side produce\nsignals while its cautious 60-day win rate beats break-even. All 25 of the latest signals\n(24 Nov to 24 Dec) were shorts, after a falling market.\n",
+      "clauses": [
+        {
+          "line": 1,
+          "text": "# Does the 60-day setup filter choose winners? (30 Dec 2026)"
+        },
+        {
+          "line": 3,
+          "text": "The live filter (`services/segment_evidence.py`) lets a strategy, timeframe and side produce"
+        },
+        {
+          "line": 4,
+          "text": "signals while its cautious 60-day win rate beats break-even. All 25 of the latest signals"
+        },
+        {
+          "line": 5,
+          "text": "(24 Nov to 24 Dec) were shorts, after a falling market."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-a362df2402062ff7",
+      "kind": "SOURCE",
+      "source": "docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:7",
+      "requirement": "Test",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "7c88b2b4a1baa14c0ea81f10d813106e136f9d15320e186ba66f3fafd6c78b30",
+      "line_start": 7,
+      "line_end": 30,
+      "text": "## Test\n\nThe five indicator strategies behind those signals (MACD, Stoch RSI, RSI, EMA, ADX) were run with the\nlive formulas on 1h and 4h candles: 15 crypto pairs from 2021, 9 forex pairs, gold, silver and oil\nfrom 2024. Entry at the next open, stop 2 ATR, target 1R, 2R or 3.5R, the stop counted first when a\nbar touches both, a new setup at most every 4 bars, costs included. Each day the filter chose from\ntrades already finished, exactly as live. Results from 2022 on.\n\n| Rule | Net per trade, 1R | 2R | 3.5R |\n|---|---:|---:|---:|\n| Take everything | -0.069 | -0.054 | -0.054 |\n| **Live rule (60 days)** | **-0.067** | **-0.056** | **-0.075** |\n| 60 days, after costs | -0.067 | -0.055 | -0.086 |\n| 60 days, after costs, counting days not trades | -0.140 | -0.130 | -0.114 |\n| 365 days | -0.051 | -0.052 | -0.060 |\n| Live rule and a profitable two years | -0.098 | -0.112 | -0.259 |\n\nThe filter does not find winners among these strategies, and no variant does. What did well in the\nlast 60 days did not go on doing well. None of the variants was adopted.\n\nOver the whole period, none of 46 strategy, market and timeframe combinations was proven\nprofitable after costs. That includes the three structure setups that led the last 35 days: Channel\nBreak on 1h crypto made +0.28R in that month and -0.10R over 6,434 trades since 2022.\n",
+      "clauses": [
+        {
+          "line": 7,
+          "text": "## Test"
+        },
+        {
+          "line": 9,
+          "text": "The five indicator strategies behind those signals (MACD, Stoch RSI, RSI, EMA, ADX) were run with the"
+        },
+        {
+          "line": 10,
+          "text": "live formulas on 1h and 4h candles: 15 crypto pairs from 2021, 9 forex pairs, gold, silver and oil"
+        },
+        {
+          "line": 11,
+          "text": "from 2024. Entry at the next open, stop 2 ATR, target 1R, 2R or 3.5R, the stop counted first when a"
+        },
+        {
+          "line": 12,
+          "text": "bar touches both, a new setup at most every 4 bars, costs included. Each day the filter chose from"
+        },
+        {
+          "line": 13,
+          "text": "trades already finished, exactly as live. Results from 2022 on."
+        },
+        {
+          "line": 15,
+          "text": "| Rule | Net per trade, 1R | 2R | 3.5R |"
+        },
+        {
+          "line": 17,
+          "text": "| Take everything | -0.069 | -0.054 | -0.054 |"
+        },
+        {
+          "line": 18,
+          "text": "| **Live rule (60 days)** | **-0.067** | **-0.056** | **-0.075** |"
+        },
+        {
+          "line": 19,
+          "text": "| 60 days, after costs | -0.067 | -0.055 | -0.086 |"
+        },
+        {
+          "line": 20,
+          "text": "| 60 days, after costs, counting days not trades | -0.140 | -0.130 | -0.114 |"
+        },
+        {
+          "line": 21,
+          "text": "| 365 days | -0.051 | -0.052 | -0.060 |"
+        },
+        {
+          "line": 22,
+          "text": "| Live rule and a profitable two years | -0.098 | -0.112 | -0.259 |"
+        },
+        {
+          "line": 24,
+          "text": "The filter does not find winners among these strategies, and no variant does. What did well in the"
+        },
+        {
+          "line": 25,
+          "text": "last 60 days did not go on doing well. None of the variants was adopted."
+        },
+        {
+          "line": 27,
+          "text": "Over the whole period, none of 46 strategy, market and timeframe combinations was proven"
+        },
+        {
+          "line": 28,
+          "text": "profitable after costs. That includes the three structure setups that led the last 35 days: Channel"
+        },
+        {
+          "line": 29,
+          "text": "Break on 1h crypto made +0.28R in that month and -0.10R over 6,434 trades since 2022."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-5d0507f07a2d62a7",
+      "kind": "SOURCE",
+      "source": "docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:31",
+      "requirement": "Limits",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "2c48b6c90bb7aab691027de4f9413df8aec55e7912d0bca9e0394130faa31876",
+      "line_start": 31,
+      "line_end": 37,
+      "text": "## Limits\n\n* Fixed target or stop; no partial closes, break-even stop or time stop.\n* The filter alone: the score, quality and validation gates before it are not in the replay.\n* 15m, 5m and index setups were not tested; costs weigh more on shorter timeframes.\n* Today's crypto pairs only, so pairs that died are missing, which flatters long trades.\n",
+      "clauses": [
+        {
+          "line": 31,
+          "text": "## Limits"
+        },
+        {
+          "line": 33,
+          "text": "* Fixed target or stop; no partial closes, break-even stop or time stop."
+        },
+        {
+          "line": 34,
+          "text": "* The filter alone: the score, quality and validation gates before it are not in the replay."
+        },
+        {
+          "line": 35,
+          "text": "* 15m, 5m and index setups were not tested; costs weigh more on shorter timeframes."
+        },
+        {
+          "line": 36,
+          "text": "* Today's crypto pairs only, so pairs that died are missing, which flatters long trades."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-a6bd174e9f3f600f",
+      "kind": "SOURCE",
+      "source": "docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:38",
+      "requirement": "Also found",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "aa078f09479d6fc8c254818758d47a6db061951cec96b8ad5b6a386a2a9e1c5a",
+      "line_start": 38,
+      "line_end": 41,
+      "text": "## Also found\n\n\"Stoch RSI\" applies the stochastic formula to price, not RSI. The signal text now describes what it\nmeasures. The strategy keeps its name because its record is stored under it.",
+      "clauses": [
+        {
+          "line": 38,
+          "text": "## Also found"
+        },
+        {
+          "line": 40,
+          "text": "\"Stoch RSI\" applies the stochastic formula to price, not RSI. The signal text now describes what it"
+        },
+        {
+          "line": 41,
+          "text": "measures. The strategy keeps its name because its record is stored under it."
         }
       ]
     },
@@ -528972,7 +529188,7 @@
     {
       "id": "SR-COMMAND-a4262e1c9bcbc172",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6595",
+      "source": "signalrank_telegram/bot.py:6596",
       "requirement": "/about",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::about_command",
@@ -528986,7 +529202,7 @@
     {
       "id": "SR-COMMAND-9af211329b2fc82e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6714",
+      "source": "signalrank_telegram/bot.py:6715",
       "requirement": "/account",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::account_command",
@@ -529000,7 +529216,7 @@
     {
       "id": "SR-COMMAND-663548e90717cb50",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6742",
+      "source": "signalrank_telegram/bot.py:6743",
       "requirement": "/account_merges",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::account_merges_command",
@@ -529014,7 +529230,7 @@
     {
       "id": "SR-COMMAND-8b378522d62ecbdd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6779",
+      "source": "signalrank_telegram/bot.py:6780",
       "requirement": "/adaptive_pause",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_pause_command",
@@ -529028,7 +529244,7 @@
     {
       "id": "SR-COMMAND-340a99b8f9154a24",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6781",
+      "source": "signalrank_telegram/bot.py:6782",
       "requirement": "/adaptive_promote",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_promote_command",
@@ -529042,7 +529258,7 @@
     {
       "id": "SR-COMMAND-5d13a7e7fd4741f6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6780",
+      "source": "signalrank_telegram/bot.py:6781",
       "requirement": "/adaptive_resume",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_resume_command",
@@ -529056,7 +529272,7 @@
     {
       "id": "SR-COMMAND-635c656bc7c648a1",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6783",
+      "source": "signalrank_telegram/bot.py:6784",
       "requirement": "/adaptive_rollback",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_rollback_command",
@@ -529070,7 +529286,7 @@
     {
       "id": "SR-COMMAND-ac4a0615ab254a43",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6777",
+      "source": "signalrank_telegram/bot.py:6778",
       "requirement": "/adaptive_status",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_status_command",
@@ -529084,7 +529300,7 @@
     {
       "id": "SR-COMMAND-2af07e19ac2c6da7",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6782",
+      "source": "signalrank_telegram/bot.py:6783",
       "requirement": "/adaptive_suspend",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::adaptive_suspend_command",
@@ -529098,7 +529314,7 @@
     {
       "id": "SR-COMMAND-8c6976e5b5410415",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6911",
+      "source": "signalrank_telegram/bot.py:6913",
       "requirement": "/admin",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529112,7 +529328,7 @@
     {
       "id": "SR-COMMAND-e4e98a66ad16d8b2",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6913",
+      "source": "signalrank_telegram/bot.py:6915",
       "requirement": "/admin_broadcast",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_broadcast_command",
@@ -529126,7 +529342,7 @@
     {
       "id": "SR-COMMAND-66c5ba138e2eec55",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6912",
+      "source": "signalrank_telegram/bot.py:6914",
       "requirement": "/admin_dashboard",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_dashboard",
@@ -529140,7 +529356,7 @@
     {
       "id": "SR-COMMAND-fb0cae5ac4634300",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6761",
+      "source": "signalrank_telegram/bot.py:6762",
       "requirement": "/admin_feedback",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529154,7 +529370,7 @@
     {
       "id": "SR-COMMAND-dd407f8ae91b64ef",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6645",
+      "source": "signalrank_telegram/bot.py:6646",
       "requirement": "/admin_payment_lookup",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529168,7 +529384,7 @@
     {
       "id": "SR-COMMAND-94b4414bb3a8c745",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6646",
+      "source": "signalrank_telegram/bot.py:6647",
       "requirement": "/admin_receipt_lookup",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529182,7 +529398,7 @@
     {
       "id": "SR-COMMAND-3db034b5e322a307",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6760",
+      "source": "signalrank_telegram/bot.py:6761",
       "requirement": "/admin_signal_lookup",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529196,7 +529412,7 @@
     {
       "id": "SR-COMMAND-783e0579a5bc4b61",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6759",
+      "source": "signalrank_telegram/bot.py:6760",
       "requirement": "/admin_subscription_fix",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529210,7 +529426,7 @@
     {
       "id": "SR-COMMAND-1995f1b608fd795b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6755",
+      "source": "signalrank_telegram/bot.py:6756",
       "requirement": "/admin_top_assets",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_top_assets_command",
@@ -529224,7 +529440,7 @@
     {
       "id": "SR-COMMAND-80ad7b1a2d884f90",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6756",
+      "source": "signalrank_telegram/bot.py:6757",
       "requirement": "/admin_top_strategies",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_top_strategies_command",
@@ -529238,7 +529454,7 @@
     {
       "id": "SR-COMMAND-4a647de78d0d1b74",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6758",
+      "source": "signalrank_telegram/bot.py:6759",
       "requirement": "/admin_user",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_command",
@@ -529252,7 +529468,7 @@
     {
       "id": "SR-COMMAND-6c45ba4d82c12608",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6757",
+      "source": "signalrank_telegram/bot.py:6758",
       "requirement": "/admin_user_engagement",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::admin_user_engagement_command",
@@ -529266,7 +529482,7 @@
     {
       "id": "SR-COMMAND-32e83e92d45d71f6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6652",
+      "source": "signalrank_telegram/bot.py:6653",
       "requirement": "/ai",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_command",
@@ -529280,7 +529496,7 @@
     {
       "id": "SR-COMMAND-9969f219a3e2a0a3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6654",
+      "source": "signalrank_telegram/bot.py:6655",
       "requirement": "/ai_analyze",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_analyze_command",
@@ -529294,7 +529510,7 @@
     {
       "id": "SR-COMMAND-dd48e77c3381ffce",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6655",
+      "source": "signalrank_telegram/bot.py:6656",
       "requirement": "/ai_audit",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_audit_command",
@@ -529308,7 +529524,7 @@
     {
       "id": "SR-COMMAND-5e331e1f9a3c5993",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6659",
+      "source": "signalrank_telegram/bot.py:6660",
       "requirement": "/ai_improve",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::ai_improve_command",
@@ -529322,7 +529538,7 @@
     {
       "id": "SR-COMMAND-90403b9b76b9dd07",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6656",
+      "source": "signalrank_telegram/bot.py:6657",
       "requirement": "/ai_predict",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_predict_command",
@@ -529336,7 +529552,7 @@
     {
       "id": "SR-COMMAND-911fabd24e4ca82d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6653",
+      "source": "signalrank_telegram/bot.py:6654",
       "requirement": "/ai_review",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_review_command",
@@ -529350,7 +529566,7 @@
     {
       "id": "SR-COMMAND-f7b2e7a9572239df",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6657",
+      "source": "signalrank_telegram/bot.py:6658",
       "requirement": "/ai_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ai_status_command",
@@ -529364,7 +529580,7 @@
     {
       "id": "SR-COMMAND-626fe5fd05e9ac2d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6658",
+      "source": "signalrank_telegram/bot.py:6659",
       "requirement": "/ai_test",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ai_test_command",
@@ -529378,7 +529594,7 @@
     {
       "id": "SR-COMMAND-deb3e366c077c228",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6682",
+      "source": "signalrank_telegram/bot.py:6683",
       "requirement": "/alerts",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::alerts_command",
@@ -529392,7 +529608,7 @@
     {
       "id": "SR-COMMAND-8327589fe0faa974",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6711",
+      "source": "signalrank_telegram/bot.py:6712",
       "requirement": "/all_asset_test_status",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::all_asset_test_status_command",
@@ -529406,7 +529622,7 @@
     {
       "id": "SR-COMMAND-09cbad3beca70ddb",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6718",
+      "source": "signalrank_telegram/bot.py:6719",
       "requirement": "/analyze",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::analyze_command",
@@ -529420,7 +529636,7 @@
     {
       "id": "SR-COMMAND-6c793695171e793d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6747",
+      "source": "signalrank_telegram/bot.py:6748",
       "requirement": "/apikey",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::apikey_command",
@@ -529434,7 +529650,7 @@
     {
       "id": "SR-COMMAND-a172cedcae47474b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6734",
+      "source": "signalrank_telegram/bot.py:6735",
       "requirement": "/app",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::app_command",
@@ -529448,7 +529664,7 @@
     {
       "id": "SR-COMMAND-4e77ed830d874f56",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6709",
+      "source": "signalrank_telegram/bot.py:6710",
       "requirement": "/asset_capability",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::asset_capability_command",
@@ -529462,7 +529678,7 @@
     {
       "id": "SR-COMMAND-4d3bed6cccff3ddd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6710",
+      "source": "signalrank_telegram/bot.py:6711",
       "requirement": "/asset_class_test",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::asset_class_test_command",
@@ -529476,7 +529692,7 @@
     {
       "id": "SR-COMMAND-8bf729ffe074caee",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6762",
+      "source": "signalrank_telegram/bot.py:6763",
       "requirement": "/assets",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::assets_command",
@@ -529490,7 +529706,7 @@
     {
       "id": "SR-COMMAND-48bc54731080932b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6631",
+      "source": "signalrank_telegram/bot.py:6632",
       "requirement": "/automaton_pause",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::automaton_pause_command",
@@ -529504,7 +529720,7 @@
     {
       "id": "SR-COMMAND-69e53e53ae924ec3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6612",
+      "source": "signalrank_telegram/bot.py:6613",
       "requirement": "/automaton_report",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::automaton_report_command",
@@ -529518,7 +529734,7 @@
     {
       "id": "SR-COMMAND-fd54c0269dc0a35a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6633",
+      "source": "signalrank_telegram/bot.py:6634",
       "requirement": "/automaton_reset_paper",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::automaton_reset_paper_command",
@@ -529532,7 +529748,7 @@
     {
       "id": "SR-COMMAND-e41bbbe4974493ed",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6632",
+      "source": "signalrank_telegram/bot.py:6633",
       "requirement": "/automaton_resume",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::automaton_resume_command",
@@ -529546,7 +529762,7 @@
     {
       "id": "SR-COMMAND-19a2b53c27ca550a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6611",
+      "source": "signalrank_telegram/bot.py:6612",
       "requirement": "/automaton_status",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::automaton_status_command",
@@ -529560,7 +529776,7 @@
     {
       "id": "SR-COMMAND-b20d9eca8e484b61",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6915",
+      "source": "signalrank_telegram/bot.py:6917",
       "requirement": "/blast_terms",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::blast_terms_command",
@@ -529574,7 +529790,7 @@
     {
       "id": "SR-COMMAND-e88199c423228a45",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6802",
+      "source": "signalrank_telegram/bot.py:6803",
       "requirement": "/broadcast",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::broadcast_command",
@@ -529588,7 +529804,7 @@
     {
       "id": "SR-COMMAND-2374d91794b79f4f",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6854",
+      "source": "signalrank_telegram/bot.py:6856",
       "requirement": "/cancel",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::cancel_command",
@@ -529602,7 +529818,7 @@
     {
       "id": "SR-COMMAND-20b1e52e076c538c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6599",
+      "source": "signalrank_telegram/bot.py:6600",
       "requirement": "/check_trade",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::check_trade_command",
@@ -529616,7 +529832,7 @@
     {
       "id": "SR-COMMAND-5d77b407ebdc161b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6660",
+      "source": "signalrank_telegram/bot.py:6661",
       "requirement": "/codex_audit",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codex_audit_command",
@@ -529630,7 +529846,7 @@
     {
       "id": "SR-COMMAND-9633afbde167eefa",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6662",
+      "source": "signalrank_telegram/bot.py:6663",
       "requirement": "/codex_fix_plan",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529644,7 +529860,7 @@
     {
       "id": "SR-COMMAND-7d6359ada3334385",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6668",
+      "source": "signalrank_telegram/bot.py:6669",
       "requirement": "/codex_generate_issue",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529658,7 +529874,7 @@
     {
       "id": "SR-COMMAND-fb5e9dee9eaad097",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6661",
+      "source": "signalrank_telegram/bot.py:6662",
       "requirement": "/codex_log_review",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529672,7 +529888,7 @@
     {
       "id": "SR-COMMAND-f06d14ab6a177cf6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6667",
+      "source": "signalrank_telegram/bot.py:6668",
       "requirement": "/codex_pr_summary",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529686,7 +529902,7 @@
     {
       "id": "SR-COMMAND-7bc43c104e8bf4ea",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6666",
+      "source": "signalrank_telegram/bot.py:6667",
       "requirement": "/codex_refactor_plan",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529700,7 +529916,7 @@
     {
       "id": "SR-COMMAND-63cdeeec1144545a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6664",
+      "source": "signalrank_telegram/bot.py:6665",
       "requirement": "/codex_release_check",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529714,7 +529930,7 @@
     {
       "id": "SR-COMMAND-124acc7b304b72c5",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6663",
+      "source": "signalrank_telegram/bot.py:6664",
       "requirement": "/codex_security_scan",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529728,7 +529944,7 @@
     {
       "id": "SR-COMMAND-8d899453d904e29d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6665",
+      "source": "signalrank_telegram/bot.py:6666",
       "requirement": "/codex_test_plan",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::codexops_command",
@@ -529742,7 +529958,7 @@
     {
       "id": "SR-COMMAND-9b110f7030863fd4",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6840",
+      "source": "signalrank_telegram/bot.py:6842",
       "requirement": "/connect_broker",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mt5_link_command",
@@ -529756,7 +529972,7 @@
     {
       "id": "SR-COMMAND-dec30770ee1f9294",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6629",
+      "source": "signalrank_telegram/bot.py:6630",
       "requirement": "/contact_admin",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::contact_admin_command",
@@ -529770,7 +529986,7 @@
     {
       "id": "SR-COMMAND-030c8fdd2b7e4835",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6799",
+      "source": "signalrank_telegram/bot.py:6800",
       "requirement": "/correct_signal",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::correct_signal",
@@ -529784,7 +530000,7 @@
     {
       "id": "SR-COMMAND-66cd9688a2ae0682",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6715",
+      "source": "signalrank_telegram/bot.py:6716",
       "requirement": "/dashboard",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::dashboard_command",
@@ -529798,7 +530014,7 @@
     {
       "id": "SR-COMMAND-1f730d10a46a1eb3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6701",
+      "source": "signalrank_telegram/bot.py:6702",
       "requirement": "/db_health",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::db_health_command",
@@ -529812,7 +530028,7 @@
     {
       "id": "SR-COMMAND-1bad2caa98472c04",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6821",
+      "source": "signalrank_telegram/bot.py:6823",
       "requirement": "/dead_letter_replay",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dead_letter_replay_command",
@@ -529826,7 +530042,7 @@
     {
       "id": "SR-COMMAND-1306f916246a3a5a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6820",
+      "source": "signalrank_telegram/bot.py:6822",
       "requirement": "/dead_letter_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dead_letter_status_command",
@@ -529840,7 +530056,7 @@
     {
       "id": "SR-COMMAND-cae8f81e9deee7db",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6815",
+      "source": "signalrank_telegram/bot.py:6817",
       "requirement": "/dedup_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dedup_audit_command",
@@ -529854,7 +530070,7 @@
     {
       "id": "SR-COMMAND-0d7f86bff62d9981",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6702",
+      "source": "signalrank_telegram/bot.py:6703",
       "requirement": "/delivery_debug",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::delivery_debug_command",
@@ -529868,7 +530084,7 @@
     {
       "id": "SR-COMMAND-817dda744650067e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6707",
+      "source": "signalrank_telegram/bot.py:6708",
       "requirement": "/delivery_eligibility",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::delivery_eligibility_command",
@@ -529882,7 +530098,7 @@
     {
       "id": "SR-COMMAND-e2acc5c7373dd18e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6805",
+      "source": "signalrank_telegram/bot.py:6806",
       "requirement": "/delivery_latency",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::delivery_latency_command",
@@ -529896,7 +530112,7 @@
     {
       "id": "SR-COMMAND-c42ccca408de8054",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6794",
+      "source": "signalrank_telegram/bot.py:6795",
       "requirement": "/dev_force_signal",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dev_force_signal",
@@ -529910,7 +530126,7 @@
     {
       "id": "SR-COMMAND-a7eb0eb40bcac1b6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6796",
+      "source": "signalrank_telegram/bot.py:6797",
       "requirement": "/dev_invalidate",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dev_invalidate",
@@ -529924,7 +530140,7 @@
     {
       "id": "SR-COMMAND-375265cfe213bc2e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6792",
+      "source": "signalrank_telegram/bot.py:6793",
       "requirement": "/dev_pause",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dev_pause",
@@ -529938,7 +530154,7 @@
     {
       "id": "SR-COMMAND-091eeac2f03c4853",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6793",
+      "source": "signalrank_telegram/bot.py:6794",
       "requirement": "/dev_resume",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::dev_resume",
@@ -529952,7 +530168,7 @@
     {
       "id": "SR-COMMAND-ade15a1287dabe92",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6738",
+      "source": "signalrank_telegram/bot.py:6739",
       "requirement": "/devices",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::devices_command",
@@ -529966,7 +530182,7 @@
     {
       "id": "SR-COMMAND-c9479b65293d6205",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6607",
+      "source": "signalrank_telegram/bot.py:6608",
       "requirement": "/disclaimer",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::disclaimer_command",
@@ -529980,7 +530196,7 @@
     {
       "id": "SR-COMMAND-287942197469f9d7",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6849",
+      "source": "signalrank_telegram/bot.py:6851",
       "requirement": "/drawdown",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::drawdown_command",
@@ -529994,7 +530210,7 @@
     {
       "id": "SR-COMMAND-f408830bcc7fab37",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6692",
+      "source": "signalrank_telegram/bot.py:6693",
       "requirement": "/early",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::early_command",
@@ -530006,9 +530222,23 @@
       "role_scope": "VIP"
     },
     {
+      "id": "SR-COMMAND-a1cb100f57e971ca",
+      "kind": "COMMAND",
+      "source": "signalrank_telegram/bot.py:6807",
+      "requirement": "/edge",
+      "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
+      "responsible_component": "signalrank_telegram::edge_command",
+      "verification_method": "Registry/runtime match; positive/negative role and account scope; real dedicated-bot round trip.",
+      "status": "IMPLEMENTED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "minimum_tier": "OWNER",
+      "role_scope": "OWNER"
+    },
+    {
       "id": "SR-COMMAND-1a80b0691b696fe1",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6691",
+      "source": "signalrank_telegram/bot.py:6692",
       "requirement": "/elite",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::elite_command",
@@ -530022,7 +530252,7 @@
     {
       "id": "SR-COMMAND-4862bea5f2097b37",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6705",
+      "source": "signalrank_telegram/bot.py:6706",
       "requirement": "/engine_debug",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::engine_debug_command",
@@ -530036,7 +530266,7 @@
     {
       "id": "SR-COMMAND-a402c4336ebfd782",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6850",
+      "source": "signalrank_telegram/bot.py:6852",
       "requirement": "/execution",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::execution_command",
@@ -530050,7 +530280,7 @@
     {
       "id": "SR-COMMAND-30de18cc4ea2bf46",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6596",
+      "source": "signalrank_telegram/bot.py:6597",
       "requirement": "/faq",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::faq_command",
@@ -530064,7 +530294,7 @@
     {
       "id": "SR-COMMAND-59bda3f8ee98128d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6717",
+      "source": "signalrank_telegram/bot.py:6718",
       "requirement": "/feedback",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::feedback_command",
@@ -530078,7 +530308,7 @@
     {
       "id": "SR-COMMAND-dfc3376b8266c66e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6720; signalrank_telegram/bot.py:6732",
+      "source": "signalrank_telegram/bot.py:6721; signalrank_telegram/bot.py:6733",
       "requirement": "/filter",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::filter_command",
@@ -530092,7 +530322,7 @@
     {
       "id": "SR-COMMAND-e9745ed81d0cf9b5",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6914",
+      "source": "signalrank_telegram/bot.py:6916",
       "requirement": "/force_market_scan",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::force_market_scan_command",
@@ -530106,7 +530336,7 @@
     {
       "id": "SR-COMMAND-caa17d0368d18d9d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6795",
+      "source": "signalrank_telegram/bot.py:6796",
       "requirement": "/force_signal",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::dev_force_signal",
@@ -530120,7 +530350,7 @@
     {
       "id": "SR-COMMAND-e86aef11b05e2cd5",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6704",
+      "source": "signalrank_telegram/bot.py:6705",
       "requirement": "/format_debug",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::format_debug_command",
@@ -530134,7 +530364,7 @@
     {
       "id": "SR-COMMAND-ca71d31b6fa5edba",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6806",
+      "source": "signalrank_telegram/bot.py:6808",
       "requirement": "/funnel",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::funnel_command",
@@ -530148,7 +530378,7 @@
     {
       "id": "SR-COMMAND-5d72436256ada538",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6647",
+      "source": "signalrank_telegram/bot.py:6648",
       "requirement": "/gemini",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_command",
@@ -530162,7 +530392,7 @@
     {
       "id": "SR-COMMAND-7da0d82e38de9be4",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6649",
+      "source": "signalrank_telegram/bot.py:6650",
       "requirement": "/gemini_analyze",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_analyze_command",
@@ -530176,7 +530406,7 @@
     {
       "id": "SR-COMMAND-b1ded72e28b9db4d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6650",
+      "source": "signalrank_telegram/bot.py:6651",
       "requirement": "/gemini_audit",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_audit_command",
@@ -530190,7 +530420,7 @@
     {
       "id": "SR-COMMAND-26816e352fb090d1",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6651",
+      "source": "signalrank_telegram/bot.py:6652",
       "requirement": "/gemini_predict",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_predict_command",
@@ -530204,7 +530434,7 @@
     {
       "id": "SR-COMMAND-d0522b9ce2d8ba47",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6648",
+      "source": "signalrank_telegram/bot.py:6649",
       "requirement": "/gemini_review",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::gemini_review_command",
@@ -530218,7 +530448,7 @@
     {
       "id": "SR-COMMAND-106a5842fc5fce6f",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6594",
+      "source": "signalrank_telegram/bot.py:6595",
       "requirement": "/help",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::help_command",
@@ -530232,7 +530462,7 @@
     {
       "id": "SR-COMMAND-259aa8ef98a8b91d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6679",
+      "source": "signalrank_telegram/bot.py:6680",
       "requirement": "/history",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::history_command",
@@ -530246,7 +530476,7 @@
     {
       "id": "SR-COMMAND-5014f9af3a684fdd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6675",
+      "source": "signalrank_telegram/bot.py:6676",
       "requirement": "/invite",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::invite_command",
@@ -530260,7 +530490,7 @@
     {
       "id": "SR-COMMAND-81dd6b775afcccb6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6746",
+      "source": "signalrank_telegram/bot.py:6747",
       "requirement": "/journal",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::journal_command",
@@ -530274,7 +530504,7 @@
     {
       "id": "SR-COMMAND-0157ff8c94d8c93b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6828",
+      "source": "signalrank_telegram/bot.py:6830",
       "requirement": "/kill_switch",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::kill_switch_command",
@@ -530288,7 +530518,7 @@
     {
       "id": "SR-COMMAND-a4ef304ba42a200b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6748",
+      "source": "signalrank_telegram/bot.py:6749",
       "requirement": "/language",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::language_command",
@@ -530302,7 +530532,7 @@
     {
       "id": "SR-COMMAND-6a86dd616a5812d9",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6858",
+      "source": "signalrank_telegram/bot.py:6860",
       "requirement": "/leaderboard",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::leaderboard_command",
@@ -530316,7 +530546,7 @@
     {
       "id": "SR-COMMAND-96d4f63a1dc16eb6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6822",
+      "source": "signalrank_telegram/bot.py:6824",
       "requirement": "/ledger_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ledger_audit_command",
@@ -530330,7 +530560,7 @@
     {
       "id": "SR-COMMAND-314a6b49660562c3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6605",
+      "source": "signalrank_telegram/bot.py:6606",
       "requirement": "/lessons",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::lessons_command",
@@ -530344,7 +530574,7 @@
     {
       "id": "SR-COMMAND-b1b1bdb480c61d07",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6737",
+      "source": "signalrank_telegram/bot.py:6738",
       "requirement": "/link",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::link_command",
@@ -530358,7 +530588,7 @@
     {
       "id": "SR-COMMAND-4b8aa4ce5de357ee",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6686",
+      "source": "signalrank_telegram/bot.py:6687",
       "requirement": "/liveprice",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::liveprice_command",
@@ -530372,7 +530602,7 @@
     {
       "id": "SR-COMMAND-f7193d5de6eaea61",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6736",
+      "source": "signalrank_telegram/bot.py:6737",
       "requirement": "/login_code",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::login_code_command",
@@ -530386,7 +530616,7 @@
     {
       "id": "SR-COMMAND-e4d693d24e646cb7",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6688",
+      "source": "signalrank_telegram/bot.py:6689",
       "requirement": "/market",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::market_command",
@@ -530400,7 +530630,7 @@
     {
       "id": "SR-COMMAND-ceb00a91525da64f",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6639",
+      "source": "signalrank_telegram/bot.py:6640",
       "requirement": "/mission",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mission_command",
@@ -530414,7 +530644,7 @@
     {
       "id": "SR-COMMAND-220903792034ada4",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6826",
+      "source": "signalrank_telegram/bot.py:6828",
       "requirement": "/ml_candidate",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ml_candidate_command",
@@ -530428,7 +530658,7 @@
     {
       "id": "SR-COMMAND-d437f77e16f4299e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6827",
+      "source": "signalrank_telegram/bot.py:6829",
       "requirement": "/ml_candidate_promote",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ml_candidate_promote_command",
@@ -530442,7 +530672,7 @@
     {
       "id": "SR-COMMAND-41598d24f71cb380",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6811",
+      "source": "signalrank_telegram/bot.py:6813",
       "requirement": "/ml_retrain",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ml_retrain_command",
@@ -530456,7 +530686,7 @@
     {
       "id": "SR-COMMAND-2c2bf4dd71318abf",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6809",
+      "source": "signalrank_telegram/bot.py:6811",
       "requirement": "/ml_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::ml_status_command",
@@ -530470,7 +530700,7 @@
     {
       "id": "SR-COMMAND-e642b12901a6ee51",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6683",
+      "source": "signalrank_telegram/bot.py:6684",
       "requirement": "/mode",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mode_command",
@@ -530484,7 +530714,7 @@
     {
       "id": "SR-COMMAND-7cc50a21f4fb6972",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6843",
+      "source": "signalrank_telegram/bot.py:6845",
       "requirement": "/mt5",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mt5_link_command",
@@ -530498,7 +530728,7 @@
     {
       "id": "SR-COMMAND-fa8e940cec5bcf44",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6839",
+      "source": "signalrank_telegram/bot.py:6841",
       "requirement": "/mt5_link",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mt5_link_command",
@@ -530512,7 +530742,7 @@
     {
       "id": "SR-COMMAND-f01d06c7183abe13",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6844",
+      "source": "signalrank_telegram/bot.py:6846",
       "requirement": "/mt5_status",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mt5_status_command",
@@ -530526,7 +530756,7 @@
     {
       "id": "SR-COMMAND-eec7f1dd8727836a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6842",
+      "source": "signalrank_telegram/bot.py:6844",
       "requirement": "/mt5link",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mt5_link_command",
@@ -530540,7 +530770,7 @@
     {
       "id": "SR-COMMAND-4a4794d3d23d5fd6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6603",
+      "source": "signalrank_telegram/bot.py:6604",
       "requirement": "/my_ideas",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::my_ideas_command",
@@ -530554,7 +530784,7 @@
     {
       "id": "SR-COMMAND-c589244f4d5c8e64",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6713",
+      "source": "signalrank_telegram/bot.py:6714",
       "requirement": "/myid",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::myid_command",
@@ -530568,7 +530798,7 @@
     {
       "id": "SR-COMMAND-61f1a9acd27f8b09",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6852",
+      "source": "signalrank_telegram/bot.py:6854",
       "requirement": "/mystats",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::mystats_command",
@@ -530582,7 +530812,7 @@
     {
       "id": "SR-COMMAND-19fba0e995b9794f",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6602",
+      "source": "signalrank_telegram/bot.py:6603",
       "requirement": "/news",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::news_command",
@@ -530596,7 +530826,7 @@
     {
       "id": "SR-COMMAND-03fb92a8151f4d87",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6816",
+      "source": "signalrank_telegram/bot.py:6818",
       "requirement": "/notification_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::notification_audit_command",
@@ -530610,7 +530840,7 @@
     {
       "id": "SR-COMMAND-6cd6f41455d78245",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6716",
+      "source": "signalrank_telegram/bot.py:6717",
       "requirement": "/notify",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::notify_command",
@@ -530624,7 +530854,7 @@
     {
       "id": "SR-COMMAND-27db9f1ced25829c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6708",
+      "source": "signalrank_telegram/bot.py:6709",
       "requirement": "/ohlc_health",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::ohlc_health_command",
@@ -530638,7 +530868,7 @@
     {
       "id": "SR-COMMAND-43e200102776a832",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6735",
+      "source": "signalrank_telegram/bot.py:6736",
       "requirement": "/open_app",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::app_command",
@@ -530652,7 +530882,7 @@
     {
       "id": "SR-COMMAND-29dc7998b3d8103e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6699",
+      "source": "signalrank_telegram/bot.py:6700",
       "requirement": "/ops_health",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::ops_health_command",
@@ -530666,7 +530896,7 @@
     {
       "id": "SR-COMMAND-25a63e52a98f6fda",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6674",
+      "source": "signalrank_telegram/bot.py:6675",
       "requirement": "/outcome",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::outcome_command",
@@ -530680,7 +530910,7 @@
     {
       "id": "SR-COMMAND-4c84304f13f872cd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6814",
+      "source": "signalrank_telegram/bot.py:6816",
       "requirement": "/outcome_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::outcome_audit_command",
@@ -530694,7 +530924,7 @@
     {
       "id": "SR-COMMAND-a44a4bcf1be1ac8d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6813",
+      "source": "signalrank_telegram/bot.py:6815",
       "requirement": "/outcome_rebuild",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::outcome_rebuild_command",
@@ -530708,7 +530938,7 @@
     {
       "id": "SR-COMMAND-1b77082aec18a120",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6798",
+      "source": "signalrank_telegram/bot.py:6799",
       "requirement": "/owner_revenue",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::owner_revenue",
@@ -530722,7 +530952,7 @@
     {
       "id": "SR-COMMAND-6d3cd7ff7c5f0a0c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6712",
+      "source": "signalrank_telegram/bot.py:6713",
       "requirement": "/owner_test_delivery",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::owner_test_delivery_command",
@@ -530736,7 +530966,7 @@
     {
       "id": "SR-COMMAND-628eb93ff2000818",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6797",
+      "source": "signalrank_telegram/bot.py:6798",
       "requirement": "/owner_users",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::owner_users",
@@ -530750,7 +530980,7 @@
     {
       "id": "SR-COMMAND-386d162c55366993",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6621",
+      "source": "signalrank_telegram/bot.py:6622",
       "requirement": "/paper_activity",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_activity_command",
@@ -530764,7 +530994,7 @@
     {
       "id": "SR-COMMAND-4568189f847411ab",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6817",
+      "source": "signalrank_telegram/bot.py:6819",
       "requirement": "/paper_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::paper_audit_command",
@@ -530778,7 +531008,7 @@
     {
       "id": "SR-COMMAND-5d4609cd90b30551",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6613",
+      "source": "signalrank_telegram/bot.py:6614",
       "requirement": "/paper_balance",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_balance_command",
@@ -530792,7 +531022,7 @@
     {
       "id": "SR-COMMAND-2c26049bc959582c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6617",
+      "source": "signalrank_telegram/bot.py:6618",
       "requirement": "/paper_close_all",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_close_all_command",
@@ -530806,7 +531036,7 @@
     {
       "id": "SR-COMMAND-85fffc25b36601f8",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6616",
+      "source": "signalrank_telegram/bot.py:6617",
       "requirement": "/paper_history",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_history_command",
@@ -530820,7 +531050,7 @@
     {
       "id": "SR-COMMAND-96198faa2db1d205",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6615",
+      "source": "signalrank_telegram/bot.py:6616",
       "requirement": "/paper_performance",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_performance_command",
@@ -530834,7 +531064,7 @@
     {
       "id": "SR-COMMAND-982742923d2929ae",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6614",
+      "source": "signalrank_telegram/bot.py:6615",
       "requirement": "/paper_positions",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_positions_command",
@@ -530848,7 +531078,7 @@
     {
       "id": "SR-COMMAND-57b89a40dbc9402c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6618",
+      "source": "signalrank_telegram/bot.py:6619",
       "requirement": "/paper_reset",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_reset_command",
@@ -530862,7 +531092,7 @@
     {
       "id": "SR-COMMAND-f5a6bea629f21fd3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6623",
+      "source": "signalrank_telegram/bot.py:6624",
       "requirement": "/paper_retry",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_retry_command",
@@ -530876,7 +531106,7 @@
     {
       "id": "SR-COMMAND-01d7cb64a951214e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6619",
+      "source": "signalrank_telegram/bot.py:6620",
       "requirement": "/paper_settings",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_settings_command",
@@ -530890,7 +531120,7 @@
     {
       "id": "SR-COMMAND-e6c734eb86adac7e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6622",
+      "source": "signalrank_telegram/bot.py:6623",
       "requirement": "/paper_skips",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_skips_command",
@@ -530904,7 +531134,7 @@
     {
       "id": "SR-COMMAND-b6718999fe388934",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6620",
+      "source": "signalrank_telegram/bot.py:6621",
       "requirement": "/paper_status",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::paper_status_command",
@@ -530918,7 +531148,7 @@
     {
       "id": "SR-COMMAND-2f7f30caf1306cfc",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6627",
+      "source": "signalrank_telegram/bot.py:6628",
       "requirement": "/payment_help",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::payment_help_command",
@@ -530932,7 +531162,7 @@
     {
       "id": "SR-COMMAND-25876e364032b85e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6823",
+      "source": "signalrank_telegram/bot.py:6825",
       "requirement": "/payment_reconcile",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::payment_reconcile_command",
@@ -530946,7 +531176,7 @@
     {
       "id": "SR-COMMAND-4a1898716ef67796",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6636",
+      "source": "signalrank_telegram/bot.py:6637",
       "requirement": "/performance",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::performance_command",
@@ -530960,7 +531190,7 @@
     {
       "id": "SR-COMMAND-d806cbbdc21e6063",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6812",
+      "source": "signalrank_telegram/bot.py:6814",
       "requirement": "/performance_audit",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::performance_audit_command",
@@ -530974,7 +531204,7 @@
     {
       "id": "SR-COMMAND-e6a19e289522bbf1",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6803",
+      "source": "signalrank_telegram/bot.py:6804",
       "requirement": "/performance_rebuild",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::performance_rebuild_command",
@@ -530988,7 +531218,7 @@
     {
       "id": "SR-COMMAND-e9c0c25555476607",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6634",
+      "source": "signalrank_telegram/bot.py:6635",
       "requirement": "/performance_truth",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::performance_truth_command",
@@ -531002,7 +531232,7 @@
     {
       "id": "SR-COMMAND-823412d1eacb6795",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6695",
+      "source": "signalrank_telegram/bot.py:6696",
       "requirement": "/policy",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::policy_command",
@@ -531016,7 +531246,7 @@
     {
       "id": "SR-COMMAND-0e6a8e0b849ed9b0",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6687",
+      "source": "signalrank_telegram/bot.py:6688",
       "requirement": "/portfolio",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::portfolio_command",
@@ -531030,7 +531260,7 @@
     {
       "id": "SR-COMMAND-1e2ea6d9b72e685b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6669",
+      "source": "signalrank_telegram/bot.py:6670",
       "requirement": "/pricing",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::pricing_command",
@@ -531044,7 +531274,7 @@
     {
       "id": "SR-COMMAND-a4cc6bc01a927e2a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6741",
+      "source": "signalrank_telegram/bot.py:6742",
       "requirement": "/privacy",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::privacy_command",
@@ -531058,7 +531288,7 @@
     {
       "id": "SR-COMMAND-1900eab6c028483d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6637",
+      "source": "signalrank_telegram/bot.py:6638",
       "requirement": "/profile",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::profile_command",
@@ -531072,7 +531302,7 @@
     {
       "id": "SR-COMMAND-ee5be367a746e2de",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6638",
+      "source": "signalrank_telegram/bot.py:6639",
       "requirement": "/profile_debug",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::profile_debug_command",
@@ -531086,7 +531316,7 @@
     {
       "id": "SR-COMMAND-c1cda26362828b69",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6672",
+      "source": "signalrank_telegram/bot.py:6673",
       "requirement": "/proof",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::proof_command",
@@ -531100,7 +531330,7 @@
     {
       "id": "SR-COMMAND-3367a377767d4f2e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6635",
+      "source": "signalrank_telegram/bot.py:6636",
       "requirement": "/provider_health",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::provider_health_command",
@@ -531114,7 +531344,7 @@
     {
       "id": "SR-COMMAND-0a0f5ec14769f489",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6800",
+      "source": "signalrank_telegram/bot.py:6801",
       "requirement": "/provider_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::provider_status_command",
@@ -531128,7 +531358,7 @@
     {
       "id": "SR-COMMAND-356713038dc18dd8",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6609",
+      "source": "signalrank_telegram/bot.py:6610",
       "requirement": "/public_test_status",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::public_test_status_command",
@@ -531142,7 +531372,7 @@
     {
       "id": "SR-COMMAND-ac530dee51550f36",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6801",
+      "source": "signalrank_telegram/bot.py:6802",
       "requirement": "/qa_report",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::qa_report_command",
@@ -531156,7 +531386,7 @@
     {
       "id": "SR-COMMAND-acef2c15bcd349db",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6640",
+      "source": "signalrank_telegram/bot.py:6641",
       "requirement": "/quality",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::quality_command",
@@ -531170,7 +531400,7 @@
     {
       "id": "SR-COMMAND-1a6c7ae6cdebebcb",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6819",
+      "source": "signalrank_telegram/bot.py:6821",
       "requirement": "/queue_replay",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::queue_replay_command",
@@ -531184,7 +531414,7 @@
     {
       "id": "SR-COMMAND-20c7a4cba0d3bbf1",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6818",
+      "source": "signalrank_telegram/bot.py:6820",
       "requirement": "/queue_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::queue_status_command",
@@ -531198,7 +531428,7 @@
     {
       "id": "SR-COMMAND-a3a6e0df57e9e3ae",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6697",
+      "source": "signalrank_telegram/bot.py:6698",
       "requirement": "/recap",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::recap_command",
@@ -531212,7 +531442,7 @@
     {
       "id": "SR-COMMAND-6f32860910ca0fb2",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6624",
+      "source": "signalrank_telegram/bot.py:6625",
       "requirement": "/receipt",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::receipt_command",
@@ -531226,7 +531456,7 @@
     {
       "id": "SR-COMMAND-3619a1d05b1fe41a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6625",
+      "source": "signalrank_telegram/bot.py:6626",
       "requirement": "/receipts",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::receipts_command",
@@ -531240,7 +531470,7 @@
     {
       "id": "SR-COMMAND-44574c4ba2ea74ad",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6853",
+      "source": "signalrank_telegram/bot.py:6855",
       "requirement": "/referral",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::referral_command",
@@ -531254,7 +531484,7 @@
     {
       "id": "SR-COMMAND-e08d9861f3f67a6a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6753",
+      "source": "signalrank_telegram/bot.py:6754",
       "requirement": "/referral_leaderboard",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::referral_leaderboard_command",
@@ -531268,7 +531498,7 @@
     {
       "id": "SR-COMMAND-e3eb08bdc038d5cd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6754",
+      "source": "signalrank_telegram/bot.py:6755",
       "requirement": "/referral_rewards",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::referral_rewards_command",
@@ -531282,7 +531512,7 @@
     {
       "id": "SR-COMMAND-ca4182a66a950113",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6628",
+      "source": "signalrank_telegram/bot.py:6629",
       "requirement": "/refund_request",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::refund_request_command",
@@ -531296,7 +531526,7 @@
     {
       "id": "SR-COMMAND-4fdc1db8ceef1064",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6696",
+      "source": "signalrank_telegram/bot.py:6697",
       "requirement": "/refunds",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::policy_command",
@@ -531310,7 +531540,7 @@
     {
       "id": "SR-COMMAND-f028de5e2094f439",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6610",
+      "source": "signalrank_telegram/bot.py:6611",
       "requirement": "/release_guard",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::release_guard_command",
@@ -531324,7 +531554,7 @@
     {
       "id": "SR-COMMAND-ba141cc7f26d26e5",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6825",
+      "source": "signalrank_telegram/bot.py:6827",
       "requirement": "/release_status",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::release_status_command",
@@ -531338,7 +531568,7 @@
     {
       "id": "SR-COMMAND-845e91831319e89c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6693",
+      "source": "signalrank_telegram/bot.py:6694",
       "requirement": "/report",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::report_command",
@@ -531352,7 +531582,7 @@
     {
       "id": "SR-COMMAND-ff669150bd5ca4e7",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6626",
+      "source": "signalrank_telegram/bot.py:6627",
       "requirement": "/report_issue",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::report_issue_command",
@@ -531366,7 +531596,7 @@
     {
       "id": "SR-COMMAND-7f26104f77a7ce47",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6752",
+      "source": "signalrank_telegram/bot.py:6753",
       "requirement": "/reports",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::reports_command",
@@ -531380,7 +531610,7 @@
     {
       "id": "SR-COMMAND-66f62d1807d3821a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6778",
+      "source": "signalrank_telegram/bot.py:6779",
       "requirement": "/research",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::research_command",
@@ -531394,7 +531624,7 @@
     {
       "id": "SR-COMMAND-2c6ef0f0d0e4cc6e",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6681",
+      "source": "signalrank_telegram/bot.py:6682",
       "requirement": "/risk",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::risk_command",
@@ -531408,7 +531638,7 @@
     {
       "id": "SR-COMMAND-5d2d3ceb7abe5523",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6739",
+      "source": "signalrank_telegram/bot.py:6740",
       "requirement": "/security",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::security_command",
@@ -531422,7 +531652,7 @@
     {
       "id": "SR-COMMAND-60578b9bd31fdfee",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6698",
+      "source": "signalrank_telegram/bot.py:6699",
       "requirement": "/selfcheck",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::selfcheck_command",
@@ -531436,7 +531666,7 @@
     {
       "id": "SR-COMMAND-016b7459f11d5cd3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6846",
+      "source": "signalrank_telegram/bot.py:6848",
       "requirement": "/setlot",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::setlot_command",
@@ -531450,7 +531680,7 @@
     {
       "id": "SR-COMMAND-d5388a5d5c1e6262",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6847",
+      "source": "signalrank_telegram/bot.py:6849",
       "requirement": "/setrisk",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::setrisk_command",
@@ -531464,7 +531694,7 @@
     {
       "id": "SR-COMMAND-cde0fb0dec1400c5",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6751",
+      "source": "signalrank_telegram/bot.py:6752",
       "requirement": "/settings",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::settings_command",
@@ -531478,7 +531708,7 @@
     {
       "id": "SR-COMMAND-34d001ae737a032b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6848",
+      "source": "signalrank_telegram/bot.py:6850",
       "requirement": "/setwebhook",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::setwebhook_command",
@@ -531492,7 +531722,7 @@
     {
       "id": "SR-COMMAND-cf522e9119ac8b80",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6643",
+      "source": "signalrank_telegram/bot.py:6644",
       "requirement": "/shadow_report",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::performance_truth_command",
@@ -531506,7 +531736,7 @@
     {
       "id": "SR-COMMAND-d041924c15885af6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6673",
+      "source": "signalrank_telegram/bot.py:6674",
       "requirement": "/signal",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::signal_command",
@@ -531520,7 +531750,7 @@
     {
       "id": "SR-COMMAND-256b01e7c31eb723",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6703",
+      "source": "signalrank_telegram/bot.py:6704",
       "requirement": "/signal_debug",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::signal_debug_command",
@@ -531534,7 +531764,7 @@
     {
       "id": "SR-COMMAND-1330a96e0a3060bf",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6641",
+      "source": "signalrank_telegram/bot.py:6642",
       "requirement": "/signal_quality",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::quality_command",
@@ -531548,7 +531778,7 @@
     {
       "id": "SR-COMMAND-c1d2c1df9eabd696",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6671",
+      "source": "signalrank_telegram/bot.py:6672",
       "requirement": "/signals",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::signals_command",
@@ -531562,7 +531792,7 @@
     {
       "id": "SR-COMMAND-b9efe3955cb8a70c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6680",
+      "source": "signalrank_telegram/bot.py:6681",
       "requirement": "/simulate",
       "current_implementation": "Registered command; minimum tier VIP; role VIP",
       "responsible_component": "signalrank_telegram::simulate_command",
@@ -531576,7 +531806,7 @@
     {
       "id": "SR-COMMAND-ccdcbe846f3da4eb",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6601",
+      "source": "signalrank_telegram/bot.py:6602",
       "requirement": "/size",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::size_command",
@@ -531590,7 +531820,7 @@
     {
       "id": "SR-COMMAND-d879e26361224d84",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6804",
+      "source": "signalrank_telegram/bot.py:6805",
       "requirement": "/stale_tick_relabel",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::stale_tick_relabel_command",
@@ -531604,7 +531834,7 @@
     {
       "id": "SR-COMMAND-cced28c6dc3f99c2",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6592",
+      "source": "signalrank_telegram/bot.py:6593",
       "requirement": "/start",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::start_command",
@@ -531618,7 +531848,7 @@
     {
       "id": "SR-COMMAND-4b5af442229cf356",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6678",
+      "source": "signalrank_telegram/bot.py:6679",
       "requirement": "/stats",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::stats_command",
@@ -531632,7 +531862,7 @@
     {
       "id": "SR-COMMAND-073c1634c496cdb6",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6593",
+      "source": "signalrank_telegram/bot.py:6594",
       "requirement": "/status",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::status_command",
@@ -531646,7 +531876,7 @@
     {
       "id": "SR-COMMAND-a88ef2bb33946f2d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6644",
+      "source": "signalrank_telegram/bot.py:6645",
       "requirement": "/strategy_leaderboard",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::admin_top_strategies_command",
@@ -531660,7 +531890,7 @@
     {
       "id": "SR-COMMAND-a18603086e5bdf9d",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6608",
+      "source": "signalrank_telegram/bot.py:6609",
       "requirement": "/support",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::support_command",
@@ -531674,7 +531904,7 @@
     {
       "id": "SR-COMMAND-bbc5e661e106c6dc",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6700",
+      "source": "signalrank_telegram/bot.py:6701",
       "requirement": "/system",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::system_command",
@@ -531688,7 +531918,7 @@
     {
       "id": "SR-COMMAND-82e770253d869a48",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6824",
+      "source": "signalrank_telegram/bot.py:6826",
       "requirement": "/system_health",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::system_health_command",
@@ -531702,7 +531932,7 @@
     {
       "id": "SR-COMMAND-bc2b069ed7cb7ea3",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6630",
+      "source": "signalrank_telegram/bot.py:6631",
       "requirement": "/tester_feedback",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::tester_feedback_command",
@@ -531716,7 +531946,7 @@
     {
       "id": "SR-COMMAND-db5c59b93f6cd5ed",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6851",
+      "source": "signalrank_telegram/bot.py:6853",
       "requirement": "/tiers",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::tiers_command",
@@ -531730,7 +531960,7 @@
     {
       "id": "SR-COMMAND-3962edee9c25c9b9",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6749",
+      "source": "signalrank_telegram/bot.py:6750",
       "requirement": "/timezone",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::timezone_command",
@@ -531744,7 +531974,7 @@
     {
       "id": "SR-COMMAND-6b30f7217856f672",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6597",
+      "source": "signalrank_telegram/bot.py:6598",
       "requirement": "/track_record",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::track_record_command",
@@ -531758,7 +531988,7 @@
     {
       "id": "SR-COMMAND-8e59765c8e5c25ae",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6750",
+      "source": "signalrank_telegram/bot.py:6751",
       "requirement": "/travelmode",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::travelmode_command",
@@ -531772,7 +532002,7 @@
     {
       "id": "SR-COMMAND-787600ebe6d6c75b",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6791",
+      "source": "signalrank_telegram/bot.py:6792",
       "requirement": "/unlock",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::unlock",
@@ -531786,7 +532016,7 @@
     {
       "id": "SR-COMMAND-7fef9479c8bc5a3c",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6670",
+      "source": "signalrank_telegram/bot.py:6671",
       "requirement": "/upgrade",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::upgrade_command",
@@ -531800,7 +532030,7 @@
     {
       "id": "SR-COMMAND-b303471d0dbadee2",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6808",
+      "source": "signalrank_telegram/bot.py:6810",
       "requirement": "/verify_email_campaign",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::verify_email_campaign_command",
@@ -531814,7 +532044,7 @@
     {
       "id": "SR-COMMAND-272eb95449c9d2a8",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6845",
+      "source": "signalrank_telegram/bot.py:6847",
       "requirement": "/verifybroker",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::verifybroker_command",
@@ -531828,7 +532058,7 @@
     {
       "id": "SR-COMMAND-5ca4f3850ccc331a",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6830",
+      "source": "signalrank_telegram/bot.py:6832",
       "requirement": "/version",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::version_command",
@@ -531842,7 +532072,7 @@
     {
       "id": "SR-COMMAND-89b318f8766fe1c2",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6745",
+      "source": "signalrank_telegram/bot.py:6746",
       "requirement": "/watchlist",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::watchlist_command",
@@ -531856,7 +532086,7 @@
     {
       "id": "SR-COMMAND-2be23c585f15e5fd",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6606",
+      "source": "signalrank_telegram/bot.py:6607",
       "requirement": "/why",
       "current_implementation": "Registered command; minimum tier FREE; role FREE",
       "responsible_component": "signalrank_telegram::why_command",
@@ -531870,7 +532100,7 @@
     {
       "id": "SR-COMMAND-1639954687d6df18",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6706",
+      "source": "signalrank_telegram/bot.py:6707",
       "requirement": "/why_no_signal",
       "current_implementation": "Registered command; minimum tier ADMIN; role ADMIN",
       "responsible_component": "signalrank_telegram::why_no_signal_command",
@@ -531884,7 +532114,7 @@
     {
       "id": "SR-COMMAND-3f362491bdfa8dec",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6807",
+      "source": "signalrank_telegram/bot.py:6809",
       "requirement": "/why_no_signals",
       "current_implementation": "Registered command; minimum tier OWNER; role OWNER",
       "responsible_component": "signalrank_telegram::funnel_command",
@@ -531898,7 +532128,7 @@
     {
       "id": "SR-COMMAND-a63e0590cec9e466",
       "kind": "COMMAND",
-      "source": "signalrank_telegram/bot.py:6642",
+      "source": "signalrank_telegram/bot.py:6643",
       "requirement": "/winrate",
       "current_implementation": "Registered command; minimum tier PREMIUM; role PREMIUM",
       "responsible_component": "signalrank_telegram::performance_command",
@@ -531978,7 +532208,7 @@
     {
       "id": "SR-CALLBACK-19e83e418cf475e9",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7576",
+      "source": "signalrank_telegram/bot.py:7578",
       "requirement": "^broker_pick_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_broker_account_trade_callback",
@@ -531993,7 +532223,7 @@
         "pattern": "^broker_pick_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7576",
+        "source": "signalrank_telegram/bot.py:7578",
         "status": "IMPLEMENTED"
       }
     },
@@ -532044,7 +532274,7 @@
     {
       "id": "SR-CALLBACK-5edc62e9fc9cffcb",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7801",
+      "source": "signalrank_telegram/bot.py:7803",
       "requirement": "^check_outcome_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_check_outcome_callback",
@@ -532059,7 +532289,7 @@
         "pattern": "^check_outcome_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7801",
+        "source": "signalrank_telegram/bot.py:7803",
         "status": "IMPLEMENTED"
       }
     },
@@ -532154,7 +532384,7 @@
     {
       "id": "SR-CALLBACK-85708ed41242f5d5",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7272",
+      "source": "signalrank_telegram/bot.py:7274",
       "requirement": "^monitor_signal_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_signal_monitor_callback",
@@ -532169,7 +532399,7 @@
         "pattern": "^monitor_signal_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7272",
+        "source": "signalrank_telegram/bot.py:7274",
         "status": "IMPLEMENTED"
       }
     },
@@ -532264,7 +532494,7 @@
     {
       "id": "SR-CALLBACK-0436d73e22def408",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7464",
+      "source": "signalrank_telegram/bot.py:7466",
       "requirement": "^mt5_trade_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_mt5_trade_callback",
@@ -532279,7 +532509,7 @@
         "pattern": "^mt5_trade_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7464",
+        "source": "signalrank_telegram/bot.py:7466",
         "status": "IMPLEMENTED"
       }
     },
@@ -532330,7 +532560,7 @@
     {
       "id": "SR-CALLBACK-481a8512b765abd6",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7632",
+      "source": "signalrank_telegram/bot.py:7634",
       "requirement": "^open_signal_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_open_signal_callback",
@@ -532345,7 +532575,7 @@
         "pattern": "^open_signal_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7632",
+        "source": "signalrank_telegram/bot.py:7634",
         "status": "IMPLEMENTED"
       }
     },
@@ -532374,7 +532604,7 @@
     {
       "id": "SR-CALLBACK-4d797f2234aa33f2",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7271",
+      "source": "signalrank_telegram/bot.py:7273",
       "requirement": "^sigmon_(?:continue|stop)_[12]_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_signal_monitoring_action_callback",
@@ -532389,7 +532619,7 @@
         "pattern": "^sigmon_(?:continue|stop)_[12]_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7271",
+        "source": "signalrank_telegram/bot.py:7273",
         "status": "IMPLEMENTED"
       }
     },
@@ -532418,7 +532648,7 @@
     {
       "id": "SR-CALLBACK-72e0760528d8f1a5",
       "kind": "CALLBACK",
-      "source": "signalrank_telegram/bot.py:7010",
+      "source": "signalrank_telegram/bot.py:7012",
       "requirement": "^signal_reaction_",
       "current_implementation": "Registered callback pattern; untrusted payload requires ownership and role validation.",
       "responsible_component": "_signal_reaction_callback",
@@ -532433,7 +532663,7 @@
         "pattern": "^signal_reaction_",
         "payload_trust": "untrusted",
         "route_class": "specific_before_catchall",
-        "source": "signalrank_telegram/bot.py:7010",
+        "source": "signalrank_telegram/bot.py:7012",
         "status": "IMPLEMENTED"
       }
     },

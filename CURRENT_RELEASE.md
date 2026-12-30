@@ -138,6 +138,8 @@ The current release candidate also includes:
 - ML evidence (30 Dec, owner request to fix overfitting and the other bottlenecks): the strategy track record no longer sees unfinished trades; challengers are judged per trade on separate windows with a day-clustered lower bound above zero, and need at least 3 effective days of forward proof; wins and losses weigh the same in training and public-history rows cannot outweigh the bot's own; the drift baseline uses own rows. Every promotion check is as strict as before or stricter. Details: docs/ML_BOTTLENECK_CONTROLS.md.
 - Model inputs, repeated setups, live probability correction, Monthly Trend Hold (shadow first) and a
   random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md
+- `/edge` (owner): each setup over years of history next to its last 60 days; trading cost in R on signal cards;
+  replay of the 60-day filter: docs/research/EVIDENCE_FILTER_REPLAY_20261230.md
 - setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.
 
 ### 27 Dec 2026: Claude is the AI backend (no schema change)

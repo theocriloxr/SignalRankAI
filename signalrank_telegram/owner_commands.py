@@ -1427,6 +1427,20 @@ async def funnel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.message.reply_text(text[start:start + 3900])
 
 
+async def edge_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Owner-only: the setups' record over years of history next to the last 60 days (services/edge_report.py)."""
+    if update.effective_user is None or update.message is None:
+        return
+    if not await _is_strict_owner(int(update.effective_user.id)):
+        await update.message.reply_text("⛔ Strict owner access required.")
+        return
+    from services.edge_report import load_report
+
+    text = await load_report()
+    for start in range(0, len(text), 3900):
+        await update.message.reply_text(text[start:start + 3900])
+
+
 async def ml_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Owner-only: the ML model's lifecycle (9 Nov 2026; the stale-model alert points here)."""
     if update.effective_user is None or update.message is None:

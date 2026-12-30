@@ -139,6 +139,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("delivery_latency", "Where signal delivery time goes, by class and timeframe", "OWNER", "Owner"),
     CommandSpec("funnel", "Why signals are or are not sent, per market, and how refused setups turned out", "OWNER", "Owner"),
     CommandSpec("verify_email_campaign", "Ask unverified users to verify their email (send to confirm)", "OWNER", "Owner"),
+    CommandSpec("edge", "How each setup did over years of history, next to its last 60 days", "OWNER", "Owner"),
     CommandSpec("ml_status", "ML model age, last training run and why it was not replaced", "OWNER", "Owner"),
     CommandSpec("ml_retrain", "Start an ML training run now (same gates)", "OWNER", "Owner"),
     CommandSpec("performance_audit", "Audit performance projection integrity", "OWNER", "Owner"),
@@ -177,6 +178,7 @@ MENU_LIMIT = 100
 # menu. Without this, an owner's menu (123 commands) was cut in catalogue order and lost the
 # owner's own controls (kill_switch, system_health, queue_status, ...). /help still lists all.
 OPERATOR_MENU_OMIT = frozenset({
+    "mt5_status",  # /edge took its place (30 Dec 2026); it still works when typed
     "start", "about", "app", "login_code", "link", "security", "privacy", "pricing", "upgrade", "tiers",
     "invite", "referral_leaderboard", "referral_rewards", "referral", "faq", "disclaimer", "language",
     "cancel", "paper_reset", "paper_close_all", "profile", "connect_broker", "mt5_link", "setlot", "early",
