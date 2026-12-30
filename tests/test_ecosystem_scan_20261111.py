@@ -365,7 +365,7 @@ def test_alt_data_is_point_in_time_and_maps_assets(monkeypatch):
     assert alt_data.cot_value("EURJPY", 12 * day) == 0.40
     assert alt_data.cot_value("XAUUSD", 12 * day) == 0.50
     assert alt_data.cot_value("SOLUSDT", 12 * day) == 0.0
-    monkeypatch.setattr(alt_data, "refresh", lambda force=False: {})
+    monkeypatch.setattr(alt_data, "refresh", lambda force=False, **_: {})
     frame = pd.DataFrame({"asset": ["EURUSD", "BTCUSDT"],
                           "created_at": [pd.Timestamp(10.5 * day, unit="s"), pd.Timestamp(11.5 * day, unit="s")]})
     alt_data.fill_frame(frame)

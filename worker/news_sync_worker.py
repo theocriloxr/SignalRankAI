@@ -298,7 +298,10 @@ async def start_news_sync_worker():
 
     # Initial sync on startup
     logger.info("[news_sync] Running initial sync...")
-    await sync_economic_events_to_db()
+    try:
+        await sync_economic_events_to_db()
+    except Exception as e:  # analytics restarts the whole service when one of its tasks dies
+        logger.error("[news_sync] Initial sync error: %s", type(e).__name__)
 
     # Periodic sync
     while True:

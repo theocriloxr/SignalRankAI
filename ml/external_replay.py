@@ -230,7 +230,26 @@ def replay_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, frames: Mapp
                 "label_end_at": (known.tz_convert(None) if known.tzinfo else known).to_pydatetime(),
                 "target": 1 if barrier == "upper" else 0,
             })
-    return _balanced_newest(rows, max_rows)
+    picked = _balanced_newest(rows, max_rows)
+    _set_btc_correlation(picked, frames.get("1d"))
+    return picked
+
+
+def _set_btc_correlation(rows: list[dict[str, Any]], daily: pd.DataFrame | None) -> None:
+    """30-day correlation with Bitcoin known at each row's time, as live scoring computes it."""
+    if not rows or daily is None or daily.empty:
+        return
+    import bisect
+
+    from ml.alt_data import btc_correlation_points
+
+    stamps = pd.to_datetime(daily.index, utc=True)
+    closes = {int(ts.timestamp() // 86400): float(c) for ts, c in zip(stamps, daily["close"]) if float(c) > 0}
+    points = btc_correlation_points(closes)
+    times = [p[0] for p in points]
+    for row in rows:
+        at = bisect.bisect_right(times, pd.Timestamp(row["created_at"], tz="UTC").timestamp()) - 1
+        row["btc_corr"] = points[at][1] if at >= 0 else 0.0
 
 
 def _balanced_newest(rows: list[dict[str, Any]], max_rows: int) -> list[dict[str, Any]]:
@@ -378,6 +397,10 @@ def build_rows(pairs: Iterable[tuple[str, str]], *, before: pd.Timestamp | None,
     client = client or httpx.Client(timeout=20.0, headers={"User-Agent": "signalrank-research/1.0"})
     rows: list[dict[str, Any]] = []
     history: dict[str, dict[str, pd.DataFrame]] = {}
+    if owns:
+        from ml import alt_data
+
+        alt_data._attempt("btc_close", alt_data._load_btc)
     try:
         for asset, tf in pairs:
             if deadline is not None and time.monotonic() > deadline:

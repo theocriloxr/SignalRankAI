@@ -536,6 +536,16 @@ async def is_no_trade_zone(
     return False
 
 
+async def high_impact_usd_times() -> list[float]:
+    """Epoch seconds of the known high-impact USD releases."""
+    out = []
+    for event in await fetch_economic_events():
+        when = event.get("event_time")
+        if event.get("currency") == "USD" and event.get("impact") == "high" and isinstance(when, datetime):
+            out.append((when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp())
+    return out
+
+
 async def get_macro_news_context(now: Optional[datetime] = None) -> dict[str, object]:
     """Return macro-news timing features for ML and gating.
 

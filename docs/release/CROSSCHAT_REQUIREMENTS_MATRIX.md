@@ -4,7 +4,7 @@ NO-GO. Source ingestion is not implementation or verification.
 
 Private source wording is deliberately omitted. Use each source anchor/hash with the local bundle; repository details remain in requirements.json.
 
-Rows: 27137. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27124.
+Rows: 27144. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27131.
 
 | Requirement | Source anchor | Status |
 | --- | --- | --- |
@@ -16591,14 +16591,14 @@ Rows: 27137. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-01e1f25f8477e64a | CURRENT_RELEASE.md:95  | INCOMPLETE |
 | SR-SOURCE-c06cfda203b745d9 | CURRENT_RELEASE.md:123  | INCOMPLETE |
 | SR-SOURCE-f09783e045c851bd | CURRENT_RELEASE.md:131  | INCOMPLETE |
-| SR-SOURCE-4d147c1ce16a114c | CURRENT_RELEASE.md:141  | INCOMPLETE |
-| SR-SOURCE-9e795d7771610261 | CURRENT_RELEASE.md:147  | INCOMPLETE |
-| SR-SOURCE-f04d68ad22b8011b | CURRENT_RELEASE.md:153  | INCOMPLETE |
-| SR-SOURCE-d0759ca3c3f89cfa | CURRENT_RELEASE.md:159  | INCOMPLETE |
-| SR-SOURCE-c9eb3de176cadc43 | CURRENT_RELEASE.md:168  | INCOMPLETE |
-| SR-SOURCE-33f4ca4e7a21be2d | CURRENT_RELEASE.md:175  | INCOMPLETE |
-| SR-SOURCE-008abda9af726124 | CURRENT_RELEASE.md:182  | INCOMPLETE |
-| SR-SOURCE-15f17d4304008316 | CURRENT_RELEASE.md:193  | INCOMPLETE |
+| SR-SOURCE-56bf8634613e205b | CURRENT_RELEASE.md:143  | INCOMPLETE |
+| SR-SOURCE-36d9159269483039 | CURRENT_RELEASE.md:149  | INCOMPLETE |
+| SR-SOURCE-e0f7f0d88ec5efe6 | CURRENT_RELEASE.md:155  | INCOMPLETE |
+| SR-SOURCE-a421d01801e5366d | CURRENT_RELEASE.md:161  | INCOMPLETE |
+| SR-SOURCE-6d3e71bf570c4602 | CURRENT_RELEASE.md:170  | INCOMPLETE |
+| SR-SOURCE-6f588959a6ce8002 | CURRENT_RELEASE.md:177  | INCOMPLETE |
+| SR-SOURCE-7777ba7c43499a95 | CURRENT_RELEASE.md:184  | INCOMPLETE |
+| SR-SOURCE-0d8f4138d389011c | CURRENT_RELEASE.md:195  | INCOMPLETE |
 | SR-SOURCE-3af3cf23c65406aa | DEPLOYMENT_FINAL_R4_VALIDATION.md:1  | INCOMPLETE |
 | SR-SOURCE-7ecfeca3c40af866 | DEPLOYMENT_FINAL_R4_VALIDATION.md:6  | INCOMPLETE |
 | SR-SOURCE-2e2f8302f41afe90 | DEPLOYMENT_FINAL_R4_VALIDATION.md:13  | INCOMPLETE |
@@ -19966,6 +19966,7 @@ Rows: 27137. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-e269c68ffb369467 | docs/ML_BOTTLENECK_CONTROLS.md:68  | INCOMPLETE |
 | SR-SOURCE-521e7e8177124b1d | docs/ML_BOTTLENECK_CONTROLS.md:80  | INCOMPLETE |
 | SR-SOURCE-864cea2c0617b223 | docs/ML_BOTTLENECK_CONTROLS.md:93  | INCOMPLETE |
+| SR-SOURCE-0cfc8091536d917e | docs/ML_BOTTLENECK_CONTROLS.md:107  | INCOMPLETE |
 | SR-SOURCE-f03d5e63670223db | docs/MOBILE_BUILD.md:1  | INCOMPLETE |
 | SR-SOURCE-2199fd690f1b6ab6 | docs/MOBILE_BUILD.md:5  | INCOMPLETE |
 | SR-SOURCE-41b158287416b39f | docs/MOBILE_BUILD.md:16  | INCOMPLETE |
@@ -21454,6 +21455,11 @@ Rows: 27137. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-4e5df1c7e1ae43e9 | docs/research/GATE_OUTCOMES_20261225.md:21  | INCOMPLETE |
 | SR-SOURCE-a1aeecaa5322ebc3 | docs/research/GATE_OUTCOMES_20261225.md:40  | INCOMPLETE |
 | SR-SOURCE-62a33fe822405d6b | docs/research/GATE_OUTCOMES_20261225.md:55  | INCOMPLETE |
+| SR-SOURCE-a0c4a173a8cb278d | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:1  | INCOMPLETE |
+| SR-SOURCE-6040f1df54cb1b14 | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:3  | INCOMPLETE |
+| SR-SOURCE-49e9708de05379de | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:40  | INCOMPLETE |
+| SR-SOURCE-fa75cd29372b4794 | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:56  | INCOMPLETE |
+| SR-SOURCE-cc4c2be83e4e08dd | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:69  | INCOMPLETE |
 | SR-SOURCE-ae2149b47c07f4bf | docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md:1  | INCOMPLETE |
 | SR-SOURCE-66f3fbb885c961ca | docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md:3  | INCOMPLETE |
 | SR-SOURCE-d027557054d95d2f | docs/runbooks/ADAPTIVE_STRATEGY_OPERATIONS_v1.1.0.md:5  | INCOMPLETE |
@@ -27098,16 +27104,17 @@ Rows: 27137. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-STRATEGY_CALLABLE-8c891edbbc4e322b | strategies/structure.py:47  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-74db66e20628be81 | strategies/structure.py:83  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-b08347474851a028 | strategies/structure.py:119  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-97c428a51474856a | strategies/structure_setups.py:69  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-f1e12da41341c813 | strategies/structure_setups.py:149  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-e9f0a8b161356de5 | strategies/structure_setups.py:200  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-b3392d4b4e68931b | strategies/structure_setups.py:258  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-6bedeccaf2246a79 | strategies/structure_setups.py:304  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-c2c8d95c3f6f2f25 | strategies/structure_setups.py:374  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-c25010d1fa5d7cc4 | strategies/structure_setups.py:409  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-051a95c7d0918055 | strategies/structure_setups.py:450  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-6159cdc3e696522e | strategies/structure_setups.py:492  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-6c2e9c098f5a4f85 | strategies/structure_setups.py:584  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-97c428a51474856a | strategies/structure_setups.py:76  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-f1e12da41341c813 | strategies/structure_setups.py:156  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-e9f0a8b161356de5 | strategies/structure_setups.py:207  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-b3392d4b4e68931b | strategies/structure_setups.py:265  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-6bedeccaf2246a79 | strategies/structure_setups.py:311  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-c2c8d95c3f6f2f25 | strategies/structure_setups.py:381  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-c25010d1fa5d7cc4 | strategies/structure_setups.py:416  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-051a95c7d0918055 | strategies/structure_setups.py:457  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-85da0e4be3937553 | strategies/structure_setups.py:499  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-6159cdc3e696522e | strategies/structure_setups.py:541  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-6c2e9c098f5a4f85 | strategies/structure_setups.py:633  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-10f599a6fc05d5c0 | strategies/tradingview.py:96  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-13fcac44cdf8ae21 | strategies/tradingview.py:432  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-408d4df244c1786d | strategies/trend.py:10  | INCOMPLETE |

@@ -1,5 +1,8 @@
-import os
 import hashlib
+import logging
+import os
+
+logger = logging.getLogger(__name__)
 
 
 FEATURE_ENCODING_VERSION = "stable-sha256-v1"
@@ -68,6 +71,17 @@ def build_model_feature_values(signal, market_data=None):
         alt_values = live_values(str(signal.get("asset") or ""))
     except Exception:
         alt_values = {}
+    context: dict = {}
+    try:  # the same point-in-time market context training uses (30 Dec 2026); live used to send 0
+        from ml.alt_data import live_btc_correlation, live_context
+
+        context = live_context(str(signal.get("asset") or ""))
+        correlation = live_btc_correlation(str(signal.get("asset") or ""),
+                                           (market_data.get("1d") or {}).get("candles") or [])
+        if correlation is not None:
+            context["btc_corr"] = correlation
+    except Exception:
+        logger.debug("[ml_features] market context unavailable", exc_info=True)
 
     score = _safe_float(signal.get("score"), 0.0)
     indicator_map = dict(tf_data.get("indicators") or {})
@@ -123,6 +137,8 @@ def build_model_feature_values(signal, market_data=None):
     asset = str(signal.get("asset") or signal.get("symbol") or "").upper()
 
     def mv(name, default=0.0):
+        if name in context:
+            return _safe_float(context[name], default)
         return _safe_float(signal.get(name), _safe_float(macro.get(name), default))
 
     return {

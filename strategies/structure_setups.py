@@ -31,11 +31,18 @@ synthetic indices on 5m/15m, with MT5 position lists). The recurring setups:
    it is recorded in shadow like every other setup here until its own record pays.
 7. **IBS Reversion** (owner's saved trading videos, 20 Dec 2026): a US index
    whose daily candle closes in the bottom fifth of its range; long, stop 2 ATR,
-   target 1 ATR. The one daily setup here (``1d`` bars only). It tested positive
+   target 1 ATR (``1d`` bars only). It tested positive
    on SPY/QQQ/IWM/DIA including a 30% hold-out, but its 0.5R target sits under
    the engine's minimum reward-to-risk, which stays as it is, so in practice it
    is measured in shadow only. Its record answers whether a gate change would
    ever be worth proposing.
+
+8. **Monthly Trend Hold** (30 Dec 2026): a stock index, gold, silver or oil whose
+   first daily close of the month is above its 200-day average; long, stop 2 ATR,
+   target 4 ATR (2R), at most 60 sessions. One rule, fixed before it was tested.
+   After costs: indices +0.15R (before 2005), +0.12R (2005-19), +0.35R (2020-26);
+   metals and oil +0.34R, +0.08R, +0.28R. Most of it is these markets' long-run
+   rise, not timing. Forex lost, so it is excluded.
 
 Everything here is additive and does not change any existing strategy. The
 family runs in ``STRUCTURE_SETUPS_MODE=auto`` by default: every setup is
@@ -482,6 +489,48 @@ def ibs_reversion_setup(candles: Sequence[Mapping[str, Any]], asset: str) -> dic
     return setup
 
 
+TREND_HOLD_NAME = "Monthly Trend Hold"
+# Only the markets the test covered, and other names for the same ones.
+TREND_HOLD_ASSETS = frozenset({"US500", "SPX500", "SPX", "SPY", "NAS100", "NDX", "US100", "QQQ", "US30", "DJI", "DIA",
+                               "GER40", "DE40", "DAX", "JP225", "NI225",
+                               "XAUUSD", "XAGUSD", "WTI", "USOIL"})
+
+
+def monthly_trend_hold_setup(candles: Sequence[Mapping[str, Any]], asset: str) -> dict[str, Any] | None:
+    """First daily close of a month above the 200-day average: buy and let the trend work."""
+    if str(asset or "").upper() not in TREND_HOLD_ASSETS:
+        return None
+    from datetime import datetime, timezone
+
+    from ml.alt_data import _candle_day
+
+    bars = _bars(candles)
+    # The engine fetches 200 daily candles and the last may be forming, so the average uses
+    # 190 to 200 closes.
+    if len(bars) != len(candles or []) or len(bars) < 191:
+        return None
+    s = len(bars) - 2  # last closed daily bar
+    this_day, previous_day = _candle_day(candles[s]), _candle_day(candles[s - 1])
+    if this_day is None or previous_day is None:
+        return None
+    month, before = (datetime.fromtimestamp(d * 86400, tz=timezone.utc).month for d in (this_day, previous_day))
+    if month == before:
+        return None
+    closes = [b[3] for b in bars[max(0, s - 199):s + 1]]
+    close, average = closes[-1], sum(closes) / len(closes)
+    atr = _atr(bars, s)
+    if atr <= 0 or close <= average:
+        return None
+    setup = _setup(
+        TREND_HOLD_NAME, "long", close, close - 2 * atr, [close + 4 * atr],
+        "The first daily close of the month is above the 200-day average, so the long-term trend is up. "
+        "Stop 2 ATR below, target 4 ATR above; hold at most sixty sessions.",
+        max_hold_bars=60,
+    )
+    setup["atr"] = atr
+    return setup
+
+
 # ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
@@ -590,9 +639,9 @@ def structure_setup_candidates(asset: str, timeframe: str, data: Mapping[str, An
         return []
     candles = (data or {}).get("candles") or []
     out = []
-    if tf == "1d":  # daily bars carry only the IBS setup
-        ibs = ibs_reversion_setup(candles, asset)
-        found = [ibs] if ibs else []
+    if tf == "1d":  # daily bars carry only the two daily setups
+        daily = (ibs_reversion_setup(candles, asset), monthly_trend_hold_setup(candles, asset))
+        found = [setup for setup in daily if setup]
     else:
         found = detect_setups(candles)
         crt = candle_range_setup(candles, tf)

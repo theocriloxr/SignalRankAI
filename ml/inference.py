@@ -190,6 +190,7 @@ class MLFilter:
         self.metrics = {}
         self.classification_threshold = None
         self.last_raw_probability = None
+        self.model_key = ""
         try:
             model_data = None
             model_path = _resolve_model_path()
@@ -219,6 +220,7 @@ class MLFilter:
             self.calibration_x = model_data.get("calibration_x") or []
             self.calibration_y = model_data.get("calibration_y") or []
             self.metrics = dict(model_data.get("metrics") or {})
+            self.model_key = str(model_data.get("trained_at") or "")
             try:
                 raw_threshold = self.metrics.get("classification_threshold")
                 self.classification_threshold = float(raw_threshold) if raw_threshold is not None else None
@@ -275,6 +277,15 @@ class MLFilter:
         except Exception:
             pass
         return float(probability)
+
+    def _live_corrected(self, raw_probability: float, probability: float) -> float:
+        """The probability shown and logged, held to this model's own live record (lowered only)."""
+        try:
+            from ml.live_reliability import correct
+
+            return correct(raw_probability, probability, self.model_key)
+        except Exception:
+            return float(probability)
 
     def recommended_raw_threshold(self) -> float | None:
         """Return the model-certified decision threshold in raw-model space."""
@@ -378,12 +389,12 @@ class MLFilter:
                 # setup only when it beats this setup's own break-even rate (15 Nov 2026).
                 verdict = _edge_decide(self.metrics, float(prob), normalized)
                 self.last_edge = verdict
-                return bool(verdict["passed"]), float(verdict["probability"])
+                return bool(verdict["passed"]), self._live_corrected(raw_prob, float(verdict["probability"]))
             # Training selects the classification cutoff in raw model space.
             # Keep the accept/reject decision in that same space; calibrated
             # probability remains the confidence exposed downstream.
             approved = self.raw_probability_passes(raw_prob, thresh_val)
-            return approved, float(prob)
+            return approved, self._live_corrected(raw_prob, float(prob))
         except Exception as exc:
             if _fail_closed_on_unavailable():
                 logger.warning(

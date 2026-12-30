@@ -2932,6 +2932,15 @@ def main_loop(DRY_RUN: bool = False):
             from services.economic_calendar import get_macro_news_context
 
             news_ctx = await get_macro_news_context()
+            try:
+                from ml.alt_data import set_high_impact_events
+                from services.economic_calendar import high_impact_usd_times
+
+                _release_times = await high_impact_usd_times()
+                if _release_times:
+                    set_high_impact_events(_release_times, known_from=0.0)
+            except Exception:
+                logger.debug("[engine] news timing for the model unavailable", exc_info=True)
             macro.update(
                 {
                     "minutes_since_high_impact_news": float(news_ctx.get("minutes_since_high_impact_news") or 0.0)
@@ -4571,6 +4580,9 @@ def main_loop(DRY_RUN: bool = False):
                             challenger = score_shadow_signal(
                                 sig,
                                 champion_probability=(float(raw_prob) if raw_prob is not None else None),
+                                # A class specialist's probability is not the main model's record.
+                                champion_model_key=(None if getattr(ml_filter, "last_specialist", None)
+                                                    else getattr(ml_filter, "model_key", None)),
                                 champion_threshold=float(threshold),
                                 champion_passed=bool(approved),
                             )
@@ -4631,6 +4643,9 @@ def main_loop(DRY_RUN: bool = False):
                                 _ml_log_err,
                             )
 
+                    _ml_model_key = (
+                        None if getattr(ml_filter, "last_specialist", None) else getattr(ml_filter, "model_key", None)
+                    )
                     _ml_mode = _ml_gate_mode()
                     _ml_certified_by = getattr(ml_filter, "last_specialist", None) if ml_filter else None
                     if not _ml_certified_by and ml_filter is not None:
@@ -4668,6 +4683,7 @@ def main_loop(DRY_RUN: bool = False):
                             meta={
                                 "ml_probability": prob,
                                 "ml_raw_probability": raw_prob,
+                                "ml_model_key": _ml_model_key,
                                 "ml_threshold_raw": threshold,
                                 "ml_features": (features if isinstance(features, dict) else {}),
                                 "ml_challenger": challenger,
@@ -4701,6 +4717,7 @@ def main_loop(DRY_RUN: bool = False):
                                 meta={
                                     "ml_probability": prob,
                                     "ml_raw_probability": raw_prob,
+                                    "ml_model_key": _ml_model_key,
                                     "ml_threshold_raw": threshold,
                                     "ml_features": (features if isinstance(features, dict) else {}),
                                     "ml_challenger": challenger,
@@ -4777,6 +4794,7 @@ def main_loop(DRY_RUN: bool = False):
                                 meta={
                                     "ml_probability": prob,
                                     "ml_raw_probability": raw_prob,
+                                    "ml_model_key": _ml_model_key,
                                     "ml_threshold_raw": threshold,
                                     "ml_features": (features if isinstance(features, dict) else {}),
                                     "ml_challenger": challenger,

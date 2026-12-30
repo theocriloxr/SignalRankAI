@@ -482,9 +482,9 @@
   "inventory_is_verification": false,
   "source_policy": "Historical statements and examples are context, not new permission or independently validated obligations. Specific current requirements supersede conflicting old architecture claims; no source text is discarded.",
   "summary": {
-    "documents": 409,
-    "requirements_and_source_sections": 10145,
-    "source_clauses": 61233,
+    "documents": 410,
+    "requirements_and_source_sections": 10151,
+    "source_clauses": 61297,
     "interfaces": {
       "ENDPOINT": 209,
       "API": 184,
@@ -494,7 +494,7 @@
       "CALLBACK": 28,
       "PROVIDER": 37,
       "BROKER": 13,
-      "STRATEGY_CALLABLE": 90,
+      "STRATEGY_CALLABLE": 91,
       "STRATEGY": 9,
       "TIMEFRAME": 6
     }
@@ -694,9 +694,9 @@
     },
     {
       "path": "CURRENT_RELEASE.md",
-      "sha256_lf": "114c9ec6ce112a0273cc377a1f2d9fb9e86e5884f88300e3cb0fff53fc124786",
+      "sha256_lf": "05458001090c743a55dd0a56e672e1804859d3aa3d6de73e56dea69757c7587c",
       "encoding": "utf-8-sig",
-      "line_count": 208,
+      "line_count": 210,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 15
     },
@@ -2422,11 +2422,11 @@
     },
     {
       "path": "docs/ML_BOTTLENECK_CONTROLS.md",
-      "sha256_lf": "b8d9eee5af562c09704aae9784745f2afd8460c8037f2ee23c4e3b7800c2b17e",
+      "sha256_lf": "2d53d92b81d2413774fdaff190be784f5fb121d4d6ca28bb7a10c803c3c67166",
       "encoding": "utf-8-sig",
-      "line_count": 105,
+      "line_count": 116,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
-      "section_count": 9
+      "section_count": 10
     },
     {
       "path": "docs/MOBILE_BUILD.md",
@@ -3497,6 +3497,14 @@
       "sha256_lf": "c14ab6286b97b21b9e505a0aa781605ee885fcffba80fb514f867c23c759af1f",
       "encoding": "utf-8-sig",
       "line_count": 62,
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "section_count": 5
+    },
+    {
+      "path": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md",
+      "sha256_lf": "345ac340e6df9fd68581e0836d118115df274d03f1b2c3bbf40875fd66cfe446",
+      "encoding": "utf-8-sig",
+      "line_count": 78,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 5
     },
@@ -22583,10 +22591,10 @@
       "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
-      "source_sha256": "d8a9f69c01aec892caec633771f940e396e61bf412369ca365dc1a56b128deb6",
+      "source_sha256": "b00c2a8c71b670330d68d91c0c791101757112119187f9092e4b676e80971ece",
       "line_start": 131,
-      "line_end": 140,
-      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report.\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- Database admission: a freed slot goes to critical or interactive work already waiting for it, ahead of analytics. The adaptive health check waits up to 30 s (`ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS`) and renews approval leases as critical work. On 28 Dec about three quarters of checks failed on the analytics service; no profile was approved at the time.\n- Replay evidence: setups logged since 28 Dec (`REPLAY_SHADOW_FORWARD_SINCE`) are replayed before the older backfill, which on 29 Dec was 19 days behind and would have delayed the daily pick evidence by over a week. Replays wait for a busy database instead of being discarded, and position commits with results. On 25 Nov-10 Dec data the daily pick rule scored 1,787 separate setups at 41% won and +0.013R before costs: about break-even, so it stays shadow only.\n- Daily pick owner preview (`services/daily_pick_preview.py`, owner request 29 Dec): the main owner alone gets a private Telegram message, marked as an unproven test, with the pick, its result, or an evening note when nothing qualified. Never stored as a signal; no user, channel or other operator receives it. Off switch: `DAILY_PICK_OWNER_PREVIEW=0`.\n- ML evidence (30 Dec, owner request to fix overfitting and the other bottlenecks): the strategy track record no longer sees unfinished trades; challengers are judged per trade on separate windows with a day-clustered lower bound above zero, and need at least 3 effective days of forward proof; wins and losses weigh the same in training and public-history rows cannot outweigh the bot's own; the drift baseline uses own rows. Every promotion check is as strict as before or stricter. Details: docs/ML_BOTTLENECK_CONTROLS.md.\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.\n",
+      "line_end": 142,
+      "text": "### 28 Dec 2026: Claude daily brief and dependency security refresh (no schema change)\n\n- Daily teaser, gate scorecard, trade-review lessons and the last-training-run record now wait for a busy database instead of being refused; a failed trade review retries in 30 minutes, not six hours. `ML_DRIFT_REPORT_PATH` (optional) moves the training drift report.\n- New analytics job `claude-brief` (`CLAUDE_BRIEF_ENABLED`, default on; once a day, first run 30 min after start): Claude (effort `high`) reads the gate scorecard, 30-day replay evidence, the public track record and the 24 h decision funnel (aggregates only, no user data or symbols in the track record part) and writes an owner report: signal flow, health, findings with strength, shadow-only experiments with success metrics, what to keep. Stored in Redis; `GET /operator/claude-brief` and an owner card. Advisory only. Needs `ANTHROPIC_API_KEY`.\n- Database admission: a freed slot goes to critical or interactive work already waiting for it, ahead of analytics. The adaptive health check waits up to 30 s (`ADAPTIVE_HEALTH_DB_TIMEOUT_SECONDS`) and renews approval leases as critical work. On 28 Dec about three quarters of checks failed on the analytics service; no profile was approved at the time.\n- Replay evidence: setups logged since 28 Dec (`REPLAY_SHADOW_FORWARD_SINCE`) are replayed before the older backfill, which on 29 Dec was 19 days behind and would have delayed the daily pick evidence by over a week. Replays wait for a busy database instead of being discarded, and position commits with results. On 25 Nov-10 Dec data the daily pick rule scored 1,787 separate setups at 41% won and +0.013R before costs: about break-even, so it stays shadow only.\n- Daily pick owner preview (`services/daily_pick_preview.py`, owner request 29 Dec): the main owner alone gets a private Telegram message, marked as an unproven test, with the pick, its result, or an evening note when nothing qualified. Never stored as a signal; no user, channel or other operator receives it. Off switch: `DAILY_PICK_OWNER_PREVIEW=0`.\n- ML evidence (30 Dec, owner request to fix overfitting and the other bottlenecks): the strategy track record no longer sees unfinished trades; challengers are judged per trade on separate windows with a day-clustered lower bound above zero, and need at least 3 effective days of forward proof; wins and losses weigh the same in training and public-history rows cannot outweigh the bot's own; the drift baseline uses own rows. Every promotion check is as strict as before or stricter. Details: docs/ML_BOTTLENECK_CONTROLS.md.\n- Model inputs, repeated setups, live probability correction, Monthly Trend Hold (shadow first) and a\n  random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md\n- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.\n",
       "clauses": [
         {
           "line": 131,
@@ -22618,14 +22626,22 @@
         },
         {
           "line": 139,
+          "text": "- Model inputs, repeated setups, live probability correction, Monthly Trend Hold (shadow first) and a"
+        },
+        {
+          "line": 140,
+          "text": "  random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md"
+        },
+        {
+          "line": 141,
           "text": "- setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-4d147c1ce16a114c",
+      "id": "SR-SOURCE-56bf8634613e205b",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:141",
+      "source": "CURRENT_RELEASE.md:143",
       "requirement": "27 Dec 2026: Claude is the AI backend (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22636,32 +22652,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "eb9e837a9bd9b94a4188fd10694be006619caa58c0040f9ea0aaeb4b8c60e7db",
-      "line_start": 141,
-      "line_end": 146,
+      "line_start": 143,
+      "line_end": 148,
       "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)\n\n- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once.\n- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded.\n- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server.\n",
       "clauses": [
         {
-          "line": 141,
+          "line": 143,
           "text": "### 27 Dec 2026: Claude is the AI backend (no schema change)"
         },
         {
-          "line": 143,
+          "line": 145,
           "text": "- `AI_BACKEND` (default `claude`): every structured AI request in `services/openai_ai.py` (signal review, explanations, news sentiment, regime and risk reviews, questions, performance reviews, evolution proposals, `/ai_test`) plus refactor patches and governance reviews go to Claude via `services/claude_ai.py`. `AI_BACKEND=openai` restores the OpenAI path. Default order `claude,gemini,local`; an `openai` entry in `AI_PROVIDER_ORDER` is served by Claude once."
         },
         {
-          "line": 144,
+          "line": 146,
           "text": "- Model `claude-opus-5-6` (needs 30-day data retention on the Anthropic organization; set `CLAUDE_REVIEW_MODEL=claude-opus-5-5` under zero retention). Effort `low` for reviews, `medium` for deep tasks (`CLAUDE_DEEP_EFFORT`), `high` for patches; server-side refusal fallback on; `schema_enforcement_failed` responses are discarded."
         },
         {
-          "line": 145,
+          "line": 147,
           "text": "- `anthropic` SDK 2.6.0 -> 2.25.0 (same major and API version; lock otherwise unchanged). Needs `ANTHROPIC_API_KEY` on the server."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-9e795d7771610261",
+      "id": "SR-SOURCE-36d9159269483039",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:147",
+      "source": "CURRENT_RELEASE.md:149",
       "requirement": "27 Dec 2026: gate scorecard (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22672,32 +22688,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "9f266aea8a897b566bb6115badf959a837dab64075d6a7c13374ad1aa42f647a",
-      "line_start": 147,
-      "line_end": 152,
+      "line_start": 149,
+      "line_end": 154,
       "text": "### 27 Dec 2026: gate scorecard (no schema change)\n\n- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal.\n- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record.\n- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed.\n",
       "clauses": [
         {
-          "line": 147,
+          "line": 149,
           "text": "### 27 Dec 2026: gate scorecard (no schema change)"
         },
         {
-          "line": 149,
+          "line": 151,
           "text": "- New analytics job `gate-scorecard` (`GATE_SCORECARD_ENABLED`, default on; every 12 h): samples setups each rule gate turned away 2-9 days earlier and labels them from `market_candles` (own target vs stop within 48 bars; same bar counts as the stop; also 1R/1.5R/2R targets). Stored in Redis only. Shadow: it never gates, scores, sizes or delivers a signal."
         },
         {
-          "line": 150,
+          "line": 152,
           "text": "- `GET /operator/gate-scorecard` (owner/admin) and an owner card \"What each filter blocks\". `GET /public/filter-check` gives an aggregate (no symbols or levels) shown on the track record."
         },
         {
-          "line": 151,
+          "line": 153,
           "text": "- Research: on 6,588 setups from 13-25 Dec, no strategy/timeframe kept a positive result at any target distance (1R-3R) in both halves of the period, so targets and gates were not changed."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-f04d68ad22b8011b",
+      "id": "SR-SOURCE-e0f7f0d88ec5efe6",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:153",
+      "source": "CURRENT_RELEASE.md:155",
       "requirement": "25 Dec 2026: shadow trade replays and design pass (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22708,32 +22724,32 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "7b90bc9f7499b967f6235ae51a1bca7945a2424088862b9802509c35dad1680a",
-      "line_start": 153,
-      "line_end": 158,
+      "line_start": 155,
+      "line_end": 160,
       "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)\n\n- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this.\n- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision.\n- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case).\n",
       "clauses": [
         {
-          "line": 153,
+          "line": 155,
           "text": "### 25 Dec 2026: shadow trade replays and design pass (no schema change)"
         },
         {
-          "line": 155,
+          "line": 157,
           "text": "- **Shadow trade replays** (`services/replay_shadow.py`, analytics task `replay-shadow`, `REPLAY_SHADOW_ENABLED=1` by default). Every `decision_log` row with a tracked outcome and a plan is replayed (1,000 paths) on stored `market_candles` that closed **before the row was created**, so there is no look-ahead. Results go to `ml_shadow_predictions` with `model_name='trade_replay_shadow'` and no `signal_id`, so no existing reader treats them as model predictions. Rows younger than `REPLAY_SHADOW_LAG_HOURS` (72) wait; backfill covers `REPLAY_SHADOW_BACKFILL_DAYS` (30). CPU is capped: 30 s passes, then 60 s pauses (about 10 ms a row). Nothing gates, scores, sizes or delivers a signal from this."
         },
         {
-          "line": 156,
+          "line": 158,
           "text": "- **Evidence**: `GET /api/v1/platform/operator/replay-evidence?days=30` (owner/admin, read only) and a \"Trade replay evidence\" card on the owner page. It reports the replay AUC with a 95% interval, the ML probability's AUC on the same rows, the replay's AUC **inside ML-probability quintiles** (does it add anything the model does not know?), calibration buckets with Wilson ranges and a per-class view. No verdict before 500 decided setups. Using it in scoring remains the owner's decision."
         },
         {
-          "line": 157,
+          "line": 159,
           "text": "- **Design**: home page section for the three trade tools (labelled examples); track record gets an all-markets summary, win/loss bars, ranked lists and result pills; workspace fixes (Check a trade breadcrumb, capitalised plan names, \"None needed\" subscription on Free, paper cash \"Not opened\", no empty pagination line, header alignment, checkbox labels no longer force Title Case)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-d0759ca3c3f89cfa",
+      "id": "SR-SOURCE-a421d01801e5366d",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:159",
+      "source": "CURRENT_RELEASE.md:161",
       "requirement": "24-25 Dec 2026 (no schema change)",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22744,44 +22760,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "6da7428fcee70b22307f5658d90db4d73f2c57d14390069fe67bfc9a38d74917",
-      "line_start": 159,
-      "line_end": 167,
+      "line_start": 161,
+      "line_end": 169,
       "text": "### 24-25 Dec 2026 (no schema change)\n\n- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged.\n- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %).\n- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it.\n- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only.\n- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts.\n- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty).\n",
       "clauses": [
         {
-          "line": 159,
+          "line": 161,
           "text": "### 24-25 Dec 2026 (no schema change)"
         },
         {
-          "line": 161,
+          "line": 163,
           "text": "- Learning-history retention sweeps `decision_log` in fixed id windows with a saved cursor and a per-pass time budget (`LEARNING_HISTORY_RETENTION_PASS_SECONDS`, `LEARNING_HISTORY_RETENTION_CATCHUP_SECONDS`). Every production pass had timed out; the table held 11 GB back to 11 Sep despite the 30-day setting. Retention windows unchanged."
         },
         {
-          "line": 162,
+          "line": 164,
           "text": "- Server tools: `sr disk` (read-only disk report) and `sr prune-backups`; each deploy keeps the newest 5 pre-deploy dumps (122 dumps had filled 120 GB, disk at 93 %)."
         },
         {
-          "line": 163,
+          "line": 165,
           "text": "- Trade replays (`engine/trade_replay.py`): seeded time-of-day Monte Carlo of a plan from the market's own bars that closed before it, with odds of target first / stop first / neither, the price range at the end, average R, the real record of the same distances, and a verdict weighed against the break-even rate 1/(1+R). On Check a trade (web, `/check_trade`) and per delivered signal (`GET /signals/{id}/replay`, \"Replay this signal\" on the signal page). Advisory only; no gate, size or order uses it."
         },
         {
-          "line": 164,
+          "line": 166,
           "text": "- Position size (`engine/position_sizer.py`): fixed fractional, ATR stop or half Kelly; floors units, longs and shorts, value per point for lots and contracts, position and class caps (strictest named), portfolio-heat warnings above 6 % and 8 %, risk above 5 % refused. Telegram `/size`, web card on Check a trade, `POST /tools/position-size`. Arithmetic only."
         },
         {
-          "line": 165,
+          "line": 167,
           "text": "- Company news (`services/filings_monitor.py`): SEC EDGAR 8-K filings (important items 1.03, 1.05, 2.02, 2.04, 2.06, 3.01, 4.02, 5.01, 5.02 flagged) and tagged Yahoo Finance headlines for a US stock. Telegram `/news TSLA`, `GET /news/{symbol}`. SEC filings need `SEC_USER_AGENT` (a name and contact email); without it only headlines are shown. Read only; never trades or predicts."
         },
         {
-          "line": 166,
+          "line": 168,
           "text": "- The three ideas above are adapted from MIT-licensed trading skills the owner shared (trader-timemachine and trader-news by Jake Schincariol, position-sizer by TraderMonty)."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-c9eb3de176cadc43",
+      "id": "SR-SOURCE-6d3e71bf570c4602",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:168",
+      "source": "CURRENT_RELEASE.md:170",
       "requirement": "Certification boundary",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22792,36 +22808,36 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "b4235de443c6e19e66d503b5fcc930831c6c19b526a0a42144b530d9926619c6",
-      "line_start": 168,
-      "line_end": 174,
+      "line_start": 170,
+      "line_end": 176,
       "text": "## Certification boundary\n\nThis release candidate is **not** production/live-money certified until all\nrequired gates in `certification/release_manifest.yaml` pass for one immutable\nSHA. Required external/runtime evidence includes:\n\n1. clean-room compile/schema/targeted regression pass;",
       "clauses": [
         {
-          "line": 168,
+          "line": 170,
           "text": "## Certification boundary"
         },
         {
-          "line": 170,
+          "line": 172,
           "text": "This release candidate is **not** production/live-money certified until all"
         },
         {
-          "line": 171,
+          "line": 173,
           "text": "required gates in `certification/release_manifest.yaml` pass for one immutable"
         },
         {
-          "line": 172,
+          "line": 174,
           "text": "SHA. Required external/runtime evidence includes:"
         },
         {
-          "line": 174,
+          "line": 176,
           "text": "1. clean-room compile/schema/targeted regression pass;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-33f4ca4e7a21be2d",
+      "id": "SR-SOURCE-6f588959a6ce8002",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:175",
+      "source": "CURRENT_RELEASE.md:177",
       "requirement": "2. GitHub/static security and frontend/mobile build gates or equivalent",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22832,44 +22848,44 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "2e8cfdaf1cc719787fb83adf67f1c0e49dadbf6df35fb49dbabd65116ea71cf9",
-      "line_start": 175,
-      "line_end": 181,
+      "line_start": 177,
+      "line_end": 183,
       "text": "2. GitHub/static security and frontend/mobile build gates or equivalent\n   independent evidence;\n3. isolated Railway staging using separate PostgreSQL and Redis state;\n4. current-head migration and restore drill;\n5. provider freshness certification for each enabled asset class;\n6. demo broker lifecycle and reconciliation certification;\n7. database storage headroom and session-hold SLOs;",
       "clauses": [
         {
-          "line": 175,
+          "line": 177,
           "text": "2. GitHub/static security and frontend/mobile build gates or equivalent"
         },
         {
-          "line": 176,
+          "line": 178,
           "text": "   independent evidence;"
         },
         {
-          "line": 177,
+          "line": 179,
           "text": "3. isolated Railway staging using separate PostgreSQL and Redis state;"
         },
         {
-          "line": 178,
+          "line": 180,
           "text": "4. current-head migration and restore drill;"
         },
         {
-          "line": 179,
+          "line": 181,
           "text": "5. provider freshness certification for each enabled asset class;"
         },
         {
-          "line": 180,
+          "line": 182,
           "text": "6. demo broker lifecycle and reconciliation certification;"
         },
         {
-          "line": 181,
+          "line": 183,
           "text": "7. database storage headroom and session-hold SLOs;"
         }
       ]
     },
     {
-      "id": "SR-SOURCE-008abda9af726124",
+      "id": "SR-SOURCE-7777ba7c43499a95",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:182",
+      "source": "CURRENT_RELEASE.md:184",
       "requirement": "8. Telegram/web delivery and outcome reconciliation SLOs;",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22880,48 +22896,48 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "ea3c61d25e31d5f05b4bba3877b911a72357095db71db099bb1af92ce08dfe11",
-      "line_start": 182,
-      "line_end": 192,
+      "line_start": 184,
+      "line_end": 194,
       "text": "8. Telegram/web delivery and outcome reconciliation SLOs;\n9. 24–72 hour immutable-SHA staging soak;\n10. explicit human approval for any controlled live-money pilot.\n\nNo successful build or deployment by itself changes this boundary.\n\nThe [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0\ncorrections, local PostgreSQL evidence, the GitHub billing blocker, active\nbranch governance and remaining dependency/runtime certification gaps.\nNo local result grants exact-SHA staging or live-money certification.\n",
       "clauses": [
         {
-          "line": 182,
+          "line": 184,
           "text": "8. Telegram/web delivery and outcome reconciliation SLOs;"
         },
         {
-          "line": 183,
+          "line": 185,
           "text": "9. 24–72 hour immutable-SHA staging soak;"
         },
         {
-          "line": 184,
+          "line": 186,
           "text": "10. explicit human approval for any controlled live-money pilot."
         },
         {
-          "line": 186,
+          "line": 188,
           "text": "No successful build or deployment by itself changes this boundary."
         },
         {
-          "line": 188,
+          "line": 190,
           "text": "The [3 October master audit](docs/MASTER_AUDIT_20261003.md) records P0"
         },
         {
-          "line": 189,
+          "line": 191,
           "text": "corrections, local PostgreSQL evidence, the GitHub billing blocker, active"
         },
         {
-          "line": 190,
+          "line": 192,
           "text": "branch governance and remaining dependency/runtime certification gaps."
         },
         {
-          "line": 191,
+          "line": 193,
           "text": "No local result grants exact-SHA staging or live-money certification."
         }
       ]
     },
     {
-      "id": "SR-SOURCE-15f17d4304008316",
+      "id": "SR-SOURCE-0d8f4138d389011c",
       "kind": "SOURCE",
-      "source": "CURRENT_RELEASE.md:193",
+      "source": "CURRENT_RELEASE.md:195",
       "requirement": "Historical evidence retained",
       "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
       "responsible_component": "Architecture / source-specific implementation review",
@@ -22932,60 +22948,60 @@
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
       "source_sha256": "32103fc8c9313d5a5480e07c7f1e8f0ed330f535866e86a2a486a45027ab2c7c",
-      "line_start": 193,
-      "line_end": 208,
+      "line_start": 195,
+      "line_end": 210,
       "text": "## Historical evidence retained\n\nThe following remain useful historical references but apply only to the older\nrelease they document:\n\n- `FINAL_COMPLETION_REPORT_20260926.md`\n- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`\n- `docs/security/THREAT_MODEL.md`\n- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`\n- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`\n- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`\n\nProduction promotion remains a separate controlled operation. Real execution,\nautomatic execution, copy trading, prop execution and real payouts must remain\ndisabled until the exact release candidate is certified and the user explicitly\nauthorizes a controlled pilot.",
       "clauses": [
         {
-          "line": 193,
+          "line": 195,
           "text": "## Historical evidence retained"
         },
         {
-          "line": 195,
+          "line": 197,
           "text": "The following remain useful historical references but apply only to the older"
         },
         {
-          "line": 196,
+          "line": 198,
           "text": "release they document:"
         },
         {
-          "line": 198,
+          "line": 200,
           "text": "- `FINAL_COMPLETION_REPORT_20260926.md`"
         },
         {
-          "line": 199,
+          "line": 201,
           "text": "- `BLOCKED_EXTERNAL_REQUIREMENTS_20260926.md`"
         },
         {
-          "line": 200,
+          "line": 202,
           "text": "- `docs/security/THREAT_MODEL.md`"
         },
         {
-          "line": 201,
+          "line": 203,
           "text": "- `docs/architecture/REQUIREMENTS_TRACEABILITY_MATRIX.md`"
         },
         {
-          "line": 202,
+          "line": 204,
           "text": "- `docs/evidence/STAGING_0045_CREDENTIAL_RETIREMENT_20260926.md`"
         },
         {
-          "line": 203,
+          "line": 205,
           "text": "- `docs/evidence/STAGING_PROVIDER_CERTIFICATION_20260926.md`"
         },
         {
-          "line": 205,
+          "line": 207,
           "text": "Production promotion remains a separate controlled operation. Real execution,"
         },
         {
-          "line": 206,
+          "line": 208,
           "text": "automatic execution, copy trading, prop execution and real payouts must remain"
         },
         {
-          "line": 207,
+          "line": 209,
           "text": "disabled until the exact release candidate is certified and the user explicitly"
         },
         {
-          "line": 208,
+          "line": 210,
           "text": "authorizes a controlled pilot."
         }
       ]
@@ -168195,10 +168211,10 @@
       "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
-      "source_sha256": "30510ce5b00b0e447d3b37e1eed57741cf6a953e07d90de05ec46972ad8ffdfb",
+      "source_sha256": "7662f2dbe0efbd3e486f2fc860aa5b659a15d9c8bac4a736b6420044b802b471",
       "line_start": 93,
-      "line_end": 105,
-      "text": "## Not applicable\n\nThe following failure modes don't apply here because the system doesn't use\nthese technologies:\n\n- vanishing or exploding gradients, dead neurons, mode collapse, saddle points,\n  internal covariate shift and FP16 underflow (no neural network);\n- context rot, hallucination and model collapse from synthetic data (the AI\n  review is advisory and never trained on its own output);\n- distributed-training stalls and hardware bit-flips (single-node CPU\n  training);\n- reward hacking (no reinforcement learning);\n- edge-device throttling (server-side only).",
+      "line_end": 106,
+      "text": "## Not applicable\n\nThe following failure modes don't apply here because the system doesn't use\nthese technologies:\n\n- vanishing or exploding gradients, dead neurons, mode collapse, saddle points,\n  internal covariate shift and FP16 underflow (no neural network);\n- context rot, hallucination and model collapse from synthetic data (the AI\n  review is advisory and never trained on its own output);\n- distributed-training stalls and hardware bit-flips (single-node CPU\n  training);\n- reward hacking (no reinforcement learning);\n- edge-device throttling (server-side only).\n",
       "clauses": [
         {
           "line": 93,
@@ -168243,6 +168259,54 @@
         {
           "line": 105,
           "text": "- edge-device throttling (server-side only)."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-0cfc8091536d917e",
+      "kind": "SOURCE",
+      "source": "docs/ML_BOTTLENECK_CONTROLS.md:107",
+      "requirement": "Follow-up, 30 Dec 2026",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "161f992eab7ee9d9d60681c2d23d666a5b6242f703a33aa2964890ea692701e9",
+      "line_start": 107,
+      "line_end": 116,
+      "text": "## Follow-up, 30 Dec 2026\n\nMeasurements: `docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md`.\n\n| Problem | Control | Off switch |\n|---|---|---|\n| Inputs empty live, in training or both | One point-in-time source for both (`ml/alt_data.py`); `[ml_feature_coverage]` lists any input still constant | `ML_ALT_DATA_ENABLED=0` |\n| One market move counted many times | Strategies on the same bar share one weight (`[ml_repeated_setups]`) | `ML_SHARE_REPEATED_SETUPS=0` |\n| Overconfident serving probabilities | Lowered to the model's own live win rate (`ml/live_reliability.py`) | `ML_LIVE_RELIABILITY=0` |\n| Market drift mistaken for a strategy | Discovery compares each rule with entering at any time | none |",
+      "clauses": [
+        {
+          "line": 107,
+          "text": "## Follow-up, 30 Dec 2026"
+        },
+        {
+          "line": 109,
+          "text": "Measurements: `docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md`."
+        },
+        {
+          "line": 111,
+          "text": "| Problem | Control | Off switch |"
+        },
+        {
+          "line": 113,
+          "text": "| Inputs empty live, in training or both | One point-in-time source for both (`ml/alt_data.py`); `[ml_feature_coverage]` lists any input still constant | `ML_ALT_DATA_ENABLED=0` |"
+        },
+        {
+          "line": 114,
+          "text": "| One market move counted many times | Strategies on the same bar share one weight (`[ml_repeated_setups]`) | `ML_SHARE_REPEATED_SETUPS=0` |"
+        },
+        {
+          "line": 115,
+          "text": "| Overconfident serving probabilities | Lowered to the model's own live win rate (`ml/live_reliability.py`) | `ML_LIVE_RELIABILITY=0` |"
+        },
+        {
+          "line": 116,
+          "text": "| Market drift mistaken for a strategy | Discovery compares each rule with entering at any time | none |"
         }
       ]
     },
@@ -249687,6 +249751,326 @@
         {
           "line": 62,
           "text": "  setups that reach the ML stage are. This study labelled them directly from price history."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-a0c4a173a8cb278d",
+      "kind": "SOURCE",
+      "source": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:1",
+      "requirement": "Strategies, inputs and probabilities: what was measured (30 Dec 2026)",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "bd423c33cbbe89539d66477c14359f62e5673149c351660c9baa02065c81e626",
+      "line_start": 1,
+      "line_end": 2,
+      "text": "# Strategies, inputs and probabilities: what was measured (30 Dec 2026)\n",
+      "clauses": [
+        {
+          "line": 1,
+          "text": "# Strategies, inputs and probabilities: what was measured (30 Dec 2026)"
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-6040f1df54cb1b14",
+      "kind": "SOURCE",
+      "source": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:3",
+      "requirement": "Strategies",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "d8969e1ff6ca197f4d97dd72742b980cdaafb315fc15e3a3dfffa628e6c5ca3e",
+      "line_start": 3,
+      "line_end": 39,
+      "text": "## Strategies\n\nRules were fixed before any result was seen: one parameter set each, entry at the next open, the\nstop counted first when a bar touches both levels, costs included (crypto 0.15 %, forex 0.02 %,\nmetals and oil 0.08 %, indices 0.05 %, stocks 0.10 % per round trip). 48 markets: 15 crypto pairs\n(2021-26), 9 forex pairs, 3 commodities, 5 indices and 16 stocks and ETFs.\n\n| Rule | Crypto and forex | Stocks and indices, long, daily |\n|---|---|---|\n| 60-day momentum with a 20-day break | no edge after costs on 1h, 4h or 1d | +0.09R to +0.27R |\n| 55-bar breakout | no edge | +0.07R to +0.22R |\n| RSI(2) pullback | loses on 1h | +0.02R to +0.08R |\n| Weak close (IBS) | loses on 1h | +0.02R to +0.06R |\n| Pullback to the 50 average | no edge | -0.06R to +0.12R |\n\n**Control:** random long entries on the same stocks and indices, with the same stops and targets,\nearned as much (+0.15R to +0.26R with the momentum exits). The profit is those markets rising,\nnot the rules. None of the five was added.\n\n**Added: Monthly Trend Hold.** One further rule, fixed before testing, that uses that rise openly:\nbuy an index, gold, silver or oil when its first daily close of the month is above the 200-day\naverage; stop 2 ATR, target 2R, at most 60 sessions.\n\n| Markets | Before 2005 | 2005-2019 | 2020-2026 |\n|---|---:|---:|---:|\n| Indices (5) | +0.15R (696) | +0.12R (483) | +0.35R (230) |\n| Gold, silver, oil | +0.34R (77) | +0.08R (254) | +0.28R (113) |\n| Forex (9), excluded | -0.03R (54) | -0.12R (535) | +0.04R (262) |\n\nTrades in brackets. Only the first and last index periods and the first metals period are clearly\nabove zero on their own (t of 2.0 or more). It wins 39-49 % of the time and gives about one setup\nper market per month. It is recorded in shadow and reaches users only once its own live record\nbeats break-even. At that rate, proof takes many months.\n\n**Strategy discovery** now also requires a rule to beat entering at any time with the same side,\nstop and target, so it cannot approve market drift as a strategy.\n",
+      "clauses": [
+        {
+          "line": 3,
+          "text": "## Strategies"
+        },
+        {
+          "line": 5,
+          "text": "Rules were fixed before any result was seen: one parameter set each, entry at the next open, the"
+        },
+        {
+          "line": 6,
+          "text": "stop counted first when a bar touches both levels, costs included (crypto 0.15 %, forex 0.02 %,"
+        },
+        {
+          "line": 7,
+          "text": "metals and oil 0.08 %, indices 0.05 %, stocks 0.10 % per round trip). 48 markets: 15 crypto pairs"
+        },
+        {
+          "line": 8,
+          "text": "(2021-26), 9 forex pairs, 3 commodities, 5 indices and 16 stocks and ETFs."
+        },
+        {
+          "line": 10,
+          "text": "| Rule | Crypto and forex | Stocks and indices, long, daily |"
+        },
+        {
+          "line": 12,
+          "text": "| 60-day momentum with a 20-day break | no edge after costs on 1h, 4h or 1d | +0.09R to +0.27R |"
+        },
+        {
+          "line": 13,
+          "text": "| 55-bar breakout | no edge | +0.07R to +0.22R |"
+        },
+        {
+          "line": 14,
+          "text": "| RSI(2) pullback | loses on 1h | +0.02R to +0.08R |"
+        },
+        {
+          "line": 15,
+          "text": "| Weak close (IBS) | loses on 1h | +0.02R to +0.06R |"
+        },
+        {
+          "line": 16,
+          "text": "| Pullback to the 50 average | no edge | -0.06R to +0.12R |"
+        },
+        {
+          "line": 18,
+          "text": "**Control:** random long entries on the same stocks and indices, with the same stops and targets,"
+        },
+        {
+          "line": 19,
+          "text": "earned as much (+0.15R to +0.26R with the momentum exits). The profit is those markets rising,"
+        },
+        {
+          "line": 20,
+          "text": "not the rules. None of the five was added."
+        },
+        {
+          "line": 22,
+          "text": "**Added: Monthly Trend Hold.** One further rule, fixed before testing, that uses that rise openly:"
+        },
+        {
+          "line": 23,
+          "text": "buy an index, gold, silver or oil when its first daily close of the month is above the 200-day"
+        },
+        {
+          "line": 24,
+          "text": "average; stop 2 ATR, target 2R, at most 60 sessions."
+        },
+        {
+          "line": 26,
+          "text": "| Markets | Before 2005 | 2005-2019 | 2020-2026 |"
+        },
+        {
+          "line": 28,
+          "text": "| Indices (5) | +0.15R (696) | +0.12R (483) | +0.35R (230) |"
+        },
+        {
+          "line": 29,
+          "text": "| Gold, silver, oil | +0.34R (77) | +0.08R (254) | +0.28R (113) |"
+        },
+        {
+          "line": 30,
+          "text": "| Forex (9), excluded | -0.03R (54) | -0.12R (535) | +0.04R (262) |"
+        },
+        {
+          "line": 32,
+          "text": "Trades in brackets. Only the first and last index periods and the first metals period are clearly"
+        },
+        {
+          "line": 33,
+          "text": "above zero on their own (t of 2.0 or more). It wins 39-49 % of the time and gives about one setup"
+        },
+        {
+          "line": 34,
+          "text": "per market per month. It is recorded in shadow and reaches users only once its own live record"
+        },
+        {
+          "line": 35,
+          "text": "beats break-even. At that rate, proof takes many months."
+        },
+        {
+          "line": 37,
+          "text": "**Strategy discovery** now also requires a rule to beat entering at any time with the same side,"
+        },
+        {
+          "line": 38,
+          "text": "stop and target, so it cannot approve market drift as a strategy."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-49e9708de05379de",
+      "kind": "SOURCE",
+      "source": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:40",
+      "requirement": "Repeated setups",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "6347ad3b6470c719abdb1d1a59d2233634c852f95e2e9c074549c69ee5b3c2d6",
+      "line_start": 40,
+      "line_end": 55,
+      "text": "## Repeated setups\n\nExact copies in training: 0. In ten days of finished shadow setups, 190,941 log rows covered\n33,212 combinations of market, timeframe, side and hour; 17 % of those held both wins and losses.\nRepeats of one strategy on one bar were already removed. Rows from several strategies on the same\nbar now share one row's weight.\n\nWeighting down *neighbouring* bars as well was tried on 120,000 replayed crypto setups, five test\nperiods. It narrowed the train/test gap and did not predict better, so it was not adopted:\n\n| Weighting | Train AUC | Test AUC | Test log loss |\n|---|---:|---:|---:|\n| None | 0.548 | 0.525 | 0.6731 |\n| 1 / overlapping setups | 0.512 | 0.511 | 0.6744 |\n| 1 / square root | 0.538 | 0.522 | 0.6732 |\n",
+      "clauses": [
+        {
+          "line": 40,
+          "text": "## Repeated setups"
+        },
+        {
+          "line": 42,
+          "text": "Exact copies in training: 0. In ten days of finished shadow setups, 190,941 log rows covered"
+        },
+        {
+          "line": 43,
+          "text": "33,212 combinations of market, timeframe, side and hour; 17 % of those held both wins and losses."
+        },
+        {
+          "line": 44,
+          "text": "Repeats of one strategy on one bar were already removed. Rows from several strategies on the same"
+        },
+        {
+          "line": 45,
+          "text": "bar now share one row's weight."
+        },
+        {
+          "line": 47,
+          "text": "Weighting down *neighbouring* bars as well was tried on 120,000 replayed crypto setups, five test"
+        },
+        {
+          "line": 48,
+          "text": "periods. It narrowed the train/test gap and did not predict better, so it was not adopted:"
+        },
+        {
+          "line": 50,
+          "text": "| Weighting | Train AUC | Test AUC | Test log loss |"
+        },
+        {
+          "line": 52,
+          "text": "| None | 0.548 | 0.525 | 0.6731 |"
+        },
+        {
+          "line": 53,
+          "text": "| 1 / overlapping setups | 0.512 | 0.511 | 0.6744 |"
+        },
+        {
+          "line": 54,
+          "text": "| 1 / square root | 0.538 | 0.522 | 0.6732 |"
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-fa75cd29372b4794",
+      "kind": "SOURCE",
+      "source": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:56",
+      "requirement": "Serving probabilities",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "66072694fcfa9cd0a86d284445e7e45c85407d6b6fc70d2bd3bb1f115fc21e6f",
+      "line_start": 56,
+      "line_end": 68,
+      "text": "## Serving probabilities\n\nTen days of finished `ml_filter` setups, one row in ten:\n\n| Stated | 3 % | 14 % | 25 % | 34 % | 45 % | 55 % | 65 % | 74 % |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n| Won | 23 % | 21 % | 19 % | 21 % | 24 % | 23 % | 17 % | 0 % |\n| Setups | 5,323 | 1,348 | 499 | 194 | 76 | 40 | 46 | 14 |\n\nThe serving model's probability does not separate winners from losers.\n`ml/live_reliability.py` now lowers each one to what the model's setups really did, once the model\nhas 300 setups on 5 days recorded with its identity. It never raises one.\n",
+      "clauses": [
+        {
+          "line": 56,
+          "text": "## Serving probabilities"
+        },
+        {
+          "line": 58,
+          "text": "Ten days of finished `ml_filter` setups, one row in ten:"
+        },
+        {
+          "line": 60,
+          "text": "| Stated | 3 % | 14 % | 25 % | 34 % | 45 % | 55 % | 65 % | 74 % |"
+        },
+        {
+          "line": 62,
+          "text": "| Won | 23 % | 21 % | 19 % | 21 % | 24 % | 23 % | 17 % | 0 % |"
+        },
+        {
+          "line": 63,
+          "text": "| Setups | 5,323 | 1,348 | 499 | 194 | 76 | 40 | 46 | 14 |"
+        },
+        {
+          "line": 65,
+          "text": "The serving model's probability does not separate winners from losers."
+        },
+        {
+          "line": 66,
+          "text": "`ml/live_reliability.py` now lowers each one to what the model's setups really did, once the model"
+        },
+        {
+          "line": 67,
+          "text": "has 300 setups on 5 days recorded with its identity. It never raises one."
+        }
+      ]
+    },
+    {
+      "id": "SR-SOURCE-cc4c2be83e4e08dd",
+      "kind": "SOURCE",
+      "source": "docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:69",
+      "requirement": "Inputs",
+      "current_implementation": "Original source retained in full. Clause-level implementation and acceptance are not established by this index.",
+      "responsible_component": "Architecture / source-specific implementation review",
+      "verification_method": "Review every retained clause against active call paths, then attach behavioral evidence to its ID.",
+      "status": "FAILED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
+      "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
+      "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
+      "source_sha256": "159c246ddb4bfb94cfd532d6bcbec22e861e1d525ba40c291aa5513a3f98dc32",
+      "line_start": 69,
+      "line_end": 78,
+      "text": "## Inputs\n\nLive scoring sent 0 for 12 inputs; training had 0 for nine. Three (`dxy_trend`, `vix_trend`,\n`us10y_trend`) were real in replay rows and 0 live. `ml/alt_data.py` now gives both the same\npoint-in-time values. Limits:\n\n* funding and open interest reach back about 100 days (OKX);\n* past economic releases were never stored (the recorder was not started), so those three inputs\n  only gain history from now on;\n* spot forex has no real volume, so `relative_volume_clamped` stays constant for forex.",
+      "clauses": [
+        {
+          "line": 69,
+          "text": "## Inputs"
+        },
+        {
+          "line": 71,
+          "text": "Live scoring sent 0 for 12 inputs; training had 0 for nine. Three (`dxy_trend`, `vix_trend`,"
+        },
+        {
+          "line": 72,
+          "text": "`us10y_trend`) were real in replay rows and 0 live. `ml/alt_data.py` now gives both the same"
+        },
+        {
+          "line": 73,
+          "text": "point-in-time values. Limits:"
+        },
+        {
+          "line": 75,
+          "text": "* funding and open interest reach back about 100 days (OKX);"
+        },
+        {
+          "line": 76,
+          "text": "* past economic releases were never stored (the recorder was not started), so those three inputs"
+        },
+        {
+          "line": 77,
+          "text": "  only gain history from now on;"
+        },
+        {
+          "line": 78,
+          "text": "* spot forex has no real volume, so `relative_volume_clamped` stays constant for forex."
         }
       ]
     },
@@ -535254,7 +535638,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-97c428a51474856a",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:69",
+      "source": "strategies/structure_setups.py:76",
       "requirement": "mode",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535266,7 +535650,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-f1e12da41341c813",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:149",
+      "source": "strategies/structure_setups.py:156",
       "requirement": "zone_flip_retest",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535278,7 +535662,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-e9f0a8b161356de5",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:200",
+      "source": "strategies/structure_setups.py:207",
       "requirement": "trendline_break_retest",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535290,7 +535674,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-b3392d4b4e68931b",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:258",
+      "source": "strategies/structure_setups.py:265",
       "requirement": "channel_break",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535302,7 +535686,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-6bedeccaf2246a79",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:304",
+      "source": "strategies/structure_setups.py:311",
       "requirement": "smc_order_block",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535314,7 +535698,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-c2c8d95c3f6f2f25",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:374",
+      "source": "strategies/structure_setups.py:381",
       "requirement": "icc_continuation",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535326,7 +535710,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-c25010d1fa5d7cc4",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:409",
+      "source": "strategies/structure_setups.py:416",
       "requirement": "candle_range_setup",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535338,8 +535722,20 @@
     {
       "id": "SR-STRATEGY_CALLABLE-051a95c7d0918055",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:450",
+      "source": "strategies/structure_setups.py:457",
       "requirement": "ibs_reversion_setup",
+      "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
+      "responsible_component": "strategies/structure_setups.py",
+      "verification_method": "Replay real captured inputs; geometry/causality/fees/slippage; supported asset/timeframe/regime matrix; OOS, walk-forward and forward shadow acceptance.",
+      "status": "IMPLEMENTED",
+      "test_evidence": [],
+      "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38"
+    },
+    {
+      "id": "SR-STRATEGY_CALLABLE-85da0e4be3937553",
+      "kind": "STRATEGY_CALLABLE",
+      "source": "strategies/structure_setups.py:499",
+      "requirement": "monthly_trend_hold_setup",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
       "verification_method": "Replay real captured inputs; geometry/causality/fees/slippage; supported asset/timeframe/regime matrix; OOS, walk-forward and forward shadow acceptance.",
@@ -535350,7 +535746,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-6159cdc3e696522e",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:492",
+      "source": "strategies/structure_setups.py:541",
       "requirement": "detect_setups",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",
@@ -535362,7 +535758,7 @@
     {
       "id": "SR-STRATEGY_CALLABLE-6c2e9c098f5a4f85",
       "kind": "STRATEGY_CALLABLE",
-      "source": "strategies/structure_setups.py:584",
+      "source": "strategies/structure_setups.py:633",
       "requirement": "structure_setup_candidates",
       "current_implementation": "Declared strategy/component callable; dispatch, asset/timeframe compatibility and quantitative validity require review.",
       "responsible_component": "strategies/structure_setups.py",

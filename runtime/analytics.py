@@ -503,6 +503,11 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
             # stale-tick label correction (services/post_deploy_maintenance.py).
             from services.post_deploy_maintenance import post_deploy_maintenance
             tasks.append(asyncio.create_task(post_deploy_maintenance(stop), name="post-deploy-maintenance"))
+        if _enabled("ENABLE_NEWS_SYNC", True):
+            # Keeps past economic releases for the model and research. Nothing started this
+            # worker before 30 Dec 2026, so the table was empty (worker/news_sync_worker.py).
+            from worker.news_sync_worker import start_news_sync_worker
+            tasks.append(asyncio.create_task(start_news_sync_worker(), name="news-sync"))
         if _enabled("STRATEGY_SCORECARD_ENABLED", True):
             from services.strategy_scorecard import strategy_scorecard_loop
             tasks.append(asyncio.create_task(strategy_scorecard_loop(stop), name="strategy-scorecard"))
@@ -550,6 +555,16 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
                 if why == "stopped":
                     return
                 while not stop.is_set():
+                    try:  # hold the serving model's probabilities to its live results (ml/live_reliability.py)
+                        from db.session import get_session as _session
+                        from engine.ml import get_model_integrity_status
+                        from ml.live_reliability import refresh as _refresh_reliability
+                        _key=str((await asyncio.to_thread(get_model_integrity_status)).get("trained_at") or "")
+                        await asyncio.wait_for(_refresh_reliability(_key, lambda: _session(
+                            priority="analytics", label="ml_live_reliability", timeout_seconds=60,
+                            drop_if_busy=False)), timeout=600)
+                    except Exception as exc:
+                        logger.warning("[ml_live_reliability] refresh failed error=%s", type(exc).__name__)
                     ok=await _run_ml_training_serialized(
                         reason=why,
                         lookback_days=max(

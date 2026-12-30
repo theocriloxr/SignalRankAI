@@ -2033,6 +2033,7 @@ def engineer_features(df):
     X_train = X[feature_cols].fillna(0.0).astype(np.float32)
     y_train = X["target"].astype(np.int32)
     sample_weights = _label_neutral_weights(X, X["sample_weight"].fillna(1.0).astype(np.float32))
+    sample_weights = _share_repeated_setups(X, sample_weights)
     sample_weights = _cap_replay_weight(X, sample_weights)
 
     # Recency bias: exponentially emphasize recent outcomes (rolling market adaptation).
@@ -2078,6 +2079,40 @@ def _label_neutral_weights(X, weights):
             if mean > 0 and average > 0:
                 out[side] *= average / mean
     return out.astype(np.float32)
+
+
+def _share_repeated_setups(X, weights):
+    """One market move counts once, however many strategies logged it (30 Dec 2026).
+
+    Exact copies are already removed, but several strategies often log the same asset, side,
+    timeframe and bar. Those rows have near-identical inputs and can end differently (their
+    stops differ), so the model saw one event as many lessons, some contradicting each other.
+    Each group now shares one row's weight. Neighbouring bars keep full weight: weighting those
+    down too made out-of-time predictions slightly worse on 120,000 replayed crypto setups.
+    ``ML_SHARE_REPEATED_SETUPS=0`` turns it off.
+    """
+    columns = {"asset", "timeframe", "direction", "created_at"}
+    if not _env_bool("ML_SHARE_REPEATED_SETUPS", True) or not columns <= set(X.columns):
+        return weights
+    stamps = pd.to_datetime(X["created_at"], errors="coerce", utc=True)
+    seconds = X["timeframe"].astype(str).str.lower().map(
+        {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}).fillna(3600)
+    epoch = (stamps - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds()
+    source = X["source_type"].fillna("").astype(str) if "source_type" in X.columns else pd.Series("", index=X.index)
+    fit_only = source.isin(FIT_ONLY_SOURCES)
+    keys = [X["asset"].astype(str), X["timeframe"].astype(str), X["direction"].astype(str).str.lower(),
+            (epoch // seconds), fit_only]
+    size = weights.groupby(keys, dropna=False).transform("size").where(stamps.notna(), 1).astype(float)
+    if float(size.max()) <= 1:
+        return weights
+    target = X["target"].astype(float) if "target" in X.columns else None
+    mixed = 0
+    if target is not None:
+        rate = target.groupby(keys, dropna=False).transform("mean")
+        mixed = int(((rate > 0) & (rate < 1) & (size > 1)).sum())
+    logger.info("[ml_repeated_setups] rows=%s sharing_a_bar=%s mixed_outcome_rows=%s independent=%.0f",
+                len(X), int((size > 1).sum()), mixed, float((1.0 / size).sum()))
+    return (weights / size).astype(np.float32)
 
 
 def _cap_replay_weight(X, weights):
@@ -3322,7 +3357,26 @@ async def _main_impl(lookback_days: int | None = None):
         logger.info("[ml_regime_features] id=%s filled rows=%s", run_id, len(df))
     except Exception as regime_error:
         logger.warning("[ml_regime_features] id=%s skipped error=%s", run_id, type(regime_error).__name__)
+    try:  # inputs that need the database: past news releases and the correlation with Bitcoin
+        from db.session import get_session as _context_session
+        from ml import alt_data as _alt_data
+
+        def _context_factory():
+            return _context_session(**_training_session_kwargs("ml_training_market_context"))
+
+        _news_rows = await _alt_data.load_news_history(_context_factory)
+        df = await _alt_data.fill_btc_correlation(df, _context_factory)
+        logger.info("[ml_market_context] id=%s news_events=%s btc_corr_rows=%s", run_id, _news_rows,
+                    int((pd.to_numeric(df["btc_corr"], errors="coerce").fillna(0.0) != 0).sum())
+                    if "btc_corr" in df.columns else 0)
+    except Exception as context_error:
+        logger.warning("[ml_market_context] id=%s skipped error=%s", run_id, type(context_error).__name__)
     X_train, y_train, feature_cols, sample_weights, timestamps = await asyncio.to_thread(engineer_features, df)
+    try:
+        logger.info("[ml_feature_coverage] id=%s empty_inputs=%s", run_id,
+                    [c for c in feature_cols if X_train[c].nunique(dropna=False) <= 1])
+    except Exception as coverage_error:
+        logger.debug("[ml_feature_coverage] skipped error=%s", type(coverage_error).__name__)
 
     from ml.model_registry import (
         active_artifact_hash,

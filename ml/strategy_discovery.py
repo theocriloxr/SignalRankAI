@@ -482,13 +482,22 @@ def research_frame(asset: str, klass: str, tf: str, df: pd.DataFrame, rules: Rul
         m_oos = metrics(np.concatenate([r1, r2]))
         if m_oos["profit_factor"] < 1.15 or m_oos["t_stat"] < min_oos_t:
             continue
+        # A rule must beat entering at any time with the same side, stop and target (30 Dec 2026).
+        # Five textbook rules looked profitable on stocks and indices, and random entries did as
+        # well: the market's own rise, not the rule.
+        base_bars, base_r = backtest(ind, pd.Series(True, index=ind.index), cand["direction"], cand["stop_atr"],
+                                     cand["target_r"], hold, cost)
+        m_base = metrics(base_r[base_bars >= is_end])
+        if m_oos["expectancy_r"] <= m_base["expectancy_r"]:
+            continue
         survivors.append({
             "spec_id": spec_id(asset, tf, cand["family"], cand["params"], cand["direction"], cand["stop_atr"],
                                cand["target_r"], style),
             "asset": asset, "asset_class": klass, "timeframe": tf, "trade_profile": style, "family": cand["family"],
             "params": cand["params"], "direction": cand["direction"], "stop_atr": cand["stop_atr"],
             "target_r": cand["target_r"], "max_hold_bars": hold, "cost_fraction": cost,
-            "metrics": {"in_sample": cand["is"], "validation": m1, "holdout": m2, "oos": m_oos},
+            "metrics": {"in_sample": cand["is"], "validation": m1, "holdout": m2, "oos": m_oos,
+                        "any_entry": m_base},
             "data_from": str(ind.index[0].date()), "data_to": str(ind.index[-1].date()), "bars": n,
         })
     survivors.sort(key=lambda s: s["metrics"]["oos"]["expectancy_r"] * math.sqrt(s["metrics"]["oos"]["trades"]),

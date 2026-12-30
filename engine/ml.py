@@ -535,6 +535,7 @@ def score_shadow_signal(
     signal: Dict[str, Any],
     *,
     champion_probability: float | None = None,
+    champion_model_key: str | None = None,
     champion_threshold: float | None = None,
     champion_passed: bool | None = None,
 ) -> dict[str, Any]:
@@ -631,6 +632,7 @@ def score_shadow_signal(
             "error": None,
         }
         result["champion_probability"] = champion_probability
+        result["champion_model_key"] = champion_model_key
         result["champion_threshold"] = champion_threshold
         result["champion_passed"] = champion_passed
         _persist_candidate_forward_observation(signal, result)
@@ -748,6 +750,7 @@ def _persist_candidate_forward_observation(
             "candidate_threshold": float(candidate.get("threshold") or 0.0),
             "candidate_passed": bool(candidate.get("passed")),
             "champion_probability": candidate.get("champion_probability"),
+            "champion_model_key": candidate.get("champion_model_key"),
             "champion_threshold": candidate.get("champion_threshold"),
             "champion_passed": candidate.get("champion_passed"),
             "asset_class_enc": aligned_features.get("asset_class_enc"),
@@ -931,6 +934,12 @@ def score_signal(signal: Dict[str, Any]) -> Optional[float]:
                 _persist_shadow_prediction(signal, 0.0, schema_ok=True, prob_source="out_of_range")
             return None
         prob, calibrated, calibration_version = _apply_probability_calibration(raw_prob)
+        try:
+            from ml.live_reliability import correct as _live_correct
+
+            prob = _live_correct(raw_prob, prob, str(_MODEL_CACHE.get("trained_at") or ""))
+        except Exception:
+            logger.debug("[ml] live reliability unavailable", exc_info=True)
         signal["ml_probability_raw"] = raw_prob
         signal["ml_probability_calibrated"] = prob if calibrated else None
         signal["ml_calibration_version"] = calibration_version if calibrated else None

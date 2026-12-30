@@ -103,3 +103,14 @@ these technologies:
   training);
 - reward hacking (no reinforcement learning);
 - edge-device throttling (server-side only).
+
+## Follow-up, 30 Dec 2026
+
+Measurements: `docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md`.
+
+| Problem | Control | Off switch |
+|---|---|---|
+| Inputs empty live, in training or both | One point-in-time source for both (`ml/alt_data.py`); `[ml_feature_coverage]` lists any input still constant | `ML_ALT_DATA_ENABLED=0` |
+| One market move counted many times | Strategies on the same bar share one weight (`[ml_repeated_setups]`) | `ML_SHARE_REPEATED_SETUPS=0` |
+| Overconfident serving probabilities | Lowered to the model's own live win rate (`ml/live_reliability.py`) | `ML_LIVE_RELIABILITY=0` |
+| Market drift mistaken for a strategy | Discovery compares each rule with entering at any time | none |
