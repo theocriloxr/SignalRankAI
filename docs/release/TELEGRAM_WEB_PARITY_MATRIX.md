@@ -49,6 +49,7 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | `/signals` | FREE | Signals | `/app/signals` |
 | `/signal` | FREE | Signals | `/app/signals` |
 | `/outcome` | FREE | Signals | `/app/signals` |
+| `/trend` | FREE | Signals | — (Telegram-only) |
 | `/proof` | FREE | Signals | `/app/signals` |
 | `/liveprice` | FREE | Market | `/app/markets` |
 | `/market` | FREE | Market | `/app/markets` |
@@ -343,4 +344,4 @@ they need explicit confirmation and a recent sign-in that a chat message cannot 
 | POST | `/webhooks` | — |
 | DELETE | `/webhooks/{webhook_endpoint_id}` | — |
 
-Summary: 137 commands (53 without a web section), 17 web sections, 168 routes (106 without a name-matched command).
+Summary: 138 commands (54 without a web section), 17 web sections, 168 routes (106 without a name-matched command).

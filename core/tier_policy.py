@@ -482,6 +482,7 @@ COMMAND_MINIMUM_TIER: Mapping[str, Tier] = MappingProxyType(
         "signals": Tier.FREE,
         "signal": Tier.FREE,
         "proof": Tier.FREE,
+        "trend": Tier.FREE,
         "outcome": Tier.FREE,
         "profile": Tier.FREE,
         "invite": Tier.FREE,

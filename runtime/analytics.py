@@ -597,6 +597,9 @@ async def run_async(stop_event: asyncio.Event | None=None) -> None:
         if _enabled("DAILY_PICK_ENABLED", True):
             from services.daily_pick import daily_pick_loop
             tasks.append(asyncio.create_task(daily_pick_loop(stop), name="daily-pick"))
+        if _enabled("TREND_BOOK_ENABLED", True):
+            from services.trend_book import trend_book_loop
+            tasks.append(asyncio.create_task(trend_book_loop(stop), name="trend-book"))
         if _enabled("CLAUDE_RESEARCH_ENABLED", True):
             from services.claude_research import claude_research_loop
             tasks.append(asyncio.create_task(claude_research_loop(stop), name="claude-research"))

@@ -40,6 +40,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("signals", "Show signals confirmed for your tier", "FREE", "Signals"),
     CommandSpec("signal", "Open one signal by its reference", "FREE", "Signals"),
     CommandSpec("outcome", "Check a delivered signal outcome", "FREE", "Signals"),
+    CommandSpec("trend", "Crypto Trend: the paper model portfolio and its live record", "FREE", "Signals"),
     CommandSpec("proof", "View verified completed outcomes", "FREE", "Signals"),
     CommandSpec("liveprice", "Fetch the current price of an asset", "FREE", "Market"),
     CommandSpec("market", "View the current multi-asset market overview", "FREE", "Market"),
@@ -184,6 +185,7 @@ OPERATOR_MENU_OMIT = frozenset({
     "cancel", "paper_reset", "paper_close_all", "profile", "connect_broker", "mt5_link", "setlot", "early",
     "report", "track_record", "elite", "my_ideas", "setrisk", "simulate", "apikey", "mystats",  # 9-10 Nov 2026: room for new owner commands; /help still lists them
     "verifybroker",  # 14 Dec 2026: room for /funnel in the owner menu; customers still see it
+    "proof",  # 30 Dec 2026: room for /trend
     "size", "news",  # 25 Dec 2026: customer tools; owners still have them via /help
 })
 

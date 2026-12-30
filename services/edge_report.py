@@ -29,6 +29,20 @@ def verdict(row: Mapping[str, Any]) -> str:
     return "unproven"
 
 
+def long_run(signal: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The study's row for this signal's strategy, market type and timeframe; None when it was not tested."""
+    from services.asset_registry import classify_asset
+
+    asset_class = str(classify_asset(str(signal.get("asset") or signal.get("symbol") or "")) or "").lower()
+    asset_class = {"fx": "forex", "commodities": "commodity", "metal": "commodity"}.get(asset_class, asset_class)
+    name = str(signal.get("strategy_name") or signal.get("strategy") or "").strip().lower()
+    timeframe = str(signal.get("timeframe") or "").strip().lower()
+    for row in study()["rows"]:
+        if (row["strategy"].lower(), row["asset_class"], row["timeframe"]) == (name, asset_class, timeframe):
+            return dict(row)
+    return None
+
+
 def format_report(segments: Mapping[str, Any] | None = None, directions: Iterable[str] = ()) -> str:
     data = study()
     rows = sorted(data["rows"], key=lambda r: -float(r["net_r"]))

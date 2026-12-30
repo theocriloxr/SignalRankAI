@@ -1,5 +1,5 @@
 {
-  "count": 178,
+  "count": 180,
   "flags": [
     {
       "dangerous": false,
@@ -1267,6 +1267,14 @@
     },
     {
       "dangerous": false,
+      "name": "SIGNAL_PROOF_LINE_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
       "name": "SIGNAL_TIMEZONE_DISPLAY_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
@@ -1356,6 +1364,14 @@
     {
       "dangerous": false,
       "name": "TRADING_LEDGER_ENABLED",
+      "production_example_default": null,
+      "required_safe_default": null,
+      "rollback": "restore previous environment value and redeploy",
+      "safe_default_satisfied": null
+    },
+    {
+      "dangerous": false,
+      "name": "TREND_BOOK_ENABLED",
       "production_example_default": null,
       "required_safe_default": null,
       "rollback": "restore previous environment value and redeploy",

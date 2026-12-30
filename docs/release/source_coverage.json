@@ -3,7 +3,7 @@
   "release_decision": "NO-GO",
   "ingestion_is_acceptance": false,
   "source_index_sha256": "c25d86e0fa3d364cc301f49175764942cbe537334f3af9cfe167549283efa7aa",
-  "repository_inventory_sha256": "4e680dd371fb61b4071ac3436927eaa77b804ff225d52f1600381c3c9e3cce00",
+  "repository_inventory_sha256": "842cd14b8927bf17d1d4e968edcff1b8578db156dbd08d3d8f3b97e2e59cfed5",
   "sources": [
     {
       "filename": "SignalRankAI_Master_Blueprint_Implementation_Directive_2026-09-30.docx",
@@ -47,18 +47,18 @@
       "reason": "Bundled documents are accessible; they do not establish access to every original discussion."
     }
   ],
-  "register_rows": 27149,
+  "register_rows": 27155,
   "status_counts": {
     "IMPLEMENTED_NEEDS_IMPROVEMENT": 13,
-    "INCOMPLETE": 27136
+    "INCOMPLETE": 27142
   },
   "reviewed_rows": 13,
-  "unclassified_applicable": 27136,
+  "unclassified_applicable": 27142,
   "unclassified_count_scope": "Conservative upper bound: includes all unresolved applicability reviews, including headings/context.",
   "applicable_reviewed": 13,
   "irrelevant_boilerplate_reviewed": 0,
   "implemented_and_verified": 0,
-  "repository_retained_child_clauses": 68973,
+  "repository_retained_child_clauses": 69015,
   "limitations": [
     "Repository rows retain their complete child clauses through the existing register; these are not yet individually dispositioned.",
     "Private original wording remains retrievable by source anchor/hash in the supplied bundle and ignored local intake.",

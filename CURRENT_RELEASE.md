@@ -140,6 +140,7 @@ The current release candidate also includes:
   random-entry benchmark in strategy discovery: docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md
 - `/edge` (owner): each setup over years of history next to its last 60 days; trading cost in R on signal cards;
   replay of the 60-day filter: docs/research/EVIDENCE_FILTER_REPLAY_20261230.md
+- Crypto Trend (30 Dec 2026): a daily paper model portfolio with `/trend` (`services/trend_book.py`, results in `docs/research/CRYPTO_TREND_20261230.md`; promising, not proven, no orders). Signal cards state how each setup did over years (`SIGNAL_PROOF_LINE_ENABLED`). The Wednesday and Friday news pauses now need a real high-impact US release within two hours, and stay as before when the calendar has no times. Optional `LONG_RUN_VETO_ENABLED` (off) refuses setups that lost over years.
 - setuptools 84.0.0 -> 84.1.0 (GHSA-xmj3-9gf7-h52w; build-time only, the runtime image removes setuptools). Pillow 13.0.0 has CVE-2026-137940 (ImageMath divide on crafted TIFF) with no fixed release; SignalRank only draws its own charts and never uses ImageMath. The owner approved an audit exception for that one ID on 28 Dec (`docs/security/PYTHON_AUDIT_EXCEPTIONS.md`). npm production audit: 0.
 
 ### 27 Dec 2026: Claude is the AI backend (no schema change)

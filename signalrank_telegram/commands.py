@@ -3893,6 +3893,19 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 			await message.reply_text(safe_command_error("Could not load signals.", exc))
 
 
+async def trend_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+	"""The Crypto Trend paper portfolio and its live record (services/trend_book.py)."""
+	if await _public_guard(update):
+		return
+	if update.message is None:
+		return
+	from services.trend_book import load_text
+
+	text = await load_text()
+	for start in range(0, len(text), 3900):
+		await update.message.reply_text(text[start:start + 3900])
+
+
 async def proof_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 	"""Show a free-friendly proof feed with recent verified outcomes."""
 	if await _public_guard(update):

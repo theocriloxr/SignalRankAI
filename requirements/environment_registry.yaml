@@ -31,7 +31,7 @@
     "path": "docs/specs/SIGNALRANKAI_V7_MASTER_BUILD_PROMPT_2026-07-27.md",
     "sha256": "da44815d075e90ff2447a2e9287a8e6c299776529eccda6cbd52a608b278e374"
   },
-  "variable_count": 1493,
+  "variable_count": 1495,
   "variables": [
     {
       "declared_defaults": {},
@@ -50,7 +50,7 @@
       "read_locations": [
         "services/performance_ledger.py:1345",
         "services/performance_ledger.py:1579",
-        "signalrank_telegram/commands.py:6105"
+        "signalrank_telegram/commands.py:6118"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -74,7 +74,7 @@
       "name": "ACTIVE_SIGNAL_KEYBOARD_REFRESH_CONCURRENCY",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:5896"
+        "signalrank_telegram/bot.py:5897"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -88,7 +88,7 @@
       "name": "ACTIVE_SIGNAL_KEYBOARD_REFRESH_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:5870"
+        "signalrank_telegram/bot.py:5871"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -114,7 +114,7 @@
       "name": "ACTIVE_SIGNAL_KEYBOARD_REFRESH_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:5862"
+        "signalrank_telegram/bot.py:5863"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -128,7 +128,7 @@
       "name": "ACTIVE_SIGNAL_KEYBOARD_REFRESH_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10813"
+        "signalrank_telegram/bot.py:10815"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -142,7 +142,7 @@
       "name": "ACTIVE_SIGNAL_KEYBOARD_REFRESH_TELEGRAM_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:5883"
+        "signalrank_telegram/bot.py:5884"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1499,13 +1499,13 @@
         "db/migration_environment.py:9",
         "engine/admin_pulse.py:1169",
         "engine/core.py:1374",
-        "engine/core.py:6447",
+        "engine/core.py:6459",
         "payments/paystack_policy.py:45",
         "railway_main.py:1195",
         "railway_main.py:2269",
-        "signalrank_telegram/bot.py:1842",
-        "signalrank_telegram/bot.py:2723",
-        "signalrank_telegram/bot.py:2749",
+        "signalrank_telegram/bot.py:1843",
+        "signalrank_telegram/bot.py:2724",
+        "signalrank_telegram/bot.py:2750",
         "web/app.py:61"
       ],
       "required_by_code": true,
@@ -1635,7 +1635,7 @@
       "name": "APP_VERSION",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:5904",
+        "signalrank_telegram/commands.py:5917",
         "signalrank_telegram/owner_commands.py:2219"
       ],
       "required_by_code": true,
@@ -1656,7 +1656,7 @@
       "name": "ASSET_BLACKLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2182"
+        "engine/core.py:2194"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1685,7 +1685,7 @@
       "name": "ASSET_CLASSES_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2204"
+        "engine/core.py:2216"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -1963,7 +1963,7 @@
       "name": "AUTO_ANALYST_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:7303",
+        "engine/core.py:7315",
         "services/automated_analyst.py:24"
       ],
       "required_by_code": true,
@@ -2009,7 +2009,7 @@
       "read_locations": [
         "engine/tiered_executor.py:47",
         "services/mt5_signal_router.py:1748",
-        "signalrank_telegram/commands.py:7835"
+        "signalrank_telegram/commands.py:7848"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2213,7 +2213,7 @@
       "name": "BOT_COMMAND_AUDIT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:4088"
+        "signalrank_telegram/bot.py:4089"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2227,7 +2227,7 @@
       "name": "BOT_COMMAND_SCOPE_BATCH_SIZE",
       "production_example_default": "25",
       "read_locations": [
-        "signalrank_telegram/bot.py:6467"
+        "signalrank_telegram/bot.py:6468"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2237,7 +2237,7 @@
       "name": "BOT_COMMAND_SCOPE_BULK_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6412"
+        "signalrank_telegram/bot.py:6413"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2247,7 +2247,7 @@
       "name": "BOT_COMMAND_SCOPE_BULK_REFRESH_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6407"
+        "signalrank_telegram/bot.py:6408"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2261,7 +2261,7 @@
       "name": "BOT_COMMAND_SCOPE_CONCURRENCY",
       "production_example_default": "4",
       "read_locations": [
-        "signalrank_telegram/bot.py:6442"
+        "signalrank_telegram/bot.py:6443"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2271,7 +2271,7 @@
       "name": "BOT_INIT_STALE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6218"
+        "signalrank_telegram/bot.py:6219"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2281,7 +2281,7 @@
       "name": "BOT_MINIMAL_SCHEDULER_MODE",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10455"
+        "signalrank_telegram/bot.py:10457"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2301,7 +2301,7 @@
       "name": "BOT_SCHEDULER_PERSISTENT_JOBSTORE_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10363"
+        "signalrank_telegram/bot.py:10365"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2321,8 +2321,8 @@
       "name": "BOT_USERNAME",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:4777",
-        "signalrank_telegram/commands.py:8273",
+        "signalrank_telegram/commands.py:4790",
+        "signalrank_telegram/commands.py:8286",
         "web/platform_api.py:4256",
         "web/platform_api.py:4342"
       ],
@@ -2335,7 +2335,7 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:385",
-        "signalrank_telegram/bot.py:6319"
+        "signalrank_telegram/bot.py:6320"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2347,7 +2347,7 @@
       "read_locations": [
         "services/performance_ledger.py:1344",
         "services/performance_ledger.py:1578",
-        "signalrank_telegram/commands.py:6104"
+        "signalrank_telegram/commands.py:6117"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2487,7 +2487,7 @@
       "name": "BROKER_RECONCILE_GRACE_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8897"
+        "signalrank_telegram/bot.py:8899"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2497,7 +2497,7 @@
       "name": "BROKER_RECONCILE_STALE_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8898"
+        "signalrank_telegram/bot.py:8900"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2685,7 +2685,7 @@
       "production_example_default": null,
       "read_locations": [
         "services/performance_ledger.py:1349",
-        "signalrank_telegram/commands.py:6106"
+        "signalrank_telegram/commands.py:6119"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2778,7 +2778,7 @@
       "name": "CHECK_OUTCOME_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7748"
+        "signalrank_telegram/bot.py:7750"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2788,7 +2788,7 @@
       "name": "CHECK_OUTCOME_MAX_SNAPSHOT_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7708"
+        "signalrank_telegram/bot.py:7710"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2798,7 +2798,7 @@
       "name": "CHECK_OUTCOME_RECONCILE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7678"
+        "signalrank_telegram/bot.py:7680"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -2808,7 +2808,7 @@
       "name": "CHECK_OUTCOME_SNAPSHOT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7694"
+        "signalrank_telegram/bot.py:7696"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3090,7 +3090,7 @@
       "name": "COMMAND_HANDLER_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:3956"
+        "signalrank_telegram/bot.py:3957"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3120,7 +3120,7 @@
       "name": "CONFLUENCE_GATE_MIN",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:4373",
+        "engine/core.py:4385",
         "engine/threshold_optimizer.py:100"
       ],
       "required_by_code": true,
@@ -3452,7 +3452,7 @@
       "name": "CORNIX_BLOCK_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/tier_signal_formatter.py:1383"
+        "signalrank_telegram/tier_signal_formatter.py:1404"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3493,7 +3493,7 @@
       "production_example_default": null,
       "read_locations": [
         "config.py:171",
-        "engine/core.py:6723"
+        "engine/core.py:6735"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3828,7 +3828,7 @@
       "name": "DASHBOARD_URL",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/command_access.py:491",
+        "signalrank_telegram/command_access.py:493",
         "signalrank_telegram/commands.py:3472"
       ],
       "required_by_code": true,
@@ -3970,7 +3970,7 @@
       "name": "DATA_INTEGRITY_BACKFILL_INTERVAL_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10613"
+        "signalrank_telegram/bot.py:10615"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -3980,7 +3980,7 @@
       "name": "DATA_INTEGRITY_BACKFILL_RUN_AT_STARTUP",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10620"
+        "signalrank_telegram/bot.py:10622"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4446,7 +4446,7 @@
       "name": "DB_START_TIMEOUT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:5628"
+        "signalrank_telegram/commands.py:5641"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4542,7 +4542,7 @@
       "name": "DEFAULT_ACCOUNT_BALANCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5452"
+        "engine/core.py:5464"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4572,8 +4572,8 @@
       "name": "DEFAULT_RR",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2064",
-        "engine/core.py:5143"
+        "engine/core.py:2076",
+        "engine/core.py:5155"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4599,7 +4599,7 @@
       "production_example_default": "day",
       "read_locations": [
         "data/market_data.py:77",
-        "engine/core.py:2309"
+        "engine/core.py:2321"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4619,7 +4619,7 @@
       "name": "DELIVERY_ASSET_LOCK_IGNORE_STALE_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1770"
+        "signalrank_telegram/bot.py:1771"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4634,12 +4634,12 @@
       "name": "DELIVERY_AUDIENCE_ALLOWLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:6445",
+        "engine/core.py:6457",
         "payments/paystack_policy.py:71",
         "railway_main.py:2921",
         "railway_main.py:3036",
         "services/delivery_authorization.py:44",
-        "signalrank_telegram/bot.py:1306",
+        "signalrank_telegram/bot.py:1307",
         "signalrank_telegram/bot.py:255"
       ],
       "required_by_code": true,
@@ -5011,7 +5011,7 @@
       "production_example_default": null,
       "read_locations": [
         "db/pg_features.py:1477",
-        "signalrank_telegram/bot.py:1794"
+        "signalrank_telegram/bot.py:1795"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5362,7 +5362,7 @@
       "production_example_default": null,
       "read_locations": [
         "services/performance_ledger.py:1352",
-        "signalrank_telegram/commands.py:6108"
+        "signalrank_telegram/commands.py:6121"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5649,7 +5649,7 @@
       "name": "ENGINE_ASSET_BLACKLIST",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2182"
+        "engine/core.py:2194"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5694,7 +5694,7 @@
       "name": "ENGINE_DATABASE_UNIVERSE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3236"
+        "engine/core.py:3248"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -5747,7 +5747,7 @@
       "name": "ENGINE_EMPTY_CYCLE_SLEEP_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2855"
+        "engine/core.py:2867"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6199,7 +6199,7 @@
       "read_locations": [
         "services/performance_ledger.py:1347",
         "services/performance_ledger.py:1580",
-        "signalrank_telegram/commands.py:6106"
+        "signalrank_telegram/commands.py:6119"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6539,7 +6539,7 @@
       "name": "FREE_DIRECT_DISPATCH",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:5651"
+        "signalrank_telegram/bot.py:5652"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6549,7 +6549,7 @@
       "name": "FREE_DISTRIBUTION_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10750"
+        "signalrank_telegram/bot.py:10752"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6559,7 +6559,7 @@
       "name": "FREE_FOMO_DISPATCH_ONLY",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:4427"
+        "signalrank_telegram/bot.py:4428"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6686,7 +6686,7 @@
       "production_example_default": null,
       "read_locations": [
         "payments/paystack_policy.py:70",
-        "signalrank_telegram/bot.py:1305"
+        "signalrank_telegram/bot.py:1306"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6761,7 +6761,7 @@
         "services/gemini_ml.py:51",
         "signalrank_telegram/admin_commands.py:253",
         "signalrank_telegram/commands.py:2816",
-        "signalrank_telegram/commands.py:6254"
+        "signalrank_telegram/commands.py:6267"
       ],
       "required_by_code": true,
       "sensitive": true
@@ -6771,7 +6771,7 @@
       "name": "GEMINI_DAILY_REVIEW_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10309"
+        "signalrank_telegram/bot.py:10311"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6826,8 +6826,8 @@
       "name": "GEMINI_REVIEW_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10251",
-        "signalrank_telegram/bot.py:10306"
+        "signalrank_telegram/bot.py:10253",
+        "signalrank_telegram/bot.py:10308"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -6929,7 +6929,7 @@
         "engine/admin_pulse.py:344",
         "engine/core.py:1774",
         "engine/core.py:1799",
-        "engine/core.py:3594",
+        "engine/core.py:3606",
         "engine/shadow_outcome_worker.py:247",
         "railway_main.py:1198",
         "railway_main.py:3264",
@@ -6955,7 +6955,7 @@
       "name": "HELP_MENU_CACHE_TTL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/command_access.py:575"
+        "signalrank_telegram/command_access.py:577"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7352,7 +7352,7 @@
       "name": "LEADERBOARD_MIN_AVG_R",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8392"
+        "signalrank_telegram/commands.py:8405"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7362,7 +7362,7 @@
       "name": "LEADERBOARD_MIN_TRACKED_TRADES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8390"
+        "signalrank_telegram/commands.py:8403"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7372,7 +7372,7 @@
       "name": "LEADERBOARD_MIN_WIN_RATE",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:8391"
+        "signalrank_telegram/commands.py:8404"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7672,7 +7672,7 @@
       "name": "MARKET_CIRCUIT_BREAKER_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3074"
+        "engine/core.py:3086"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8155,7 +8155,7 @@
       "read_locations": [
         "services/performance_ledger.py:1348",
         "services/performance_ledger.py:1580",
-        "signalrank_telegram/commands.py:6106"
+        "signalrank_telegram/commands.py:6119"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8613,7 +8613,7 @@
       "name": "ML_GATE_MODE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2533"
+        "engine/core.py:2545"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8623,7 +8623,7 @@
       "name": "ML_HARD_FILTER_MIN",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:4808"
+        "engine/core.py:4820"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8633,7 +8633,7 @@
       "name": "ML_HIGH_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5439"
+        "engine/core.py:5451"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8673,7 +8673,7 @@
       "name": "ML_MACRO_TREND_BARS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:2966"
+        "engine/core.py:2978"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8727,7 +8727,7 @@
       "name": "ML_MEDIUM_CONFIDENCE",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5441"
+        "engine/core.py:5453"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8860,7 +8860,7 @@
         "engine/dynamic_threshold.py:58",
         "engine/threshold_optimizer.py:86",
         "signalrank_telegram/admin_commands.py:113",
-        "signalrank_telegram/bot.py:10199",
+        "signalrank_telegram/bot.py:10201",
         "signalrank_telegram/commands.py:863",
         "web/platform_api.py:2304",
         "worker/ai_feedback.py:151"
@@ -8973,7 +8973,7 @@
       "name": "ML_RISK_HIGH_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5440"
+        "engine/core.py:5452"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8983,7 +8983,7 @@
       "name": "ML_RISK_LOW_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5444"
+        "engine/core.py:5456"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -8993,7 +8993,7 @@
       "name": "ML_RISK_MEDIUM_PCT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5442"
+        "engine/core.py:5454"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9212,9 +9212,9 @@
       "name": "MONITOR_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:3096",
-        "signalrank_telegram/bot.py:7095",
-        "signalrank_telegram/bot.py:7157"
+        "signalrank_telegram/bot.py:3097",
+        "signalrank_telegram/bot.py:7097",
+        "signalrank_telegram/bot.py:7159"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9224,7 +9224,7 @@
       "name": "MONITOR_LIVE_PRICE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:3196"
+        "signalrank_telegram/bot.py:3197"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9234,7 +9234,7 @@
       "name": "MONITOR_RECONCILE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7064"
+        "signalrank_telegram/bot.py:7066"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9249,7 +9249,7 @@
       "name": "MONITOR_REFRESH_CONCURRENCY",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10034"
+        "signalrank_telegram/bot.py:10036"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9264,7 +9264,7 @@
       "name": "MONITOR_REFRESH_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10035"
+        "signalrank_telegram/bot.py:10037"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9288,7 +9288,7 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:2972",
-        "signalrank_telegram/bot.py:10470"
+        "signalrank_telegram/bot.py:10472"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9303,7 +9303,7 @@
       "name": "MONITOR_REFRESH_JOB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10163"
+        "signalrank_telegram/bot.py:10165"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9318,7 +9318,7 @@
       "name": "MONITOR_REFRESH_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10033"
+        "signalrank_telegram/bot.py:10035"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9333,7 +9333,7 @@
       "name": "MONITOR_REFRESH_SNAPSHOT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10036"
+        "signalrank_telegram/bot.py:10038"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9348,7 +9348,7 @@
       "name": "MONITOR_REFRESH_TELEGRAM_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10037"
+        "signalrank_telegram/bot.py:10039"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9358,7 +9358,7 @@
       "name": "MONITOR_SNAPSHOT_MAX_AGE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:3158"
+        "signalrank_telegram/bot.py:3159"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9413,7 +9413,7 @@
       "name": "MT5_EXECUTION_RETENTION_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8978"
+        "signalrank_telegram/bot.py:8980"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -9702,7 +9702,7 @@
       "name": "NEWS_WINDOW_MINUTES",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:319"
+        "engine/regime.py:335"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10493,7 +10493,7 @@
       "name": "OUTCOME_CATCHUP_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9134"
+        "signalrank_telegram/bot.py:9136"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10503,7 +10503,7 @@
       "name": "OUTCOME_CATCHUP_MAX_AGE_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9132"
+        "signalrank_telegram/bot.py:9134"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10513,7 +10513,7 @@
       "name": "OUTCOME_CATCHUP_MIN_AGE_HOURS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9133"
+        "signalrank_telegram/bot.py:9135"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10569,7 +10569,7 @@
       "name": "OUTCOME_GLOBAL_ADMIN_OWNER_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:4470"
+        "signalrank_telegram/commands.py:4483"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10579,7 +10579,7 @@
       "name": "OUTCOME_GLOBAL_FREE_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:4468"
+        "signalrank_telegram/commands.py:4481"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10589,7 +10589,7 @@
       "name": "OUTCOME_GLOBAL_PAID_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/commands.py:4472"
+        "signalrank_telegram/commands.py:4485"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10631,7 +10631,7 @@
       "name": "OUTCOME_MISSED_ENTRY_FALLBACK_HOURS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9249"
+        "signalrank_telegram/bot.py:9251"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10673,7 +10673,7 @@
       "name": "OUTCOME_NOTIFICATION_HISTORICAL_AFTER_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8236"
+        "signalrank_telegram/bot.py:8238"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10684,7 +10684,7 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:2967",
-        "signalrank_telegram/bot.py:10466"
+        "signalrank_telegram/bot.py:10468"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10694,7 +10694,7 @@
       "name": "OUTCOME_NOTIFICATION_INTER_SEND_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:4358"
+        "signalrank_telegram/bot.py:4359"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10706,8 +10706,8 @@
       "name": "OUTCOME_NOTIFICATION_JOB_BUDGET_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7908",
-        "signalrank_telegram/bot.py:8549"
+        "signalrank_telegram/bot.py:7910",
+        "signalrank_telegram/bot.py:8551"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10717,7 +10717,7 @@
       "name": "OUTCOME_NOTIFICATION_JOB_LEASE_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8550"
+        "signalrank_telegram/bot.py:8552"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10727,7 +10727,7 @@
       "name": "OUTCOME_NOTIFICATION_MAX_OUTCOMES_PER_RUN",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:7907"
+        "signalrank_telegram/bot.py:7909"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10739,7 +10739,7 @@
       "name": "OUTCOME_NOTIFICATION_PRICE_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8155"
+        "signalrank_telegram/bot.py:8157"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10749,7 +10749,7 @@
       "name": "OUTCOME_NOTIFICATION_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10462"
+        "signalrank_telegram/bot.py:10464"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10761,7 +10761,7 @@
       "name": "OUTCOME_NOTIFICATION_START_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10462"
+        "signalrank_telegram/bot.py:10464"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10863,7 +10863,7 @@
       "name": "OUTCOME_SCAN_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9128"
+        "signalrank_telegram/bot.py:9130"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -10873,7 +10873,7 @@
       "name": "OUTCOME_SCAN_MAX_AGE_DAYS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:9126"
+        "signalrank_telegram/bot.py:9128"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11044,7 +11044,7 @@
       "read_locations": [
         "data/get_live_price.py:112",
         "data/get_live_price.py:656",
-        "engine/core.py:6464",
+        "engine/core.py:6476",
         "payments/paystack_policy.py:72",
         "railway_main.py:2997",
         "railway_main.py:589"
@@ -11854,7 +11854,7 @@
       "read_locations": [
         "services/performance_ledger.py:1346",
         "services/performance_ledger.py:1579",
-        "signalrank_telegram/commands.py:6105"
+        "signalrank_telegram/commands.py:6118"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -11868,7 +11868,7 @@
       "read_locations": [
         "db/pg_features.py:1340",
         "signalrank_telegram/commands.py:3602",
-        "signalrank_telegram/commands.py:8430"
+        "signalrank_telegram/commands.py:8443"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12393,7 +12393,7 @@
       "name": "PROFILE_DEBUG_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6131"
+        "signalrank_telegram/bot.py:6132"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12415,7 +12415,7 @@
       "name": "PROFILE_DEMAND_LOAD_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:3139"
+        "engine/core.py:3151"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12608,7 +12608,7 @@
       "production_example_default": null,
       "read_locations": [
         "services/performance_ledger.py:1351",
-        "signalrank_telegram/commands.py:6107"
+        "signalrank_telegram/commands.py:6120"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -12831,7 +12831,7 @@
         "engine/admin_pulse.py:230",
         "engine/core.py:1775",
         "engine/core.py:1800",
-        "engine/core.py:3595",
+        "engine/core.py:3607",
         "engine/shadow_outcome_worker.py:246",
         "railway_main.py:1199",
         "web/app.py:613"
@@ -12851,14 +12851,14 @@
         "data/market_data.py:788",
         "data/pair_discovery.py:836",
         "engine/core.py:1373",
-        "engine/core.py:2893",
-        "engine/core.py:3483",
+        "engine/core.py:2905",
+        "engine/core.py:3495",
         "payments/paystack_policy.py:44",
         "railway_main.py:1194",
         "signalrank_telegram/admin_commands.py:233",
-        "signalrank_telegram/bot.py:1841",
-        "signalrank_telegram/bot.py:2722",
-        "signalrank_telegram/bot.py:2748",
+        "signalrank_telegram/bot.py:1842",
+        "signalrank_telegram/bot.py:2723",
+        "signalrank_telegram/bot.py:2749",
         "signalrank_telegram/commands.py:2795",
         "signalrank_telegram/owner_commands.py:2224"
       ],
@@ -12896,9 +12896,9 @@
         "services/platform/identity.py:1156",
         "services/platform/identity.py:657",
         "services/platform/webhooks.py:106",
-        "signalrank_telegram/bot.py:1841",
-        "signalrank_telegram/bot.py:2722",
-        "signalrank_telegram/bot.py:2748",
+        "signalrank_telegram/bot.py:1842",
+        "signalrank_telegram/bot.py:2723",
+        "signalrank_telegram/bot.py:2749",
         "web/app.py:61",
         "web/platform_api.py:1400"
       ],
@@ -12926,7 +12926,7 @@
         "engine/admin_pulse.py:344",
         "engine/core.py:1774",
         "engine/core.py:1799",
-        "engine/core.py:3594",
+        "engine/core.py:3606",
         "engine/shadow_outcome_worker.py:247",
         "railway_main.py:1198",
         "railway_main.py:3264",
@@ -12982,12 +12982,12 @@
         "core/tier_constants.py:147",
         "data/pair_discovery.py:835",
         "db/session.py:26",
-        "engine/core.py:2893",
-        "engine/core.py:3483",
+        "engine/core.py:2905",
+        "engine/core.py:3495",
         "railway_main.py:1461",
         "railway_main.py:1537",
         "signalrank_telegram/admin_commands.py:233",
-        "signalrank_telegram/bot.py:6204",
+        "signalrank_telegram/bot.py:6205",
         "signalrank_telegram/commands.py:2795"
       ],
       "required_by_code": true,
@@ -13268,7 +13268,7 @@
       "production_example_default": null,
       "read_locations": [
         "db/pg_features.py:3923",
-        "signalrank_telegram/commands.py:8341",
+        "signalrank_telegram/commands.py:8354",
         "web/platform_api.py:4272"
       ],
       "required_by_code": true,
@@ -13282,7 +13282,7 @@
         "db/pg_features.py:3517",
         "db/pg_features.py:3737",
         "db/pg_features.py:3924",
-        "signalrank_telegram/commands.py:8343",
+        "signalrank_telegram/commands.py:8356",
         "web/platform_api.py:4274"
       ],
       "required_by_code": true,
@@ -13294,7 +13294,7 @@
       "production_example_default": null,
       "read_locations": [
         "db/pg_features.py:3950",
-        "signalrank_telegram/commands.py:8342",
+        "signalrank_telegram/commands.py:8355",
         "web/platform_api.py:4273"
       ],
       "required_by_code": true,
@@ -13305,7 +13305,7 @@
       "name": "REFRESH_ACTIVE_SIGNAL_LIMIT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6554"
+        "signalrank_telegram/bot.py:6555"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13315,7 +13315,7 @@
       "name": "REFRESH_ACTIVE_SIGNAL_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6551"
+        "signalrank_telegram/bot.py:6552"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13325,7 +13325,7 @@
       "name": "REGIME_ADX_RANGING",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:279"
+        "engine/regime.py:295"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13345,7 +13345,7 @@
       "name": "REGIME_ADX_TREND",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:278"
+        "engine/regime.py:294"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13355,7 +13355,7 @@
       "name": "REGIME_ATR_VOLATILE",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:280"
+        "engine/regime.py:296"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13365,7 +13365,7 @@
       "name": "REGIME_BB_RANGING",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:281"
+        "engine/regime.py:297"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13375,7 +13375,7 @@
       "name": "REGIME_CACHE_TTL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/regime.py:209"
+        "engine/regime.py:225"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13761,7 +13761,7 @@
       "name": "RESEND_START_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10730"
+        "signalrank_telegram/bot.py:10732"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -13784,7 +13784,7 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:2962",
-        "signalrank_telegram/bot.py:10726",
+        "signalrank_telegram/bot.py:10728",
         "signalrank_telegram/bot.py:309"
       ],
       "required_by_code": true,
@@ -13795,7 +13795,7 @@
       "name": "RESEND_UNSENT_STARTUP_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:10730"
+        "signalrank_telegram/bot.py:10732"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15022,6 +15022,16 @@
       "sensitive": false
     },
     {
+      "declared_defaults": {},
+      "name": "SIGNAL_PROOF_LINE_ENABLED",
+      "production_example_default": null,
+      "read_locations": [
+        "signalrank_telegram/tier_signal_formatter.py:807"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
       "declared_defaults": {
         ".env.example": "85"
       },
@@ -15146,7 +15156,7 @@
       "name": "SIGNAL_UPDATE_MIN_ML_DELTA",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1684"
+        "signalrank_telegram/bot.py:1685"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15156,7 +15166,7 @@
       "name": "SIGNAL_UPDATE_MIN_NEWS_DELTA",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1685"
+        "signalrank_telegram/bot.py:1686"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15166,7 +15176,7 @@
       "name": "SIGNAL_UPDATE_MIN_ROI_DELTA",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1682"
+        "signalrank_telegram/bot.py:1683"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15176,7 +15186,7 @@
       "name": "SIGNAL_UPDATE_MIN_RR_DELTA",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1683"
+        "signalrank_telegram/bot.py:1684"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15190,7 +15200,7 @@
       "name": "SIMULATION_MIN_CONFIRMED_OUTCOMES",
       "production_example_default": "10",
       "read_locations": [
-        "signalrank_telegram/commands.py:6796",
+        "signalrank_telegram/commands.py:6809",
         "web/platform_api.py:5599"
       ],
       "required_by_code": true,
@@ -15205,7 +15215,7 @@
       "name": "SIMULATION_RUNS",
       "production_example_default": "2000",
       "read_locations": [
-        "signalrank_telegram/commands.py:6830",
+        "signalrank_telegram/commands.py:6843",
         "web/platform_api.py:5638"
       ],
       "required_by_code": true,
@@ -15218,7 +15228,7 @@
       "read_locations": [
         "services/performance_ledger.py:1284",
         "services/performance_ledger.py:1572",
-        "signalrank_telegram/commands.py:6102"
+        "signalrank_telegram/commands.py:6115"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15248,7 +15258,7 @@
       "name": "SMART_EXIT_BTC_CRASH_PCT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8579"
+        "signalrank_telegram/bot.py:8581"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15258,7 +15268,7 @@
       "name": "SMART_EXIT_MAX_SL_SHARE",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8577"
+        "signalrank_telegram/bot.py:8579"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15268,7 +15278,7 @@
       "name": "SMART_EXIT_MIN_CONFLUENCE_VOTES",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8578"
+        "signalrank_telegram/bot.py:8580"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15278,7 +15288,7 @@
       "name": "SMART_EXIT_MIN_LOSS_PCT",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:8576"
+        "signalrank_telegram/bot.py:8578"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15659,7 +15669,7 @@
         "services/performance_ledger.py:1343",
         "services/performance_ledger.py:1353",
         "services/performance_ledger.py:1576",
-        "signalrank_telegram/commands.py:6103"
+        "signalrank_telegram/commands.py:6116"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15672,7 +15682,7 @@
         "services/performance_ledger.py:1343",
         "services/performance_ledger.py:1354",
         "services/performance_ledger.py:1576",
-        "signalrank_telegram/commands.py:6103"
+        "signalrank_telegram/commands.py:6116"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15812,7 +15822,7 @@
         "data/fetcher.py:2152",
         "engine/admin_pulse.py:1053",
         "engine/admin_pulse.py:843",
-        "engine/core.py:1974",
+        "engine/core.py:1986",
         "engine/signal_deduplicator.py:1107",
         "railway_main.py:2983",
         "railway_main.py:3493",
@@ -15851,7 +15861,7 @@
       "name": "TELEGRAM_BROADCAST_RPS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1368"
+        "signalrank_telegram/bot.py:1369"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15905,7 +15915,7 @@
       "name": "TELEGRAM_GLOBAL_SEND_DELAY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1344"
+        "signalrank_telegram/bot.py:1345"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -15963,7 +15973,7 @@
       "name": "TELEGRAM_RETRY_AFTER_MAX_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:1348"
+        "signalrank_telegram/bot.py:1349"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16018,7 +16028,7 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:2957",
-        "signalrank_telegram/bot.py:1352"
+        "signalrank_telegram/bot.py:1353"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16081,12 +16091,12 @@
       "production_example_default": null,
       "read_locations": [
         "railway_main.py:1136",
-        "signalrank_telegram/bot.py:10845",
-        "signalrank_telegram/bot.py:6204",
-        "signalrank_telegram/bot.py:6222",
-        "signalrank_telegram/bot.py:6238",
-        "signalrank_telegram/bot.py:6299",
-        "signalrank_telegram/bot.py:6303"
+        "signalrank_telegram/bot.py:10847",
+        "signalrank_telegram/bot.py:6205",
+        "signalrank_telegram/bot.py:6223",
+        "signalrank_telegram/bot.py:6239",
+        "signalrank_telegram/bot.py:6300",
+        "signalrank_telegram/bot.py:6304"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16158,7 +16168,7 @@
       "name": "TERMS_BLAST_ON_DEPLOY",
       "production_example_default": null,
       "read_locations": [
-        "signalrank_telegram/bot.py:6492"
+        "signalrank_telegram/bot.py:6493"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16301,7 +16311,7 @@
       "read_locations": [
         "services/performance_ledger.py:1283",
         "services/performance_ledger.py:1572",
-        "signalrank_telegram/commands.py:6102"
+        "signalrank_telegram/commands.py:6115"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16333,7 +16343,7 @@
       "read_locations": [
         "services/performance_ledger.py:1350",
         "services/performance_ledger.py:1380",
-        "signalrank_telegram/commands.py:6107"
+        "signalrank_telegram/commands.py:6120"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16354,8 +16364,8 @@
       "production_example_default": null,
       "read_locations": [
         "data/startup_selfcheck.py:56",
-        "engine/core.py:2828",
-        "engine/core.py:3165"
+        "engine/core.py:2840",
+        "engine/core.py:3177"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16642,6 +16652,16 @@
     },
     {
       "declared_defaults": {},
+      "name": "TREND_BOOK_ENABLED",
+      "production_example_default": null,
+      "read_locations": [
+        "services/trend_book.py:42"
+      ],
+      "required_by_code": true,
+      "sensitive": false
+    },
+    {
+      "declared_defaults": {},
       "name": "TRUSTED_CLIENT_IP_HEADER",
       "production_example_default": null,
       "read_locations": [
@@ -16892,9 +16912,9 @@
       "production_example_default": null,
       "read_locations": [
         "services/waitlist_jobs.py:48",
-        "signalrank_telegram/bot.py:9626",
+        "signalrank_telegram/bot.py:9628",
         "signalrank_telegram/commands.py:278",
-        "signalrank_telegram/commands.py:5042",
+        "signalrank_telegram/commands.py:5055",
         "web/app.py:1335"
       ],
       "required_by_code": true,
@@ -16925,7 +16945,7 @@
       "name": "VOLATILITY_WIDEN_ATR_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5157"
+        "engine/core.py:5169"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16935,7 +16955,7 @@
       "name": "VOLATILITY_WIDEN_SL_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5159"
+        "engine/core.py:5171"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -16945,7 +16965,7 @@
       "name": "VOLATILITY_WIDEN_TP_MULT",
       "production_example_default": null,
       "read_locations": [
-        "engine/core.py:5160"
+        "engine/core.py:5172"
       ],
       "required_by_code": true,
       "sensitive": false

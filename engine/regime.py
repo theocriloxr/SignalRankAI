@@ -196,6 +196,22 @@ def _calc_bollinger_width(closes: list, period: int = 20) -> Optional[float]:
 # ─── Regime detector ──────────────────────────────────────────────────────────
 
 
+def _us_release_near(minutes: int = 120) -> bool:
+    """Is a high-impact US release within ``minutes``? True as well when the calendar has no real times.
+
+    The usual hours alone paused every market each Wednesday 19:00-21:00 UTC, whether or not the
+    Fed met (30 Dec 2026).
+    """
+    try:
+        from services.economic_calendar import calendar_status, news_window_event_sync
+
+        event = news_window_event_sync("US500", buffer_minutes=minutes)  # also loads the calendar
+        status = calendar_status()
+        return event is not None or bool(status["fallback"]) or not status["timed_events"]
+    except Exception:
+        return True
+
+
 class RegimeDetector:
     """
     Market regime detector using ADX, ATR, and Bollinger Width.
@@ -326,11 +342,11 @@ class RegimeDetector:
             minute = now_utc.minute
 
             # US Non-Farm Payrolls: first Friday of each month at 13:30 UTC
-            if weekday == 4 and hour == 13 and 25 <= minute <= 45:
+            if weekday == 4 and hour == 13 and 25 <= minute <= 45 and _us_release_near():
                 return True
 
             # FOMC decisions: check for common times (Wed, 19:00-20:30 UTC)
-            if weekday == 2 and 19 <= hour <= 20:
+            if weekday == 2 and 19 <= hour <= 20 and _us_release_near():
                 return True
 
             # US CPI: usually 13:30 UTC on report day

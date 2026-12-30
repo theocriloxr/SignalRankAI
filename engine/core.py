@@ -1891,6 +1891,18 @@ async def _segment_quarantine_gate(signal: Dict[str, Any]) -> tuple[bool, str]:
         "key": decision.key, "trades": decision.trades, "wins": decision.wins,
         "lower_bound": decision.lower_bound, "breakeven": decision.breakeven,
     }
+    if decision.allowed and _env_bool("LONG_RUN_VETO_ENABLED", False):
+        # Off until the owner chooses it (30 Dec 2026): also refuse setups that lost over years
+        # after costs, however good their last 60 days. Setups the study did not cover are unaffected.
+        try:
+            from services.edge_report import long_run, verdict
+
+            row = long_run(signal)
+            if row is not None and verdict(row) == "loses":
+                return False, (f"long_run_record {decision.key}: {row['net_r']:+.2f}R per trade over "
+                               f"{row['trades']} trades since {row['start']}")
+        except Exception:
+            logger.warning("[segment_evidence] long-run record unavailable", exc_info=True)
     return decision.allowed, decision.reason
 
 

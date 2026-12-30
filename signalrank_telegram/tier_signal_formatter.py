@@ -802,6 +802,23 @@ def _trading_cost_line(signal: DictType[str, Any]) -> str:
     return line
 
 
+def _proof_line(signal: DictType[str, Any]) -> str:
+    """How proven this setup is over years, not weeks (30 Dec 2026). ``SIGNAL_PROOF_LINE_ENABLED=0`` hides it."""
+    if str(os.getenv("SIGNAL_PROOF_LINE_ENABLED", "1")).strip().lower() not in {"1", "true", "yes", "on"}:
+        return ""
+    try:
+        from services.edge_report import long_run, verdict
+
+        row = long_run(signal)
+    except Exception:
+        return ""
+    if row is None:
+        return "🔎 Long-run proof: none yet. Treat this as a paper trade."
+    said = {"profitable": "proven", "unproven": "not proven", "loses": "loses money"}[verdict(row)]
+    return (f"🔎 Long-run test: {float(row['net_r']):+.2f}R per trade after costs ({row['trades']:,} trades): {said}."
+            + ("" if said == "proven" else " Treat this as a paper trade."))
+
+
 def _best_rr(signal: DictType[str, Any], entry: Any, stop_loss: Any, tp_levels: List[float]) -> Optional[float]:
     """Prefer actual target-derived R/R over profile minimum placeholders."""
     rr_calc = _compute_rr(entry, stop_loss, tp_levels[-1] if tp_levels else None)
@@ -1046,6 +1063,8 @@ def format_premium_signal(signal: DictType[str, Any]) -> str:
         lines.append(_h(_setup_record_line(signal)))
     if _trading_cost_line(signal):
         lines.append(_h(_trading_cost_line(signal)))
+    if _proof_line(signal):
+        lines.append(_h(_proof_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")
@@ -1340,6 +1359,8 @@ def format_vip_signal(signal: DictType[str, Any]) -> str:
         lines.append(_h(_setup_record_line(signal)))
     if _trading_cost_line(signal):
         lines.append(_h(_trading_cost_line(signal)))
+    if _proof_line(signal):
+        lines.append(_h(_proof_line(signal)))
     lines.append(_execution_status_line(signal))
     lines.append(f"🧾 Score Read: {_h(_score_blurb(signal))}")
     lines.append(f"🕒 Freshness: {_h(freshness)}")
