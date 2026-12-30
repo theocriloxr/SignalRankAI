@@ -127,6 +127,61 @@ def _is_expected_closure(
     return False
 
 
+#: One short hole deep in the history does not make a chart unusable (30 Dec 2026): Yahoo's nine
+#: missing hours on 24 Dec took gold, silver, oil and gas off the 1h chart for 9 days and off the 4h
+#: chart for over a month, and one missing Coinbase candle did the same to every coin's 4h chart.
+#: Holes stay fatal when they are recent or add up to more than this share of the candles.
+MINOR_GAP_SHARE = 0.05
+MINOR_GAP_CLEAN_BARS = 20
+
+_CASH_SESSIONS = {
+    "us_equity": ((9, 30), (16, 0)),
+    "europe_equity": ((9, 0), (17, 30)),
+    "uk_equity": ((8, 0), (16, 30)),
+    "japan_equity": ((9, 0), (15, 30)),
+    "australia_equity": ((10, 0), (16, 15)),
+    "hong_kong_equity": ((9, 30), (16, 15)),
+}
+
+
+def _is_cash_index_feed(rows: list[dict[str, Any]], symbol: str | None, interval_seconds: int) -> bool:
+    """Do the candles themselves show a cash index: only bars that touch the home session?
+
+    Stored candles carry no provider, so every stored index chart used to be refused. CFDs and
+    futures trade through the night and fail this; daily bars must be stamped at the local
+    midnight or the session open, as cash feeds are.
+    """
+    if not symbol or len(rows) < 20:
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+
+        from core.asset_registry import resolve_asset_spec
+
+        spec = resolve_asset_spec(symbol)
+        session = _CASH_SESSIONS.get(spec.session_calendar)
+        if session is None:
+            return False
+        zone = ZoneInfo(spec.timezone)
+    except Exception:
+        return False
+    opened, closed = (hour * 60 + minute for hour, minute in session)
+    for row in rows:
+        timestamp = candle_timestamp(row)
+        if timestamp is None:
+            return False
+        local = datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc).astimezone(zone)
+        minute = local.hour * 60 + local.minute
+        if local.weekday() >= 5:
+            return False
+        if interval_seconds >= 86400:
+            if minute not in {0, opened}:
+                return False
+        elif minute > closed or minute + interval_seconds // 60 <= opened:
+            return False
+    return True
+
+
 def certify_market_candles(
     candles: Iterable[Mapping[str, Any]],
     *,
@@ -151,9 +206,10 @@ def certify_market_candles(
     reasons = [reason for reason in base.reasons if not reason.startswith("gaps:")]
     expected_ms = _SECONDS.get(str(timeframe).lower(), 3600) * 1000
     session_gap_count = 0
+    last_gap_index = -1
     timezone_errors = 0
     previous: int | None = None
-    for row in rows:
+    for index, row in enumerate(rows):
         timestamp = candle_timestamp(row)
         if timestamp is None:
             timezone_errors += 1
@@ -168,9 +224,13 @@ def certify_market_candles(
             )
         ):
             session_gap_count += max(1, round((timestamp - previous) / expected_ms) - 1)
+            last_gap_index = index
         previous = timestamp
     if session_gap_count:
-        reasons.append(f"unexpected_session_gaps:{session_gap_count}")
+        minor = (
+            session_gap_count <= len(rows) * MINOR_GAP_SHARE and len(rows) - last_gap_index >= MINOR_GAP_CLEAN_BARS
+        )
+        reasons.append(f"{'minor' if minor else 'unexpected'}_session_gaps:{session_gap_count}")
     if timezone_errors:
         reasons.append(f"timezone_errors:{timezone_errors}")
 
@@ -196,6 +256,8 @@ def certify_market_candles(
                 feed_type = "cash_index"
             elif any(token in provider_name for token in ("metaapi", "oanda", "broker")):
                 feed_type = "cfd"
+            elif _is_cash_index_feed(rows, symbol, expected_ms // 1000):
+                feed_type = "cash_index"
         if feed_type not in {"cash_index", "cfd", "future", "continuous_future"}:
             reasons.append("ambiguous_index_feed_type")
     elif canonical is AssetClass.CRYPTO and meta.get("exchange_outage"):

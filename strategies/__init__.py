@@ -86,12 +86,28 @@ def _certified_strategy_market_data(asset, asset_class, market_data):
     return certified
 
 
+def _saveable_market_data(certified, raw):
+    """What the candle store may keep: certified charts, plus real candles refused only for holes.
+
+    Those were never saved, so the stored gold, silver and oil charts stopped on 24 Dec 2026.
+    """
+    out = dict(certified)
+    for timeframe, data in (raw or {}).items():
+        if timeframe in out or not isinstance(data, dict):
+            continue
+        reasons = (data.get("data_quality_certification") or {}).get("reasons") or ()
+        if reasons and all(str(reason).startswith(("unexpected_session_gaps", "minor_session_gaps")) for reason in reasons):
+            out[timeframe] = data
+    return out
+
+
 def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime_strategies=None):
     signals = []
     from services.asset_registry import classify_asset
     from .capabilities import supported_groups
 
     asset_class = classify_asset(asset)
+    fetched_market_data = market_data
     market_data = _certified_strategy_market_data(asset, asset_class, market_data)
     if not any(
         isinstance(value, dict) and value.get("candles")
@@ -260,7 +276,7 @@ def run_all_strategies(asset, market_data, regime, strategy_weights=None, regime
         try:
             from engine.adaptive.candle_store import enqueue_market_snapshot
 
-            enqueue_market_snapshot(asset, market_data)
+            enqueue_market_snapshot(asset, _saveable_market_data(market_data, fetched_market_data))
         except Exception as exc:
             logger.debug("[adaptive_candles] enqueue skipped asset=%s error=%s", asset, exc)
 

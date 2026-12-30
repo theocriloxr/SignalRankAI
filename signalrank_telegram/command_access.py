@@ -151,7 +151,7 @@ COMMAND_HELP = {
             ("tiers",                "Compare Free / Premium / VIP features"),
             ("signals",              "View latest signals (limited on Free)"),
             ("signal",               "Lookup a specific signal by reference"),
-            ("trend",                "Crypto Trend: paper model portfolio and live record"),
+            ("trend",                "Trend: paper portfolio of coins, gold, silver and indices"),
             ("proof",                "Proof feed: recent verified wins/outcomes"),
             ("outcome",              "View your 24h outcomes or check one signal outcome"),
             ("profile",              "Choose scalp/day/swing/position signal style"),

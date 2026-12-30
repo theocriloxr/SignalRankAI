@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 _MAX_QUEUE = max(100, int(os.getenv("ADAPTIVE_CANDLE_QUEUE_MAX", "2000") or 2000))
 _QUEUE: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=_MAX_QUEUE)
 _LAST_SNAPSHOT: dict[tuple[str, str], tuple[int, float]] = {}
+_LAST_REFILL: dict[tuple[str, str], float] = {}
+REFILL_INTERVAL_SECONDS = 6 * 3600.0
 _LOCK = threading.Lock()
 _LOCAL_DRAIN_LOCK = threading.Lock()
 _LOCAL_DRAIN_TASK: asyncio.Task | None = None
@@ -228,13 +230,22 @@ def enqueue_market_snapshot(asset: str, market_data: Mapping[str, Any]) -> int:
     for timeframe, tf_data in market_data.items():
         if not isinstance(tf_data, Mapping) or timeframe.startswith("_"):
             continue
-        rows = normalise_candles(tf_data.get("candles") or [])[-max_per_tf:]
+        rows = normalise_candles(tf_data.get("candles") or [])
         if not rows:
             continue
         last_ts = int(rows[-1].get("open_time_ms") or 0)
         key = (str(asset).upper(), str(timeframe).lower())
         with _LOCK:
             previous = _LAST_SNAPSHOT.get(key)
+            # The stored history has a hole (an outage longer than ``max_per_tf`` bars): write the
+            # whole provider history over it, at most once per REFILL_INTERVAL_SECONDS.
+            if tf_data.get("refill_history") and now - _LAST_REFILL.get(key, -REFILL_INTERVAL_SECONDS) >= (
+                REFILL_INTERVAL_SECONDS
+            ):
+                _LAST_REFILL[key] = now
+                previous = None
+            else:
+                rows = rows[-max_per_tf:]
             rows_to_queue = rows
             if previous:
                 previous_ts, previous_queued_at = previous

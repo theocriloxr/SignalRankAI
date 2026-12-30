@@ -125,6 +125,7 @@ def test_a_pass_is_saved_and_the_owner_hears_only_about_events(monkeypatch):
 
     monkeypatch.setattr(tb, "_session", lambda *_: Session())
     monkeypatch.setattr(tb, "COINS", ("BTC",))
+    monkeypatch.setattr(tb, "SLOW", ())
     monkeypatch.setattr("services.daily_pick_preview.recipient", lambda: 7)
     monkeypatch.setattr(tb, "fetch_bars", lambda *_: bars(FLAT, start=today - 41))
     assert asyncio.run(tb.run_once(post=post)) == [] and messages == []
@@ -224,3 +225,50 @@ def test_state_is_plain_json():
     tb.update(state, {"BTC": bars(FLAT)}, now=1040 * 86400.0)
     tb.update(state, {"BTC": bars(FLAT + [110, 120, 80])}, now=1043 * 86400.0)
     assert json.loads(json.dumps(state)) == state and state["closed"][0]["coin"] == "BTC"
+
+
+def test_metals_and_indices_use_the_slower_rule():
+    assert tb.rule("XAUUSD") == tb.rule("US500") == (55, 20, 0.0008) and tb.rule("BTC") == (20, 10, 0.0015)
+    assert not set(tb.SLOW) & {"EURUSD", "WTI", "NATGAS"}
+    series = bars([100.0] * 30 + [120.0] + [100.0] * 30 + [110.0, 125.0])  # 110 beats 20 days but not 55
+    coin = {"day": series[59][0]}
+    events = tb.advance(coin, series, plan=tb.rule("XAUUSD"))
+    assert [(e["type"], e["price"]) for e in events] == [("entering", 125.0)]
+
+
+def test_index_days_follow_the_home_calendar_and_skip_sunday_stubs(monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    import data.connectors as connectors
+
+    today = datetime.now(timezone.utc).date()
+
+    def rows(zone, count=120, last=1):
+        days = [today - timedelta(days=n) for n in range(count, last - 1, -1)]
+        return [{"timestamp": datetime(d.year, d.month, d.day, tzinfo=ZoneInfo(zone)).timestamp() * 1000, "open": 1.0,
+                 "high": 2.0, "low": 0.5, "close": 1.5} for d in days if d.weekday() != 5]
+
+    monkeypatch.setattr(connectors, "yfinance_get_candles", lambda *_: rows("Asia/Tokyo"))
+    found = tb.fetch_slow_bars("JP225")
+    dates = [datetime(1970, 1, 1).date() + timedelta(days=b[0]) for b in found]
+    assert dates and all(d.weekday() < 5 for d in dates) and dates[-1] < today
+    monkeypatch.setattr(connectors, "yfinance_get_candles", lambda *_: rows("Asia/Tokyo", last=12))
+    assert tb.fetch_slow_bars("JP225") == []  # stale
+
+
+def test_a_postponed_pass_runs_again_within_minutes(monkeypatch):
+    waits, stop = [], asyncio.Event()
+
+    async def busy():
+        raise RuntimeError("database busy")
+
+    async def wait_for(waiter, timeout):
+        waiter.close()
+        waits.append(timeout)
+        stop.set()
+
+    monkeypatch.setattr(tb, "run_once", busy)
+    monkeypatch.setattr(tb.time, "time", lambda: 20817 * 86400.0 + 7200)
+    monkeypatch.setattr(tb.asyncio, "wait_for", wait_for)
+    asyncio.run(tb.trend_book_loop(stop))
+    assert waits == [120.0]

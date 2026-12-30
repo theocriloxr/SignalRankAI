@@ -55,3 +55,19 @@ signal format has fixed targets and cannot follow a trend. It never sends orders
 
 **Before anyone treats it as proven:** at least 100 closed live trades with profit clearly above zero
 after costs, including a falling market.
+
+## Metals and indices (added the same day)
+
+The 55/20 rule by market type, long side only, 2015 on, after costs, trades over missing prices excluded:
+
+| Market | Trades | Profit | t | Above drift | t |
+|---|---|---|---|---|---|
+| Gold and silver | 44 | +1.17R | 1.5 | +0.46R | 0.7 |
+| 8 stock indices | 259 | +0.25R | 1.5 | -0.34R | -2.7 |
+| Both | 303 | +0.39R | 1.8 | -0.23R | -1.3 |
+| Forex (7 majors) | 129 | -0.23R | -1.0 | -0.25R | -1.3 |
+
+These markets were chosen after seeing this table, so the numbers flatter them. For indices, simply holding
+did better. 2025 supplied most of the profit and 2026 lost 0.63R per trade. They run on paper to be
+measured. Forex, energy and farm markets are left out. Stocks were not tested, because a list of today's
+large companies would favour winners.

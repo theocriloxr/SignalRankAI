@@ -3894,7 +3894,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def trend_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-	"""The Crypto Trend paper portfolio and its live record (services/trend_book.py)."""
+	"""The Trend paper portfolio and its live record (services/trend_book.py)."""
 	if await _public_guard(update):
 		return
 	if update.message is None:

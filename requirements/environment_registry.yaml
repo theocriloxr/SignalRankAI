@@ -215,8 +215,8 @@
       "name": "ADAPTIVE_CANDLE_CAPTURE_BATCH_SIZE",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:465",
-        "engine/adaptive/candle_store.py:60"
+        "engine/adaptive/candle_store.py:476",
+        "engine/adaptive/candle_store.py:62"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -244,7 +244,7 @@
       "name": "ADAPTIVE_CANDLE_CAPTURE_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:464"
+        "engine/adaptive/candle_store.py:475"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -259,7 +259,7 @@
       "name": "ADAPTIVE_CANDLE_CAPTURE_MAX_PER_TIMEFRAME",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:46"
+        "engine/adaptive/candle_store.py:48"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -269,7 +269,7 @@
       "name": "ADAPTIVE_CANDLE_DB_ADMISSION_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:90"
+        "engine/adaptive/candle_store.py:92"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -279,7 +279,7 @@
       "name": "ADAPTIVE_CANDLE_DB_LOCK_TIMEOUT_MS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:98"
+        "engine/adaptive/candle_store.py:100"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -289,7 +289,7 @@
       "name": "ADAPTIVE_CANDLE_DB_PRIORITY",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:55"
+        "engine/adaptive/candle_store.py:57"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -299,7 +299,7 @@
       "name": "ADAPTIVE_CANDLE_DB_STATEMENT_TIMEOUT_MS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:106"
+        "engine/adaptive/candle_store.py:108"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -314,7 +314,7 @@
       "name": "ADAPTIVE_CANDLE_DB_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:81"
+        "engine/adaptive/candle_store.py:83"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -324,7 +324,7 @@
       "name": "ADAPTIVE_CANDLE_LOCAL_DRAIN_BATCH_SIZE",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:62"
+        "engine/adaptive/candle_store.py:64"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -334,7 +334,7 @@
       "name": "ADAPTIVE_CANDLE_LOCAL_DRAIN_RETRY_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:143"
+        "engine/adaptive/candle_store.py:145"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -344,7 +344,7 @@
       "name": "ADAPTIVE_CANDLE_MAX_SNAPSHOTS_PER_TRANSACTION",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:72"
+        "engine/adaptive/candle_store.py:74"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -354,7 +354,7 @@
       "name": "ADAPTIVE_CANDLE_OPEN_UPDATE_INTERVAL_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:245"
+        "engine/adaptive/candle_store.py:256"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -379,7 +379,7 @@
       "name": "ADAPTIVE_CANDLE_TRANSACTION_BUDGET_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:121"
+        "engine/adaptive/candle_store.py:123"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -389,7 +389,7 @@
       "name": "ADAPTIVE_CANDLE_UPSERT_CHUNK_SIZE",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:369"
+        "engine/adaptive/candle_store.py:380"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -4409,7 +4409,7 @@
       "read_locations": [
         "db/session.py:26",
         "db/storage_maintenance.py:16",
-        "engine/adaptive/candle_store.py:34",
+        "engine/adaptive/candle_store.py:36",
         "engine/realtime_outcome_tracker.py:292",
         "engine/shadow_outcome_worker.py:56",
         "railway_main.py:502",
@@ -6649,7 +6649,7 @@
       "production_example_default": null,
       "read_locations": [
         "core/paper_trading_service.py:97",
-        "engine/adaptive/candle_store.py:53",
+        "engine/adaptive/candle_store.py:55",
         "payments/paystack_policy.py:102"
       ],
       "required_by_code": true,
@@ -7694,7 +7694,7 @@
       "name": "MARKET_ENRICHMENT_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/market_data.py:1356"
+        "data/market_data.py:1380"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -7769,7 +7769,7 @@
       "name": "MARKET_TIMEFRAME_FETCH_TIMEOUT_SECONDS",
       "production_example_default": null,
       "read_locations": [
-        "data/market_data.py:1223"
+        "data/market_data.py:1244"
       ],
       "required_by_code": true,
       "sensitive": false
@@ -14324,7 +14324,7 @@
       "read_locations": [
         "db/session.py:26",
         "db/storage_maintenance.py:16",
-        "engine/adaptive/candle_store.py:34",
+        "engine/adaptive/candle_store.py:36",
         "engine/realtime_outcome_tracker.py:292",
         "engine/shadow_outcome_worker.py:56",
         "railway_main.py:500",
@@ -14668,7 +14668,7 @@
       "name": "SERVICE_ROLE",
       "production_example_default": null,
       "read_locations": [
-        "engine/adaptive/candle_store.py:34",
+        "engine/adaptive/candle_store.py:36",
         "railway_main.py:501",
         "railway_main.py:508",
         "railway_main.py:673"
@@ -16655,7 +16655,7 @@
       "name": "TREND_BOOK_ENABLED",
       "production_example_default": null,
       "read_locations": [
-        "services/trend_book.py:42"
+        "services/trend_book.py:49"
       ],
       "required_by_code": true,
       "sensitive": false

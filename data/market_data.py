@@ -1087,6 +1087,25 @@ def _check_staleness(
         return False, 0.0
 
 
+def _stored_candles_refused(asset: str, timeframe: str, candles: list) -> bool:
+    """Would the strategies refuse these stored candles? Then ask a provider instead.
+
+    Stored gold, silver and EURCAD days had holes from past outages. They were served on every
+    scan and refused on every scan, while the provider had the full history (30 Dec 2026).
+    """
+    try:
+        from market.data_quality_certification import certify_market_candles
+
+        quality = certify_market_candles(
+            candles, asset_class=get_asset_type(asset), timeframe=timeframe, provider="postgres_cache", symbol=asset)
+    except Exception:
+        return False
+    if quality.quarantined:
+        logger.info("[market_data] stored candles skipped asset=%s tf=%s reasons=%s", asset, timeframe,
+                    list(quality.reasons))
+    return quality.quarantined
+
+
 async def fetch_market_data_cached(
     asset: str,
     timeframes: Iterable[str],
@@ -1179,6 +1198,7 @@ async def fetch_market_data_cached(
     # 2. Try cache for missing non-crypto timeframes. Crypto intentionally
     # attempts live exchange providers first; cache is its final fallback.
     missing_after_yf = [tf for tf in tfs if tf not in out]
+    refused: dict[str, dict] = {}  # stored history the strategies cannot use: ask a provider first
     if use_cache and missing_after_yf and not is_crypto_asset:
         try:
             async with get_session() as session:
@@ -1203,7 +1223,8 @@ async def fetch_market_data_cached(
                             continue
 
                         # Cache is valid
-                        out[tf] = {
+                        stored = refused if _stored_candles_refused(asset, tf, candles) else out
+                        stored[tf] = {
                             "candles": candles,
                             "source": "postgres_cache",
                             "data_age_seconds": data_age,
@@ -1245,6 +1266,9 @@ async def fetch_market_data_cached(
 
         fetched = await asyncio.gather(*[_fetch_one(tf) for tf in missing], return_exceptions=False)
         rest = {tf: payload for tf, payload in fetched if payload}
+        for tf in refused:
+            if rest.get(tf):
+                rest[tf]["refill_history"] = True  # the candle store then writes all of it, not the last few
 
         # Validate and add data_age_seconds for REST data
         for tf, payload in (rest or {}).items():
@@ -1453,6 +1477,11 @@ async def fetch_market_data_cached(
                     await session.commit()
             except Exception:
                 pass
+
+    # No provider answered: charts and /analyze still get the stored candles, and the strategies
+    # judge them as before.
+    for tf, payload in refused.items():
+        out.setdefault(tf, payload)
 
     # 4. Crypto cache fallback. This runs only after OKX/Bybit/etc. have had
     # the first chance, and stale cache rows are never accepted.

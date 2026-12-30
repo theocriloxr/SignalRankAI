@@ -40,7 +40,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("signals", "Show signals confirmed for your tier", "FREE", "Signals"),
     CommandSpec("signal", "Open one signal by its reference", "FREE", "Signals"),
     CommandSpec("outcome", "Check a delivered signal outcome", "FREE", "Signals"),
-    CommandSpec("trend", "Crypto Trend: the paper model portfolio and its live record", "FREE", "Signals"),
+    CommandSpec("trend", "Trend: paper portfolio of coins, gold, silver and indices", "FREE", "Signals"),
     CommandSpec("proof", "View verified completed outcomes", "FREE", "Signals"),
     CommandSpec("liveprice", "Fetch the current price of an asset", "FREE", "Market"),
     CommandSpec("market", "View the current multi-asset market overview", "FREE", "Market"),

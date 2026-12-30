@@ -4,7 +4,7 @@ NO-GO. Source ingestion is not implementation or verification.
 
 Private source wording is deliberately omitted. Use each source anchor/hash with the local bundle; repository details remain in requirements.json.
 
-Rows: 27155. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27142.
+Rows: 27159. Reviewed dispositions: 13. Unresolved applicability/acceptance: 27146.
 
 | Requirement | Source anchor | Status |
 | --- | --- | --- |
@@ -16591,14 +16591,14 @@ Rows: 27155. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-01e1f25f8477e64a | CURRENT_RELEASE.md:95  | INCOMPLETE |
 | SR-SOURCE-c06cfda203b745d9 | CURRENT_RELEASE.md:123  | INCOMPLETE |
 | SR-SOURCE-f09783e045c851bd | CURRENT_RELEASE.md:131  | INCOMPLETE |
-| SR-SOURCE-e338668315d402ce | CURRENT_RELEASE.md:146  | INCOMPLETE |
-| SR-SOURCE-348a2bcc33d51cf3 | CURRENT_RELEASE.md:152  | INCOMPLETE |
-| SR-SOURCE-2c3f1f4e436ec36b | CURRENT_RELEASE.md:158  | INCOMPLETE |
-| SR-SOURCE-d90c9c1b2675fa7c | CURRENT_RELEASE.md:164  | INCOMPLETE |
-| SR-SOURCE-68d6937feceaef11 | CURRENT_RELEASE.md:173  | INCOMPLETE |
-| SR-SOURCE-4efbf9dd6038e233 | CURRENT_RELEASE.md:180  | INCOMPLETE |
-| SR-SOURCE-3ec720cb0d4eb852 | CURRENT_RELEASE.md:187  | INCOMPLETE |
-| SR-SOURCE-5cc9bf7b71072094 | CURRENT_RELEASE.md:198  | INCOMPLETE |
+| SR-SOURCE-9e795d7771610261 | CURRENT_RELEASE.md:147  | INCOMPLETE |
+| SR-SOURCE-f04d68ad22b8011b | CURRENT_RELEASE.md:153  | INCOMPLETE |
+| SR-SOURCE-d0759ca3c3f89cfa | CURRENT_RELEASE.md:159  | INCOMPLETE |
+| SR-SOURCE-7a0b66f2d7016c39 | CURRENT_RELEASE.md:165  | INCOMPLETE |
+| SR-SOURCE-bb4e95754bc31f24 | CURRENT_RELEASE.md:174  | INCOMPLETE |
+| SR-SOURCE-89a18b2e4ce05fa7 | CURRENT_RELEASE.md:181  | INCOMPLETE |
+| SR-SOURCE-1138721bb2ae69cc | CURRENT_RELEASE.md:188  | INCOMPLETE |
+| SR-SOURCE-93abf5a8a84a9c44 | CURRENT_RELEASE.md:199  | INCOMPLETE |
 | SR-SOURCE-3af3cf23c65406aa | DEPLOYMENT_FINAL_R4_VALIDATION.md:1  | INCOMPLETE |
 | SR-SOURCE-7ecfeca3c40af866 | DEPLOYMENT_FINAL_R4_VALIDATION.md:6  | INCOMPLETE |
 | SR-SOURCE-2e2f8302f41afe90 | DEPLOYMENT_FINAL_R4_VALIDATION.md:13  | INCOMPLETE |
@@ -21455,6 +21455,7 @@ Rows: 27155. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-82507d9ca77af5c2 | docs/research/CRYPTO_TREND_20261230.md:24  | INCOMPLETE |
 | SR-SOURCE-65bb8009869d2b2d | docs/research/CRYPTO_TREND_20261230.md:39  | INCOMPLETE |
 | SR-SOURCE-ef915d0ab5eedf91 | docs/research/CRYPTO_TREND_20261230.md:48  | INCOMPLETE |
+| SR-SOURCE-7c33e29f30093ce3 | docs/research/CRYPTO_TREND_20261230.md:59  | INCOMPLETE |
 | SR-SOURCE-b4ed62e8e00ab9bd | docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:1  | INCOMPLETE |
 | SR-SOURCE-a362df2402062ff7 | docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:7  | INCOMPLETE |
 | SR-SOURCE-5d0507f07a2d62a7 | docs/research/EVIDENCE_FILTER_REPLAY_20261230.md:31  | INCOMPLETE |
@@ -21464,6 +21465,9 @@ Rows: 27155. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-SOURCE-4e5df1c7e1ae43e9 | docs/research/GATE_OUTCOMES_20261225.md:21  | INCOMPLETE |
 | SR-SOURCE-a1aeecaa5322ebc3 | docs/research/GATE_OUTCOMES_20261225.md:40  | INCOMPLETE |
 | SR-SOURCE-62a33fe822405d6b | docs/research/GATE_OUTCOMES_20261225.md:55  | INCOMPLETE |
+| SR-SOURCE-196f56258b18b8f4 | docs/research/OTHER_MARKETS_20261230.md:1  | INCOMPLETE |
+| SR-SOURCE-c709c18d20624eca | docs/research/OTHER_MARKETS_20261230.md:5  | INCOMPLETE |
+| SR-SOURCE-92d5fc1e045891c9 | docs/research/OTHER_MARKETS_20261230.md:16  | INCOMPLETE |
 | SR-SOURCE-a0c4a173a8cb278d | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:1  | INCOMPLETE |
 | SR-SOURCE-6040f1df54cb1b14 | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:3  | INCOMPLETE |
 | SR-SOURCE-49e9708de05379de | docs/research/STRATEGY_AND_INPUT_RESEARCH_20261230.md:40  | INCOMPLETE |
@@ -27066,7 +27070,7 @@ Rows: 27155. Reviewed dispositions: 13. Unresolved applicability/acceptance: 271
 | SR-STRATEGY_CALLABLE-2adbd5878e89745f | engine/adaptive/components/price_action.py:8  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-2910c45239fbcbc7 | engine/adaptive/components/supply_demand.py:7  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-b1ca3a0bd7564739 | engine/adaptive/components/wyckoff.py:7  | INCOMPLETE |
-| SR-STRATEGY_CALLABLE-e6f4deab95cda0ef | strategies/__init__.py:89  | INCOMPLETE |
+| SR-STRATEGY_CALLABLE-e6f4deab95cda0ef | strategies/__init__.py:104  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-3dedc998ff3064dc | strategies/candle_range.py:82  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-2d4d53d855f37e78 | strategies/candle_range.py:169  | INCOMPLETE |
 | SR-STRATEGY_CALLABLE-855cb141d3134e21 | strategies/commodity.py:6  | INCOMPLETE |
