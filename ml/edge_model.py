@@ -28,7 +28,8 @@ Pieces:
 * decision (blend default 0.3): p = blend * segment_prior + (1 - blend) * calibrated model probability;
   take the setup when p - 1/(1 + R_tp1) > ``ML_EDGE_MIN`` (0).
 * promotion (``edge_gate``): mean walk-forward R >= ``ML_EDGE_MIN_MEAN_R`` (0.10) with at
-  least ``ML_EDGE_MIN_POSITIVE_FOLD_SHARE`` (0.6) of folds positive. Accuracy is not the
+  least ``ML_EDGE_MIN_POSITIVE_FOLD_SHARE`` (0.6) of folds positive, and (30 Dec 2026) the same
+  floor per trade with a day-clustered 95 % lower bound above zero. Accuracy is not the
   goal of this model type; profit on unseen windows is. Leakage, label-noise,
   overfitting and calibration checks still apply, and the forward proof and the owner's
   /ml_candidate_promote CONFIRM are unchanged.
@@ -136,8 +137,22 @@ def decide(metrics: dict[str, Any], calibrated_probability: float, values: dict[
 # --- training --------------------------------------------------------------------------
 
 
+def _prior_lag_hours() -> float:
+    return max(0.0, _env_float("ML_EDGE_PRIOR_LAG_HOURS", 24.0))
+
+
+def _prior_window_days() -> float:
+    return max(1.0, _env_float("SEGMENT_EVIDENCE_LOOKBACK_DAYS", 60.0))
+
+
 def point_in_time_prior(frame: Any, *, fit_only: Any = None) -> tuple[list[float], list[float]]:
-    """(segment_prior, prior_edge) per row, using only rows that happened earlier."""
+    """(segment_prior, prior_edge) per row, using only outcomes that were already known.
+
+    30 Dec 2026: the track record used to count every row *created* earlier, including setups
+    still open at that moment. Setups minutes apart share one price move, so a row saw most of
+    its own outcome. An outcome now counts ``ML_EDGE_PRIOR_LAG_HOURS`` (24, the split embargo)
+    after its setup, and only for the look-back the live snapshot uses.
+    """
     import numpy as np
     import pandas as pd
 
@@ -152,19 +167,68 @@ def point_in_time_prior(frame: Any, *, fit_only: Any = None) -> tuple[list[float
     wins: dict[str, int] = {}
     counts: dict[str, int] = {}
     total_w = total_n = 0
+    times = stamps.dt.tz_convert("UTC").dt.tz_localize(None).to_numpy(dtype="datetime64[ns]")
+    known_before = times - np.timedelta64(int(_prior_lag_hours() * 3600), "s")
+    oldest = times - np.timedelta64(int(_prior_window_days() * 86400), "s")
+    history = [j for j in order if not skip[j]]
+
+    def _count(j: Any, sign: int) -> None:
+        nonlocal total_w, total_n
+        counts[keys[j]] = counts.get(keys[j], 0) + sign
+        wins[keys[j]] = wins.get(keys[j], 0) + sign * int(target[j])
+        total_n += sign
+        total_w += sign * int(target[j])
+
+    added = dropped = 0
     for i in order:
+        while added < len(history) and times[history[added]] < known_before[i]:
+            _count(history[added], 1)
+            added += 1
+        while dropped < added and times[history[dropped]] < oldest[i]:
+            _count(history[dropped], -1)
+            dropped += 1
         g = (total_w + 1.0) / (total_n + 2.0)
         prior[i] = shrunk_rate(wins.get(keys[i], 0), counts.get(keys[i], 0), g)
-        if not skip[i]:
-            counts[keys[i]] = counts.get(keys[i], 0) + 1
-            wins[keys[i]] = wins.get(keys[i], 0) + int(target[i])
-            total_n += 1
-            total_w += int(target[i])
     rewards = [tp1_reward({"price_range": pr, "risk_amount": ra, "risk_reward_ratio": rr})
                for pr, ra, rr in zip(frame.get("price_range", [0] * n), frame.get("risk_amount", [0] * n),
                                      frame.get("risk_reward_ratio", [2.0] * n))]
     edge = [float(p) - breakeven(r) for p, r in zip(prior, rewards)]
     return [round(float(p), 6) for p in prior], [round(e, 6) for e in edge]
+
+
+def day_clustered_r(values: Any, days: Any) -> dict[str, Any]:
+    """R per trade with a one-sided 95 % lower bound that treats each day as one observation.
+
+    Setups on the same day ride the same market move, so counting them as independent makes a
+    lucky day look like proof. ``lower_r`` is None with fewer than three effective days.
+    """
+    import numpy as np
+
+    r = np.asarray(values, dtype=float)
+    out: dict[str, Any] = {"trades": int(r.size), "days": 0, "pooled_r": None, "lower_r": None}
+    if not r.size:
+        return out
+    _names, group = np.unique(np.asarray(days), return_inverse=True)
+    out.update(_clustered(np.bincount(group, weights=r), np.bincount(group)))
+    return out
+
+
+def _clustered(sums: Any, counts: Any) -> dict[str, Any]:
+    import numpy as np
+    from scipy.stats import t as student_t
+
+    sums, counts = np.asarray(sums, dtype=float), np.asarray(counts, dtype=float)
+    k, n = len(sums), float(counts.sum())
+    if n <= 0:
+        return {"days": 0, "pooled_r": None, "lower_r": None}
+    mean = float(sums.sum() / n)
+    lower = None
+    # Days weighted by their trades: one day of 200 trades beside two of 10 is about one day.
+    effective = n * n / float((counts ** 2).sum())
+    if effective >= 3 - 1e-9:
+        spread = float(np.sqrt(((sums - mean * counts) ** 2).sum() * k / (k - 1)) / n)
+        lower = round(mean - float(student_t.ppf(0.95, effective - 1)) * spread, 4)
+    return {"days": int(k), "pooled_r": round(mean, 4), "lower_r": lower}
 
 
 def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, params: dict, trees: int,
@@ -177,6 +241,11 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
     rows (public-history replay, user ideas) dated before the fold's embargo line join that
     fold's fit window, and ``sample_weights`` apply to the fit rows. Before this the gate scored
     an own-rows, unweighted model while the shipped model was weighted and replay-augmented.
+
+    30 Dec 2026: the windows tile the second half of the rows without overlap (they used to
+    share about a quarter of their rows and skip the newest 7 %), and the result is also
+    reported per trade: a plain mean of folds let one fold of 22 trades outweigh one of 456,
+    and a model that lost 0.03R per trade was recorded as +0.12R.
     """
     import numpy as np
     import pandas as pd
@@ -193,8 +262,11 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
     weights = None if sample_weights is None else np.asarray(sample_weights, dtype=float)
     if weights is not None and len(weights) != len(X):
         weights = None
-    for cut in np.linspace(0.50, 0.85, folds):
-        a, b = int(n * cut), min(n, int(n * (cut + 0.08)))
+    all_r: list[float] = []
+    all_days: list[Any] = []
+    edges = np.linspace(0.50, 1.0, folds + 1)
+    for low, high in zip(edges[:-1], edges[1:]):
+        a, b = int(n * low), int(n * high)
         test = ordered_idx[a:b]
         if len(test) < 60:
             continue
@@ -224,7 +296,10 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
         edge = blended - np.array([breakeven(r) for r in reward])
         take = edge > 0
         yt = y.iloc[test].to_numpy()
-        realised = float(np.where(yt[take] == 1, reward[take], -1.0).mean()) if take.any() else 0.0
+        taken_r = np.where(yt[take] == 1, reward[take], -1.0)
+        realised = float(taken_r.mean()) if take.any() else 0.0
+        all_r.extend(taken_r.tolist())
+        all_days.extend(stamp.iloc[test[take]].dt.floor("D").tolist())
         out["folds"].append({"train": int(len(train)), "test": int(len(test)), "trades": int(take.sum()),
                              "expected_r": round(realised, 4)})
     if out["folds"]:
@@ -232,7 +307,7 @@ def walk_forward_edge(X: Any, y: Any, ordered_idx: Any, timestamps: Any, *, para
         if values:
             out.update(mean_r=round(float(np.mean(values)), 4), worst_r=round(float(np.min(values)), 4),
                        positive_share=round(sum(1 for v in values if v > 0) / len(values), 3),
-                       trades=int(sum(f["trades"] for f in out["folds"])))
+                       **day_clustered_r(all_r, all_days))
     return out
 
 
@@ -244,4 +319,9 @@ def edge_gate(metrics: dict[str, Any]) -> tuple[bool, str]:
         return False, f"edge_mean_r {wf['mean_r']}"
     if float(wf.get("positive_share") or 0) < _env_float("ML_EDGE_MIN_POSITIVE_FOLD_SHARE", 0.6):
         return False, f"edge_positive_share {wf.get('positive_share')}"
+    if wf.get("pooled_r") is None or float(wf["pooled_r"]) < _env_float("ML_EDGE_MIN_MEAN_R", 0.10):
+        return False, f"edge_pooled_r {wf.get('pooled_r')}"
+    # A new model is tried every day; without a margin for luck one of them passes sooner or later.
+    if wf.get("lower_r") is None or float(wf["lower_r"]) <= 0.0:
+        return False, f"edge_lower_r {wf.get('lower_r')}"
     return True, "edge_passed"

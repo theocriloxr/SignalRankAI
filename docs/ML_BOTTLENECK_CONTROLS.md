@@ -6,6 +6,22 @@ and where. "n/a" means the failure mode belongs to a model type SignalRank does
 not use. SignalRank uses gradient-boosted trees (XGBoost) on tabular features:
 no neural network, no generative model and no reinforcement learning.
 
+## Live check, 30 Dec 2026
+
+A control in the tables below is not proof that the problem is gone. Measured on the server:
+
+| Problem | Seen live | Change |
+|---|---|---|
+| Look-ahead in the strategy track record | it counted setups that were still open | an outcome counts 24 h after its setup, over the live 60-day look-back |
+| Passing by luck (daily retries, one average) | the 28 Dec challenger was recorded as +0.12R and lost 0.03R per trade in the same test | separate test windows, result per trade, day-clustered 95 % lower bound above zero |
+| Overconfidence | setups the 29 Sep serving model rated about 0.79 won about 22 % (130 forward setups) | wins and losses weigh the same; challenger must prove itself forward |
+| Overfitting (crypto model) | train AUC 0.69, validation 0.52 on 29 Dec | already rejected by the 0.15 gap gate |
+| Replay outweighing own data | about four fifths of the fit weight | total capped at the bot's own weight |
+| Short forward proof | two hours and 20 trades could be enough | at least 3 effective days and a lower bound above zero |
+| Drift alarm noise | baseline mixed in replay rows | baseline uses the bot's own rows |
+| Weak signal in the setups themselves | 7,631 forward setups lost about 0.4R each; the challenger's picks did no better | open: needs better strategies, not a different model |
+| Empty inputs | news timing, funding, SPX trend, BTC correlation, yield and credit spread were constant in training | open: reported each run, ignored by the trees |
+
 ## What the system trades
 
 | | |

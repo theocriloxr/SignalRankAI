@@ -9,7 +9,7 @@ from ml import edge_model as em
 
 def test_point_in_time_prior_uses_only_earlier_rows():
     frame = pd.DataFrame({
-        "created_at": pd.date_range("2026-11-01", periods=6, freq="h"),
+        "created_at": pd.date_range("2026-11-01", periods=6, freq="2D"),
         "strategy_name": ["A"] * 6, "asset_class_enc": [0] * 6, "timeframe": ["1h"] * 6,
         "target": [1, 1, 1, 0, 0, 0], "price_range": [0.02] * 6, "risk_amount": [0.01] * 6,
         "risk_reward_ratio": [2.0] * 6,
@@ -32,7 +32,8 @@ def test_decide_blends_and_compares_with_breakeven():
 
 
 def test_edge_gate_needs_profit_across_folds():
-    good = {"edge_walk_forward": {"folds": [{}] * 7, "mean_r": 0.25, "positive_share": 0.71}}
+    good = {"edge_walk_forward": {"folds": [{}] * 7, "mean_r": 0.25, "positive_share": 0.71,
+                                  "pooled_r": 0.2, "lower_r": 0.02}}
     assert em.edge_gate(good)[0]
     assert not em.edge_gate({"edge_walk_forward": {"folds": [{}] * 7, "mean_r": 0.05, "positive_share": 0.9}})[0]
     assert not em.edge_gate({"edge_walk_forward": {"folds": [{}] * 7, "mean_r": 0.3, "positive_share": 0.4}})[0]

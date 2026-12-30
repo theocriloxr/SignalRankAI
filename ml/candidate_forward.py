@@ -7,6 +7,7 @@ decides whether the active candidate has enough evidence for promotion review.
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 from datetime import datetime, timedelta, timezone
@@ -135,6 +136,56 @@ def _decision_stats(rows: list[tuple[Any, dict[str, Any], str]], key: str) -> di
     }
 
 
+logger = logging.getLogger(__name__)
+
+MIN_FORWARD_DAYS = 3
+
+# One row per setup and hour, summed per day: R of the setups the candidate approved.
+_DAILY_R_SQL = """
+WITH setups AS (
+  SELECT DISTINCT ON (asset, timeframe, meta->>'direction', meta->'features'->>'strategy_name',
+                      date_trunc('hour', created_at))
+         created_at, meta->>'actual_outcome' AS outcome, meta->>'direction' AS side,
+         CAST(meta->>'entry' AS DOUBLE PRECISION) AS entry,
+         CAST(meta->>'stop_loss' AS DOUBLE PRECISION) AS stop,
+         CAST(substring(meta->>'take_profit' from '[0-9]+\\.?[0-9]*(?:[eE][-+]?[0-9]+)?') AS DOUBLE PRECISION) AS target
+  FROM decision_log
+  WHERE decision = 'rejected' AND meta->>'layer' = 'ml'
+    AND meta->'features'->>'rejection_type' = 'candidate_shadow'
+    AND meta->'features'->>'candidate_artifact_hash_sha256' = :artifact_hash
+    AND created_at >= :cutoff AND created_at <= :observation_cutoff
+    AND lower(meta->'features'->>'candidate_passed') IN ('true', '1')
+    AND (meta->>'actual_outcome' LIKE 'tp%' OR meta->>'actual_outcome' IN ('win', 'loss', 'sl'))
+  ORDER BY asset, timeframe, meta->>'direction', meta->'features'->>'strategy_name',
+           date_trunc('hour', created_at), created_at
+)
+SELECT date_trunc('day', created_at) AS day, count(*) AS n,
+       sum(CASE WHEN outcome IN ('sl', 'loss') THEN -1.0 ELSE abs(target - entry) / abs(entry - stop) END) AS r
+FROM setups
+WHERE (side IN ('long', 'buy') AND stop < entry AND entry < target)
+   OR (side IN ('short', 'sell') AND target < entry AND entry < stop)
+GROUP BY 1 ORDER BY 1
+"""
+
+
+# Reasons that only time can settle: the challenger keeps collecting instead of failing.
+_IMMATURE = {"insufficient_forward_span", "insufficient_forward_days", "forward_proof_unavailable"}
+
+
+def forward_edge_proof(daily: list[tuple[int, float]] | None) -> tuple[dict[str, Any], str | None]:
+    """(statistics, reason it is not proof yet) from per-day (trades, total R)."""
+    if daily is None:
+        return {"trades": None, "days": None, "pooled_r": None, "lower_r": None}, "forward_proof_unavailable"
+    from ml.edge_model import _clustered
+
+    stats = {"trades": int(sum(n for n, _ in daily)), **_clustered([r for _, r in daily], [n for n, _ in daily])}
+    if stats["days"] < MIN_FORWARD_DAYS or stats["lower_r"] is None:
+        return stats, "insufficient_forward_days"
+    if float(stats["lower_r"]) <= 0.0:
+        return stats, "candidate_edge_not_proven"
+    return stats, None
+
+
 def high_pass_rate_proven(stats: dict[str, Any], *, min_resolved: int, min_lower_r: float,
                           min_profit_factor: float) -> bool:
     """Proof that a candidate passing most setups still makes money on the ones it passes."""
@@ -239,9 +290,7 @@ async def load_active_primary() -> dict[str, Any] | None:
 async def evaluate_candidate_forward_evidence(
     candidate: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    from db.models import MLRejectedSignal
     from db.session import get_session
-    from sqlalchemy import select
 
     candidate = dict(candidate or (await load_active_candidate()) or {})
     artifact_hash = str(candidate.get("artifact_hash_sha256") or "").strip().lower()
@@ -295,6 +344,15 @@ async def evaluate_candidate_forward_evidence(
                  "limit": max_rows + 1},
             )
         ).mappings().all()]
+        daily: list[tuple[int, float]] | None = None
+        try:
+            daily = [(int(row["n"]), float(row["r"])) for row in (
+                await session.execute(_sql_text(_DAILY_R_SQL),
+                                      {"artifact_hash": artifact_hash, "cutoff": cutoff,
+                                       "observation_cutoff": observation_cutoff})
+            ).mappings().all()]
+        except Exception as exc:  # no proof read means no promotion, not a failed challenger
+            logger.warning("[ml_candidate_forward] daily proof read failed: %s", type(exc).__name__)
         await session.rollback()
 
     truncated = len(rows) > max_rows
@@ -403,6 +461,12 @@ async def evaluate_candidate_forward_evidence(
         if float(candidate_stats["expected_r"]) < (float(champion_stats["expected_r"]) - max_expected_r_regression):
             reasons.append("candidate_expected_r_materially_below_champion")
 
+    # 30 Dec 2026: two hours and 20 trades could pass every check above on one market move, and the
+    # rows read here cover only the newest hours of a busy day. The proof covers every day.
+    edge_proof, edge_reason = forward_edge_proof(daily)
+    if edge_reason:
+        reasons.append(edge_reason)
+
     age_hours = max(
         0.0,
         (now_utc_naive() - trained_at).total_seconds() / 3600.0,
@@ -421,6 +485,7 @@ async def evaluate_candidate_forward_evidence(
         status = "expired"
     elif (
         not eligible
+        and not set(reasons) <= _IMMATURE
         and len(all_rows) >= min_observations
         and len(resolved_rows) >= min_resolved
         and candidate_stats["resolved"] >= min_passed_resolved
@@ -447,6 +512,7 @@ async def evaluate_candidate_forward_evidence(
         "asset_class_count": len(asset_classes),
         "asset_classes": sorted(asset_classes),
         "forward_span_hours": forward_span_hours,
+        "forward_edge_proof": edge_proof,
         "candidate_age_hours": age_hours,
         "first_observation_at": first_at.isoformat() if first_at else None,
         "last_observation_at": last_at.isoformat() if last_at else None,
@@ -455,6 +521,7 @@ async def evaluate_candidate_forward_evidence(
             "min_resolved": min_resolved,
             "min_passed_resolved": min_passed_resolved,
             "min_span_hours": min_span_hours,
+            "min_forward_days": MIN_FORWARD_DAYS,
             "min_asset_classes": min_asset_classes,
             "min_pass_rate": min_pass_rate,
             "max_pass_rate": max_pass_rate,

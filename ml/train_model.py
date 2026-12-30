@@ -757,7 +757,7 @@ async def load_training_data(lookback_days: int = 90):
     try:
         from db.session import get_session
 
-        from db.models import Signal, Outcome, SignalDelivery, MarketCandle, MLRejectedSignal, PaperPosition
+        from db.models import Signal, Outcome, SignalDelivery, MarketCandle, PaperPosition
         from sqlalchemy import select, desc, exists, func
 
         def _parse_tp(raw_tp):
@@ -1317,7 +1317,6 @@ async def load_training_data(lookback_days: int = 90):
         # This lets the model learn from decisions that did not pass issuance gates.
         shadow_load: dict[str, Any] = {}
         try:
-            from sqlalchemy import and_
 
             rejected_rows = await _load_tracked_rejections(cutoff, shadow_load)
 
@@ -2033,7 +2032,8 @@ def engineer_features(df):
 
     X_train = X[feature_cols].fillna(0.0).astype(np.float32)
     y_train = X["target"].astype(np.int32)
-    sample_weights = X["sample_weight"].fillna(1.0).astype(np.float32)
+    sample_weights = _label_neutral_weights(X, X["sample_weight"].fillna(1.0).astype(np.float32))
+    sample_weights = _cap_replay_weight(X, sample_weights)
 
     # Recency bias: exponentially emphasize recent outcomes (rolling market adaptation).
     try:
@@ -2054,6 +2054,50 @@ def engineer_features(df):
 
 
 FIT_ONLY_SOURCES = ("external_replay", "user_idea")
+
+
+def _label_neutral_weights(X, weights):
+    """Give wins and losses the same average weight inside each source (30 Dec 2026).
+
+    Rows were weighted partly by their own result (shadow wins 1.0 against losses 0.9, less
+    again for a loss flagged as a false breakout). The edge rule compares the probability
+    with a break-even rate, so that tilt inflates every estimate. Only the win/loss
+    difference is removed: each source keeps its total weight and its other weighting.
+    ``ML_LABEL_NEUTRAL_WEIGHTS=0`` turns it off.
+    """
+    if not _env_bool("ML_LABEL_NEUTRAL_WEIGHTS", True) or "target" not in X.columns:
+        return weights
+    out = weights.astype(np.float64).copy()
+    source = X["source_type"].fillna("").astype(str) if "source_type" in X.columns else pd.Series("", index=X.index)
+    for name in source.unique():
+        rows = source.eq(name)
+        average = float(out[rows].mean())
+        for label in (0, 1):
+            side = rows & X["target"].astype(int).eq(label)
+            mean = float(out[side].mean()) if side.any() else 0.0
+            if mean > 0 and average > 0:
+                out[side] *= average / mean
+    return out.astype(np.float32)
+
+
+def _cap_replay_weight(X, weights):
+    """Public-history rows may not outweigh the bot's own setups (30 Dec 2026).
+
+    Shadow rows are scaled down (to 0.08 each on 29 Dec) while replay rows kept 0.25, so
+    9,900 replay rows carried about four fifths of the fit. Their total is now at most
+    ``ML_EXTERNAL_REPLAY_MAX_WEIGHT_RATIO`` (1.0) times the bot's own.
+    """
+    if "source_type" not in X.columns:
+        return weights
+    ratio = max(0.0, float(os.getenv("ML_EXTERNAL_REPLAY_MAX_WEIGHT_RATIO", "1.0") or 1.0))
+    replay = X["source_type"].astype(str).eq("external_replay")
+    own, extra = float(weights[~replay].sum()), float(weights[replay].sum())
+    if own <= 0 or extra <= own * ratio:
+        return weights
+    out = weights.copy()
+    out[replay] = (out[replay] * (own * ratio / extra)).astype(np.float32)
+    logger.info("[ml_replay_weight] own=%.1f replay_before=%.1f replay_after=%.1f", own, extra, own * ratio)
+    return out
 
 
 def _availability_times(X):
@@ -3525,8 +3569,9 @@ async def _main_impl(lookback_days: int | None = None):
             parent_model_hash_sha256[:12],
         )
 
+    # Live setups are compared with the bot's own rows; replay rows have another mix of markets.
     feature_baseline = _feature_distribution_baseline(
-        X_train,
+        X_train if fit_only_mask is None or fit_only_mask.all() else X_train[~fit_only_mask],
         feature_cols,
         max_points=int(os.getenv("ML_DRIFT_BASELINE_POINTS", "128") or 128),
     )
