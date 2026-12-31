@@ -23,6 +23,7 @@ except Exception:  # Optional provider; other market-data routes remain usable.
 
     yf = _UnavailableYFinance()
 
+from core.market_catalog import get_market, is_open, last_close_before, looks_like_pair, open_seconds_between
 from data.fetcher import async_get_candles, get_asset_type, _get_last_provider_used, validate_price_sanity
 from db.market_cache import get_recent_candles
 from db.session import get_session
@@ -342,7 +343,6 @@ _YFINANCE_OVERRIDES: dict[str, str] = {
     "BRENT": "BZ=F",
     "BRENTUSD": "BZ=F",
     "UKOIL": "BZ=F",
-    "NATGAS": "NG=F",
     # Broker/CFD index aliases. Without these Yahoo interprets some symbols as
     # unrelated equities or returns no data.
     "US500": "^GSPC",
@@ -356,10 +356,7 @@ _YFINANCE_OVERRIDES: dict[str, str] = {
     "FRA40": "^FCHI",
     "JP225": "^N225",
     "US2000": "^RUT",
-    "NTH25": "^AEX",
-    "SWI20": "^SSMI",
     "EU50": "^STOXX50E",
-    "XPTUSD": "PL=F",
     "ADS": "ADS.DE",
     "BAYN": "BAYN.DE",
     "BMW": "BMW.DE",
@@ -411,8 +408,11 @@ def format_ticker(symbol: str, provider: str = "yfinance") -> str:
     if p == "yfinance":
         if s in _YFINANCE_OVERRIDES:
             return _YFINANCE_OVERRIDES[s]
+        market = get_market(s)
+        if market is not None and market.yahoo:
+            return market.yahoo
         # FX pairs like EURUSD must map to EURUSD=X (not EUR-USD).
-        if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+        if looks_like_pair(s):
             return f"{s}=X"
         if s.endswith("USDT") and len(s) > 4:
             return f"{s[:-4]}-USD"
@@ -430,7 +430,10 @@ def format_ticker(symbol: str, provider: str = "yfinance") -> str:
     if p == "oanda":
         if s in _OANDA_OVERRIDES:
             return _OANDA_OVERRIDES[s]
-        if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+        market = get_market(s)
+        if market is not None and market.oanda:
+            return market.oanda
+        if looks_like_pair(s):
             return f"{s[:3]}_{s[3:]}"
         return s
 
@@ -440,7 +443,7 @@ def format_ticker(symbol: str, provider: str = "yfinance") -> str:
     if p in ("polygon", "twelvedata", "alphavantage"):
         if s.endswith("USDT"):
             return s[:-1]  # BTCUSDT -> BTCUST  — callers apply their own suffix
-        if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+        if looks_like_pair(s):
             return f"{s[:3]}/{s[3:]}"
         return s
 
@@ -603,6 +606,12 @@ def _get_yfinance_symbol_variants(symbol: str) -> list:
     s = str(symbol).upper().strip()
     variants = []
 
+    # Catalogue markets have one checked Yahoo symbol; their plain name can be a different
+    # instrument there (CORN is an ETF).
+    market = get_market(s)
+    if market is not None and market.yahoo:
+        return [market.yahoo]
+
     # For USDT pairs (crypto), try these formats
     if s.endswith("USDT"):
         base = s[:-4]  # e.g., AAVE from AAVEUSDT
@@ -622,8 +631,8 @@ def _get_yfinance_symbol_variants(symbol: str) -> list:
         base = s[:-4]
         variants = [f"{base}-USD", f"{base}=X", base]
     # For standard 6-char FX pairs like EURUSD
-    elif len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
-        variants = [f"{s}=X", f"{s[:3]}-{s[3:]}", s]
+    elif looks_like_pair(s):
+        variants = [format_ticker(s, "yfinance"), f"{s}=X", f"{s[:3]}-{s[3:]}", s]
     else:
         # For everything else, start with format_ticker result then try original
         variants = [format_ticker(symbol, "yfinance"), s]
@@ -719,7 +728,9 @@ def _fetch_via_yfinance(symbol: str, timeframe: str, limit: int) -> list:
                 # Trim to requested limit if limit provided
                 if limit and isinstance(limit, int) and len(out) > limit:
                     out = out[-limit:]
-                return out
+                from data.spot_basis import to_spot
+
+                return to_spot(symbol, yf_symbol, out)
 
         except Exception as e:
             # This variant failed with exception, try next
@@ -964,9 +975,20 @@ def _cash_session_reopen_threshold(
         from data.market_hours import get_market_session_status, is_stock_holiday
 
         asset_class = str(get_asset_type(symbol) or "").lower().strip()
+        now_utc = datetime.fromtimestamp(float(now_epoch), tz=timezone.utc)
+        market = get_market(symbol)
+        if market is not None and market.session:
+            # Coffee, corn ...: age counts trading time only until the first bar can complete.
+            closed_at = last_close_before(market, now_utc)
+            tf_seconds = float(_timeframe_to_seconds(timeframe))
+            if closed_at is None or not is_open(market, now_utc):
+                return float(base_threshold)
+            traded = open_seconds_between(market, closed_at, now_utc)
+            if traded >= tf_seconds + 600.0:
+                return float(base_threshold)
+            return max(float(base_threshold), (now_utc - closed_at).total_seconds() + tf_seconds + 900.0)
         if asset_class not in {"stock", "index", "volatility"}:
             return float(base_threshold)
-        now_utc = datetime.fromtimestamp(float(now_epoch), tz=timezone.utc)
         status = get_market_session_status(symbol, now_utc)
         if not status.is_open or status.session != "cash":
             return float(base_threshold)
@@ -979,6 +1001,7 @@ def _cash_session_reopen_threshold(
             "japan_equity": ("Asia/Tokyo", dt_time(9, 0), dt_time(15, 0)),
             "australia_equity": ("Australia/Sydney", dt_time(10, 0), dt_time(16, 0)),
             "hong_kong_equity": ("Asia/Hong_Kong", dt_time(9, 30), dt_time(16, 0)),
+            "singapore_equity": ("Asia/Singapore", dt_time(9, 0), dt_time(17, 0)),
         }
         if calendar not in sessions:
             return float(base_threshold)

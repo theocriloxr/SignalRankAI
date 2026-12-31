@@ -1571,6 +1571,16 @@ def _production_quality_gate(signal: Dict[str, Any]) -> tuple[bool, str]:
         signal["score_floor_advisory"] = f"quality_score {score:.1f} < {min_score:.1f} ({asset_class})"
     if stop_loss_pct > max_stop_loss_pct:
         return False, f"quality_stop_loss_pct {stop_loss_pct:.2f}% > {max_stop_loss_pct:.2f}% ({asset_class})"
+    # Markets added on 30 Dec 2026 can have wide spreads (US dollar/rand 0.14%, natural gas 0.36%).
+    # An idea whose usual spread eats too much of its risk cannot pay, whatever its score.
+    from core.market_catalog import usual_spread_bp
+
+    usual_spread = usual_spread_bp(asset)
+    if usual_spread and stop_loss_pct > 0:
+        spread_share = usual_spread / 100.0 / stop_loss_pct
+        max_spread_share = _env_float("QUALITY_MAX_SPREAD_SHARE_OF_RISK", 0.20)
+        if spread_share > max_spread_share:
+            return False, f"quality_spread {spread_share:.0%} of risk > {max_spread_share:.0%} ({asset_class})"
     rr_epsilon = max(1e-9, _env_float("QUALITY_RR_COMPARISON_EPSILON", 1e-6))
     if rr + rr_epsilon < min_rr:
         profile_suffix = f", {profile_name}" if profile_name else ""
@@ -3039,6 +3049,7 @@ def main_loop(DRY_RUN: bool = False):
     # Instruments of the owner's prop firm/broker (core.broker_universe) get their
     # own rotation and a reserved share of every batch (9 Nov 2026, FundedNext).
     _broker_queue = AssetCycleQueue()
+    _extended_queue = AssetCycleQueue()
 
     # Per-class rotating cursor used to guarantee at least one analyzed asset
     # from each open class on every cycle.
@@ -3358,6 +3369,16 @@ def main_loop(DRY_RUN: bool = False):
             assets = _broker_prioritize(assets)
         except Exception as _broker_exc:
             logger.debug("[engine] broker universe unavailable: %s", _broker_exc)
+        # Markets from core.market_catalog (metals, softs, more indices, exotic FX, ETFs, more
+        # shares) that no other source named. They get their own small slot per cycle below, so
+        # they never slow down the main list.
+        _extended_markets: set[str] = set()
+        if not _focused_enabled:
+            from core.market_catalog import extended_scan_list
+
+            _extended_scan = extended_scan_list(assets)
+            _extended_markets = set(_extended_scan)
+            assets = list(assets) + _extended_scan
         _backed_off = [a for a in assets if _no_candle_backoff_active(a)]
         if _backed_off:
             assets = [a for a in assets if a not in set(_backed_off)]
@@ -3489,6 +3510,8 @@ def main_loop(DRY_RUN: bool = False):
 
         _universe_cap = max(1, _env_int("ENGINE_UNIVERSE_CAP", 20))
         _eligible_universe = list(_all_open)
+        _extended_open = [a for a in _all_open if a in _extended_markets]
+        _all_open = [a for a in _all_open if a not in _extended_markets]
         # Bound work per wakeup, never permanently exclude the universe tail.
         # Keep discovery refresh throttling and per-cycle work independent.
         _running_on_railway = bool(
@@ -3518,6 +3541,7 @@ def main_loop(DRY_RUN: bool = False):
             "index": list(index_assets),
             "commodity": list(commodity_assets),
         }
+        _open_by_class = {k: [a for a in v if a not in _extended_markets] for k, v in _open_by_class.items()}
         _required_classes = [k for k, v in _open_by_class.items() if v]
 
         if _required_classes and CYCLE_BATCH_SIZE < len(_required_classes):
@@ -3563,6 +3587,19 @@ def main_loop(DRY_RUN: bool = False):
                 classify=_asset_class, capacity=CYCLE_BATCH_SIZE, force_refresh=(cycle_no == 1),
             )
 
+        _extended_slots = max(0, min(5, _env_int("ENGINE_EXTENDED_SLOTS", 1)))
+        if _extended_open and _extended_slots:
+            _extended_queue.refresh_universe(_extended_open, force=True)
+            _extended_batch = _extended_queue.pop_batch(_extended_slots)
+            _extended_queue.mark_done(_extended_batch)
+            assets = list(assets) + _extended_batch
+            for _a in _extended_batch:
+                _key = _asset_class(_a)
+                _selected_counts[_key] = _selected_counts.get(_key, 0) + 1
+            if _extended_batch and _env_bool("ENGINE_CYCLE_LOG", True):
+                logger.info("[engine] extended markets batch=%s %s", ",".join(_extended_batch),
+                            _extended_queue.round_progress)
+
         cycle_assets = len(assets)
 
         if not assets:
@@ -3580,25 +3617,28 @@ def main_loop(DRY_RUN: bool = False):
         cycle_started_at = datetime.now(timezone.utc)
         _cycle_universe_observation = None
         try:
-            from engine.universe_observation import capture_universe_observation
+            from engine.universe_observation import capture_universe_observation, considered_sources
 
+            _observed_sources, _observed_candidates = considered_sources(
+                _dedupe_preserve_order(_managed_assets), _dedupe_preserve_order(_saved_assets),
+                _dedupe_preserve_order(_discovered_assets), [*_universe_candidates, *_profile_filtered_universe],
+            )
             _cycle_universe_observation = capture_universe_observation(
-                sources={"managed": _dedupe_preserve_order(_managed_assets),
-                         "pinned": _dedupe_preserve_order(_saved_assets),
-                         "discovered": _dedupe_preserve_order(_discovered_assets)},
-                stages={"candidates": _universe_candidates,
+                sources=_observed_sources,
+                stages={"candidates": _observed_candidates,
                         "profile_filtered": _profile_filtered_universe,
                         "market_open": _market_open_universe,
-                        "eligible": _eligible_universe, "scheduled": list(_all_open),
+                        "eligible": _eligible_universe, "scheduled": list(_eligible_universe),
                         "selected": list(assets)},
                 discovery_source=_universe_source,
                 profile_filter_applied=_profile_universe_filter_applied,
-                universe_cap=_universe_cap, batch_size=CYCLE_BATCH_SIZE,
+                universe_cap=max(_universe_cap, CYCLE_BATCH_SIZE + _extended_slots),
+                batch_size=CYCLE_BATCH_SIZE + _extended_slots,
                 selection_policy="engine-class-round-robin-v2",
                 observed_at=cycle_started_at,
             )
-        except (ValueError, TypeError, OverflowError):
-            logger.warning("[engine] universe observation unavailable: invalid_or_over_budget_selection")
+        except (ValueError, TypeError, OverflowError) as _observation_err:
+            logger.warning("[engine] universe observation unavailable: %s", str(_observation_err)[:120])
         cycle_started_monotonic = time.monotonic()
         _cycle_state = {
             "status": "started",
@@ -3632,6 +3672,9 @@ def main_loop(DRY_RUN: bool = False):
                 tfs = commodity_timeframes
             else:
                 tfs = stock_timeframes
+            if asset in _extended_markets:
+                # Wider spreads: a 5- or 15-minute stop would be mostly cost.
+                tfs = [tf for tf in tfs if tf in {"1h", "4h", "1d"}] or tfs
             if (
                 _env_bool("PROFILE_DRIVEN_TIMEFRAMES_ENABLED", True)
                 and _profile_demand_snapshot is not None

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from core.market_catalog import looks_like_pair
 from data.provider_types import (
     FinalQuotePolicy,
     LivePriceFailure,
@@ -163,7 +164,7 @@ def _asset_class(symbol: str) -> str:
         sym = str(symbol or "").upper().strip()
         if sym.endswith(("USDT", "USDC", "BUSD", "BTC", "ETH")):
             return "crypto"
-        if len(sym) == 6 and sym.isalpha():
+        if looks_like_pair(sym):
             return "fx"
         if sym in {"XAUUSD", "XAGUSD", "GOLD", "SILVER", "USOIL", "OIL"}:
             return "commodity"

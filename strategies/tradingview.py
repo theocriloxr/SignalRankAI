@@ -19,6 +19,8 @@ import logging
 import time
 import copy
 
+from core.market_catalog import looks_like_pair
+
 logger = logging.getLogger(__name__)
 
 _RATE_LIMIT = "__TV_RATE_LIMIT__"
@@ -144,7 +146,7 @@ def get_tradingview_signals(asset: str, timeframe: str) -> list[dict]:
         elif asset_upper in {"XAUUSD", "XAGUSD"}:
             exchange = "OANDA"
             symbol = asset_upper
-        elif len(asset_upper) == 6 and asset_upper.isalpha():
+        elif looks_like_pair(asset_upper):
             # Forex pair (e.g., EURUSD, GBPUSD)
             exchange = "FX_IDC"
             symbol = asset_upper

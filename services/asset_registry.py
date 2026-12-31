@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from core.market_catalog import get_market
+
 
 INDEX_SYMBOLS = {
     "US30",
@@ -108,7 +110,10 @@ def _subclass(symbol: str, asset_class: str) -> str:
             if symbol in {"EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD"}
             else "minor_or_exotic"
         )
+    market = get_market(symbol)
     if asset_class == "commodity":
+        if market is not None and market.subtype in {"metal", "energy"}:
+            return market.subtype
         if symbol in {"XAUUSD", "XAGUSD", "XPTUSD", "XPDUSD"}:
             return "metal"
         if symbol in {"WTI", "USOIL", "BRENT", "UKOIL", "NATGAS"}:
@@ -117,10 +122,10 @@ def _subclass(symbol: str, asset_class: str) -> str:
     if asset_class == "index":
         if symbol in {"US30", "DJI", "SPX500", "SPX", "NAS100", "NDX", "RUSSELL2000", "RUT"}:
             return "us_index"
-        if symbol in {"GER40", "UK100", "FRA40"}:
+        if symbol in {"GER40", "UK100", "FRA40", "EU50"} or (market is not None and market.calendar == "europe_equity"):
             return "europe_index"
         return "global_index"
-    return "equity"
+    return "etf" if market is not None and market.subtype == "etf" else "equity"
 
 
 def _recommended_profiles(asset_class: str, symbol: str) -> tuple[str, ...]:

@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Mapping
 
+from core.market_catalog import MARKETS
+
 
 @dataclass(frozen=True, slots=True)
 class AssetSpec:
@@ -89,10 +91,8 @@ for symbol in (
 # Metals and energy.
 _register(AssetSpec("XAUUSD", "commodity", "metal", "UTC", "commodity_23_5", aliases=("GOLD",)))
 _register(AssetSpec("XAGUSD", "commodity", "metal", "UTC", "commodity_23_5", aliases=("SILVER",)))
-_register(AssetSpec("XPTUSD", "commodity", "metal", "UTC", "commodity_23_5", aliases=("PLATINUM",)))
 _register(AssetSpec("WTI", "commodity", "energy", "UTC", "commodity_23_5", aliases=("OIL", "USOIL", "USOUSD")))
 _register(AssetSpec("BRENT", "commodity", "energy", "UTC", "commodity_23_5", aliases=("UKOIL", "UKOUSD")))
-_register(AssetSpec("NATGAS", "commodity", "energy", "UTC", "commodity_23_5"))
 
 # US and international indices. These are mapped to explicit regional sessions,
 # never the US cash calendar by accident.
@@ -124,8 +124,11 @@ _register(
 )
 _register(AssetSpec("HK50", "index", "index_cfd", "Asia/Hong_Kong", "hong_kong_equity", aliases=("HSI", "^HSI")))
 _register(AssetSpec("US2000", "index", "index_cfd", "America/New_York", "us_equity", aliases=("RUSSELL2000", "RUT", "^RUT")))
-_register(AssetSpec("NTH25", "index", "index_cfd", "Europe/Amsterdam", "europe_equity", aliases=("NL25", "AEX", "^AEX")))
-_register(AssetSpec("SWI20", "index", "index_cfd", "Europe/Zurich", "europe_equity", aliases=("SMI20", "SMI", "^SSMI")))
+
+# Platinum, palladium, copper, gas, soft commodities, further indices and ETFs come from one table.
+for market in MARKETS.values():
+    _register(AssetSpec(market.symbol, market.asset_class, market.subtype, market.timezone, market.calendar,
+                        aliases=market.aliases))
 
 # European share CFDs offered by FundedNext (Xetra / Euronext Paris hours).
 for symbol, zone in (("ADS", "Europe/Berlin"), ("BAYN", "Europe/Berlin"), ("BMW", "Europe/Berlin"),
@@ -174,6 +177,8 @@ _FIAT = {
     "DKK",
     "PLN",
     "CZK",
+    "THB",
+    "ILS",
 }
 _CRYPTO_BASES = {
     "BTC",

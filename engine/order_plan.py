@@ -27,13 +27,14 @@ import os
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
-_METALS = {"XAUUSD": (0.1, 100.0), "XAGUSD": (0.01, 5000.0), "XPTUSD": (0.1, 100.0), "XPDUSD": (0.1, 100.0)}
-_ENERGY = {"WTI": (0.01, 1000.0), "USOIL": (0.01, 1000.0), "BRENT": (0.01, 1000.0), "UKOIL": (0.01, 1000.0),
-           "NATGAS": (0.001, 10000.0)}
+from core.market_catalog import get_market
+
+_METALS = {"XAUUSD": (0.1, 100.0), "XAGUSD": (0.01, 5000.0)}
+_ENERGY = {"WTI": (0.01, 1000.0), "USOIL": (0.01, 1000.0), "BRENT": (0.01, 1000.0), "UKOIL": (0.01, 1000.0)}
 _INDICES = {"US30", "NAS100", "US100", "US500", "SPX500", "GER40", "DE40", "UK100", "JP225", "JPN225", "AUS200",
-            "FRA40", "EU50", "HK50"}
+            "FRA40", "EU50", "HK50", "US2000"}
 _FIAT = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD", "SEK", "NOK", "DKK", "SGD", "HKD", "ZAR", "MXN",
-         "TRY", "PLN", "HUF", "CZK", "CNH"}
+         "TRY", "PLN", "HUF", "CZK", "CNH", "THB"}
 
 
 def _env(name: str, default: float) -> float:
@@ -54,6 +55,14 @@ class PipSpec:
 
 def pip_spec(asset: str) -> PipSpec:
     a = str(asset or "").upper().replace("/", "").replace("-", "").strip()
+    market = get_market(a)
+    if market is not None and market.asset_class == "commodity":
+        # Prices in US cents: 100 of them make the dollar the pip value is stated in.
+        dollars = market.contract / (100.0 if market.unit.startswith("US cents") else 1.0)
+        return PipSpec(market.pip, dollars, "pips", "USD",
+                       f"{market.label}: price in {market.unit}, pip {market.pip:g}, 1 lot = {market.contract:g} units (brokers differ)")
+    if market is not None and market.asset_class == "index":
+        return PipSpec(1.0, 1.0, "points", "", "index: 1 point, 1 lot = 1 contract")
     if a in _METALS:
         pip, contract = _METALS[a]
         return PipSpec(pip, contract, "pips", "USD", f"{a[:3]} pip {pip:g}, 1 lot = {contract:g} oz")

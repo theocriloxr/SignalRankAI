@@ -148,17 +148,19 @@ def test_tradingview_ticker_map_is_explicit():
     assert _tradingview_ticker("BTCUSDT") is None
 
 
-def test_tradingview_quote_uses_mid_and_bar_time(monkeypatch):
+def test_tradingview_quote_uses_last_price_and_bar_time(monkeypatch):
     from data import get_live_price as glp
 
     resp = MagicMock()
     resp.ok = True
-    resp.json.return_value = {"data": [{"s": "OANDA:XAUUSD", "d": [3691.0, 3692.0, 3690.0, "streaming", 1797249703]}]}
+    resp.json.return_value = {"data": [{"s": "OANDA:XAUUSD", "d": [3691.0, 3692.0, 3691.6, "streaming", 1797249703]}]}
     monkeypatch.setattr("requests.post", lambda *a, **k: resp)
     glp._price_breakers.clear()
     quote = asyncio.run(glp._fetch_tradingview_quote("XAUUSD"))
     assert isinstance(quote, glp.LivePriceQuote)
-    assert quote.price == 3691.5 and quote.provider_symbol == "OANDA:XAUUSD"
+    # The bar time belongs to the last price (30 Dec 2026: bid and ask can be frozen).
+    assert quote.price == 3691.6 and (quote.bid, quote.ask) == (3691.0, 3692.0)
+    assert quote.provider_symbol == "OANDA:XAUUSD"
     assert quote.source_timestamp == 1797249703
 
     resp.json.return_value = {"data": [{"s": "OANDA:XAUUSD", "d": [3691.0, 3692.0, 3690.0, "delayed_streaming_900", 1]}]}

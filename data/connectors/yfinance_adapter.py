@@ -2,14 +2,18 @@ from __future__ import annotations
 
 from typing import List, Dict, Any
 import asyncio
+import logging
 
 try:
     import yfinance as yf
 except Exception:  # pragma: no cover - optional dependency
     yf = None
 
+from core.market_catalog import get_market, looks_like_pair
 from utils.async_runner import run_sync
 from data import provider_diagnostics
+
+logger = logging.getLogger(__name__)
 
 
 def _idx_to_epoch_ms(idx: Any) -> int:
@@ -46,7 +50,6 @@ def _normalize_symbol(symbol: str) -> str:
         "BRENTUSD": "BZ=F",
         "UKOIL": "BZ=F",
         "XBRUSD": "BZ=F",
-        "NATGAS": "NG=F",
         "NAS100": "^NDX",
         "US100": "^NDX",
         "US500": "^GSPC",
@@ -67,15 +70,15 @@ def _normalize_symbol(symbol: str) -> str:
         # (production readyz: `empty_response:US2000` on every 1h/1d scan). Checked live on Yahoo.
         "US2000": "^RUT",
         "RUSSELL2000": "^RUT",
-        "NTH25": "^AEX",
-        "SWI20": "^SSMI",
-        "XPTUSD": "PL=F",
     }
     if s in overrides:
         return overrides[s]
+    market = get_market(s)
+    if market is not None and market.yahoo:
+        return market.yahoo
 
     # FX majors/crosses: EURUSD -> EURUSD=X
-    if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+    if looks_like_pair(s):
         return f"{s}=X"
 
     # Crypto pairs: BTCUSDT -> BTC-USD, BTCUSD -> BTC-USD
@@ -214,8 +217,11 @@ def _sync_get_candles_impl(symbol: str, timeframe: str, limit: int = 200) -> Lis
             except Exception:
                 continue
         if repaired:
-            provider_diagnostics.note("yfinance", f"repaired_open_outside_range:{symbol_norm}:{repaired}")
-        return out[-limit:]
+            # Not a failure: Yahoo often stamps a forex open a fraction outside its own high and low.
+            logger.debug("[yfinance] repaired_open_outside_range symbol=%s bars=%s", symbol_norm, repaired)
+        from data.spot_basis import to_spot
+
+        return to_spot(symbol, symbol_norm, out[-limit:])
     except Exception as exc:
         provider_diagnostics.note("yfinance", f"error:{type(exc).__name__}")
         return []

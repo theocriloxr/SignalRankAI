@@ -16,6 +16,8 @@ import re
 import time
 from typing import Any, Iterable
 
+from core.market_catalog import rows
+
 logger = logging.getLogger(__name__)
 
 # Canonical -> alternative base names used by brokers (before any suffix).
@@ -34,11 +36,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "XAGUSD": ("SILVER",),
     "WTI": ("USOIL", "USOUSD", "XTIUSD", "WTICRUDE", "CRUDEOIL", "OILCASH", "CL"),
     "BRENT": ("UKOIL", "UKOUSD", "XBRUSD", "BRENTCRUDE", "BRENTCASH"),
-    "NATGAS": ("XNGUSD", "NGAS", "NATURALGAS"),
-    "XPTUSD": ("PLATINUM",),
     "US2000": ("RUSSELL2000", "US2000CASH", "RUT", "USSC2000"),
-    "NTH25": ("NL25", "AEX25", "NETH25"),
-    "SWI20": ("SMI20", "SUI20", "SWISS20"),
     # Crypto: brokers quote against USD, some with short names (FundedNext DOGUSD, LNKUSD).
     "BTCUSDT": ("BTCUSD",),
     "ETHUSDT": ("ETHUSD",),
@@ -52,6 +50,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "SOLUSDT": ("SOLUSD",),
     "BNBUSDT": ("BNBUSD",),
 }
+for _market in rows("commodity", "index"):
+    ALIASES[_market.symbol] = tuple(alias for alias in _market.aliases if not alias.startswith("^"))
 
 _MAX_SUFFIX = 5
 _CACHE_SECONDS = 6 * 3600

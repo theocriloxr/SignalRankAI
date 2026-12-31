@@ -40,6 +40,7 @@ from typing import Any, Iterable, Mapping
 import numpy as np
 import pandas as pd
 
+from core.market_catalog import looks_like_pair
 from strategies.discovered import (
     FAMILY_GRID,
     MAX_HOLD_BARS,
@@ -97,7 +98,7 @@ def asset_class(symbol: str) -> str:
         return "crypto"
     if upper in YAHOO_SYMBOLS:
         return "indices" if YAHOO_SYMBOLS[upper].startswith("^") else "commodities"
-    if len(upper) == 6 and upper.isalpha():
+    if looks_like_pair(upper):
         return "forex"
     return "stocks"
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import json
 from typing import Any, Mapping
@@ -52,6 +53,15 @@ def _asset_class(asset: str) -> str:
     if is_stock(symbol):
         return "stock"
     return "unknown"
+
+
+def _computed_indicators(indicators) -> dict:
+    """Indicators that have a value. A 200-bar average on a shorter chart is NaN: it does not exist
+    yet, and leaving it in made the whole recorded input of that chart unusable (30 Dec 2026)."""
+    return {
+        key: value for key, value in dict(indicators or {}).items()
+        if not (isinstance(value, float) and not math.isfinite(value))
+    }
 
 
 def _session(asset_class: str) -> str:
@@ -122,7 +132,7 @@ class AdaptiveStrategyService:
                 asset_class=asset_class,
                 timeframe=tf,
                 candles=tuple(candles),
-                indicators=dict(d.get("indicators") or {}),
+                indicators=_computed_indicators(d.get("indicators")),
                 regime=str(regime or "unknown"),
                 session=session,
                 provider=quality.provider,
@@ -146,10 +156,11 @@ class AdaptiveStrategyService:
                 if "universe_observation" in stored_payload:
                     reference["summary"]["universe_observation_hash"] = stored_payload["universe_observation"]["content_hash"]
                     reference["summary"]["universe_observation_status"] = "CAPTURED"
-            except (ValueError, TypeError, OverflowError):
+            except (ValueError, TypeError, OverflowError) as capture_error:
                 reference["summary"].update(input_capture_status="UNAVAILABLE",
                     input_capture_reason="unsupported_or_over_budget_component_input")
-                logger.warning("[adaptive] input capture unavailable asset=%s tf=%s", asset, tf)
+                logger.warning("[adaptive] input capture unavailable asset=%s tf=%s reason=%s", asset, tf,
+                               str(capture_error)[:80])
             refs.append(reference)
             for component in self.components:
                 try:

@@ -12,6 +12,7 @@ import logging
 import os
 from typing import Any, Dict, List
 
+from core.market_catalog import looks_like_pair
 from services.asset_mapper import classify_asset
 from utils.async_runner import run_sync
 from utils import httpx_client
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 def _ticker(symbol: str) -> str:
     raw = str(symbol or "").upper().strip().replace("/", "").replace("_", "").replace("-", "")
     kind = str(classify_asset(raw)).lower()
-    if kind in {"fx", "forex"} or (len(raw) == 6 and raw[:3].isalpha() and raw[3:].isalpha()):
+    if kind in {"fx", "forex"} or looks_like_pair(raw):
         return f"{raw}.FOREX"
     if kind == "crypto" or raw.endswith(("USDT", "USDC")) or raw.startswith(("BTC", "ETH")):
         base = raw.removesuffix("USDT").removesuffix("USDC").removesuffix("USD")

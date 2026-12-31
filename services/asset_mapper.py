@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional
 
 from core.asset_registry import canonicalize_asset, resolve_asset_spec
+from core.market_catalog import get_market, rows
 
 # ---------------------------------------------------------------------------
 # Canonical symbol overrides per provider
@@ -236,8 +237,6 @@ _INDEX_MAP.update(
         "EU50": {"yfinance": "^STOXX50E", "polygon": None, "twelvedata": "STOXX50E", "mt5": "EU50"},
         "AUS200": {"yfinance": "^AXJO", "polygon": None, "twelvedata": "ASX200", "mt5": "AUS200"},
         "HK50": {"yfinance": "^HSI", "polygon": None, "twelvedata": "HSI", "mt5": "HK50"},
-        "NTH25": {"yfinance": "^AEX", "polygon": None, "twelvedata": "AEX", "mt5": "NTH25"},
-        "SWI20": {"yfinance": "^SSMI", "polygon": None, "twelvedata": "SMI", "mt5": "SWI20"},
     }
 )
 _STOCK_MAP.update(
@@ -251,9 +250,22 @@ _COMMODITY_MAP.update(
     {
         "WTI": {"yfinance": "CL=F", "polygon": None, "twelvedata": "WTI/USD", "mt5": "USOIL"},
         "BRENT": {"yfinance": "BZ=F", "polygon": None, "twelvedata": "XBR/USD", "mt5": "UKOIL"},
-        "XPTUSD": {"yfinance": "PL=F", "polygon": "C:XPTUSD", "twelvedata": "XPT/USD", "mt5": "XPTUSD"},
     }
 )
+# Markets from the shared catalogue. Providers without a checked symbol are marked unsupported, so
+# they are skipped instead of being asked for a different instrument with the same letters.
+_NO_SYMBOL = dict.fromkeys(("binance", "polygon", "twelvedata", "fmp", "fcs", "alphavantage", "tiingo", "finnhub", "eodhd"))
+for _row in rows("commodity"):
+    _pair = _row.symbol in {"XPTUSD", "XPDUSD"}
+    _COMMODITY_MAP[_row.symbol] = {
+        **_NO_SYMBOL, "yfinance": _row.yahoo, "oanda": _row.oanda, "mt5": _row.symbol,
+        "polygon": f"C:{_row.symbol}" if _pair else None,
+        "twelvedata": f"{_row.symbol[:3]}/USD" if _pair else None,
+    }
+for _row in rows("index"):
+    _INDEX_MAP[_row.symbol] = {
+        **_NO_SYMBOL, "yfinance": _row.yahoo, "oanda": _row.oanda, "mt5": _row.symbol,
+    }
 _CRYPTO_MAP.update(
     {
         "XAUTUSDT": {
@@ -331,10 +343,9 @@ _OANDA_CFD = {
     "GER40": "DE30_EUR", "GER30": "DE30_EUR", "UK100": "UK100_GBP", "US30": "US30_USD",
     "US500": "SPX500_USD", "NAS100": "NAS100_USD", "US100": "NAS100_USD", "US2000": "US2000_USD",
     "JP225": "JP225_USD", "HK50": "HK33_HKD", "EU50": "EU50_EUR", "FRA40": "FR40_EUR",
-    "AUS200": "AU200_AUD", "NTH25": "NL25_EUR", "SWI20": "CH20_CHF",
+    "AUS200": "AU200_AUD",
     "WTI": "WTICO_USD", "USOUSD": "WTICO_USD", "USOIL": "WTICO_USD", "BRENT": "BCO_USD", "UKOUSD": "BCO_USD",
-    "NATGAS": "NATGAS_USD", "XAUUSD": "XAU_USD", "XAGUSD": "XAG_USD", "XPTUSD": "XPT_USD",
-    "COPPER": "XCU_USD",
+    "XAUUSD": "XAU_USD", "XAGUSD": "XAG_USD",
 }
 
 
@@ -421,6 +432,12 @@ def map_symbol(symbol: str, provider: str) -> Optional[str]:
     return s
 
 
+def quote_scale(symbol: str, provider: str) -> float:
+    """Factor from a provider's price unit to ours (dollar quotes of markets traded in US cents)."""
+    market = get_market(symbol)
+    return market.quote_scale if market is not None and provider in {"oanda", "tradingview"} else 1.0
+
+
 def get_all_providers_for_asset(symbol: str) -> Dict[str, Optional[str]]:
     """Return a dict of {provider: symbol} for all known providers for this asset."""
     s = canonicalize_symbol(symbol)
@@ -478,7 +495,7 @@ def get_instrument_spec(symbol: str) -> InstrumentSpec:
     return InstrumentSpec(
         canonical_symbol=spec.canonical_symbol,
         asset_class=spec.asset_class,
-        tick_size=tick_sizes.get(spec.asset_class, 0.01),
+        tick_size=0.001 if spec.canonical_symbol in {"COPPER", "NATGAS"} else tick_sizes.get(spec.asset_class, 0.01),
         session_calendar=spec.session_calendar,
         final_quote_kinds=final_quote_kinds,
         provider_symbols=get_all_providers_for_asset(spec.canonical_symbol),
@@ -492,4 +509,5 @@ __all__ = [
     "get_all_providers_for_asset",
     "get_instrument_spec",
     "map_symbol",
+    "quote_scale",
 ]

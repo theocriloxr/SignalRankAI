@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 from collections import deque
 from datetime import datetime, timezone
 
+from core.market_catalog import get_market
 from data.provider_types import (
     BreakerState,
     FinalQuotePolicy,
@@ -837,12 +838,17 @@ async def _fetch_yahoo_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
     breaker = _get_breaker(provider)
     started = time.perf_counter()
     try:
-        _, provider_symbol, _ = _provider_identity(symbol, provider)
+        canonical, provider_symbol, _ = _provider_identity(symbol, provider)
         if not provider_symbol:
             return _typed_failure(symbol, provider, "unsupported_symbol", retryable=False)
         if str(os.getenv("YAHOO_QUOTE_VIA_YFINANCE", "1")).strip().lower() in {"1", "true", "yes", "on"}:
             bar = await asyncio.to_thread(_yfinance_last_bar, provider_symbol)
             if bar is not None:
+                if provider_symbol.endswith("=F"):  # a futures price: restate it at spot, as the candles are
+                    from data.spot_basis import spot_ratio
+
+                    ratio = await asyncio.to_thread(spot_ratio, canonical, provider_symbol)
+                    bar = (bar[0] * (ratio or 1.0), bar[1])
                 quote = _typed_quote(symbol=symbol, provider=provider, price=bar[0], source_timestamp=bar[1],
                                      started=started, received_at=time.time(),
                                      quote_kind=QuoteKind.TICKER.value, market_status="unknown",
@@ -1136,9 +1142,13 @@ async def _fetch_oanda_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
         bid = bids[0].get("price") if bids and isinstance(bids[0], dict) else row.get("closeoutBid")
         ask = asks[0].get("price") if asks and isinstance(asks[0], dict) else row.get("closeoutAsk")
         try:
-            price = (float(bid) + float(ask)) / 2.0
+            from services.asset_mapper import quote_scale
+
+            scale = quote_scale(canonical, provider)
+            bid, ask = float(bid) * scale, float(ask) * scale
+            price = (bid + ask) / 2.0
         except (TypeError, ValueError):
-            price = bid or ask
+            return _typed_failure(canonical, provider, "missing_bid_ask")
         quote = _typed_quote(
             symbol=canonical,
             provider=provider,
@@ -1285,8 +1295,9 @@ async def _fetch_coinbase_quote(symbol: str) -> LivePriceQuote | LivePriceFailur
 
 #: TradingView scanner tickers for assets our keyed providers often miss.
 #: Verified 14 Dec 2026 against scanner.tradingview.com (bid, ask,
-#: update_mode=streaming, last_bar_update_time).  S&P 500, UK100 and Nikkei had
-#: no streaming CFD ticker there, so they are deliberately absent.
+#: update_mode=streaming, last_bar_update_time).  30 Dec 2026: the TVC pages of the official
+#: cash indices stream too, and so does a NAS100 CFD.  The S&P 500 is only offered with a
+#: 10-minute delay, so it is deliberately absent.  Catalogue markets carry their own ticker.
 _TRADINGVIEW_TICKERS = {
     "XAUUSD": "OANDA:XAUUSD",
     "XAGUSD": "OANDA:XAGUSD",
@@ -1297,17 +1308,45 @@ _TRADINGVIEW_TICKERS = {
     "USOIL": "TVC:USOIL",
     "BRENT": "TVC:UKOIL",
     "UKOIL": "TVC:UKOIL",
+    "NAS100": "CAPITALCOM:NAS100",
+    "US2000": "TVC:RUT",
+    "UK100": "TVC:UKX",
+    "JP225": "TVC:NI225",
+    "EU50": "TVC:SX5E",
+    "FRA40": "TVC:CAC40",
+    "HK50": "TVC:HSI",
+    "AUS200": "OANDA:AU200AUD",
 }
-_FX_CODES = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "SEK", "NOK", "SGD", "HKD", "ZAR", "MXN", "TRY", "PLN"}
+_FX_CODES = {"USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "SEK", "NOK", "SGD", "HKD", "ZAR", "MXN", "TRY", "PLN",
+             "CNH", "CZK", "HUF", "DKK"}
 
 
 def _tradingview_ticker(canonical: str) -> str | None:
     value = str(canonical or "").upper().replace("/", "").replace("-", "")
     if value in _TRADINGVIEW_TICKERS:
         return _TRADINGVIEW_TICKERS[value]
+    market = get_market(value)
+    if market is not None:
+        return market.tradingview
     if len(value) == 6 and value[:3] in _FX_CODES and value[3:] in _FX_CODES:
         return f"OANDA:{value}"
     return None
+
+
+def _tradingview_price(bid: Any, ask: Any, close: Any, scale: float) -> tuple[Any, Any, Any]:
+    """Last price in our unit, with bid and ask only while the last price is still between them."""
+    try:
+        last = float(close)
+    except (TypeError, ValueError):
+        return None, None, None
+    try:
+        low, high = float(bid), float(ask)
+        slack = max(high - low, 0.0) * 0.5
+        if low > 0 and low <= high and low - slack <= last <= high + slack:
+            return last * scale, low * scale, high * scale
+    except (TypeError, ValueError):
+        pass
+    return last * scale, None, None
 
 
 async def _fetch_tradingview_quote(symbol: str) -> LivePriceQuote | LivePriceFailure:
@@ -1315,7 +1354,9 @@ async def _fetch_tradingview_quote(symbol: str) -> LivePriceQuote | LivePriceFai
 
     The source time is the scanner's ``last_bar_update_time``: it can trail the
     market by up to a minute, so the normal freshness gate decides whether the
-    quote is usable.  Unofficial endpoint: TRADINGVIEW_QUOTES_ENABLED=0 removes it.
+    quote is usable.  That time belongs to the last price.  The bid and ask can
+    stay frozen while the last price moves (30 Dec 2026: gold and NAS100 for over
+    40 s, NAS100 0.18% away), so they are used only while they still surround it.  Unofficial endpoint: TRADINGVIEW_QUOTES_ENABLED=0 removes it.
     """
     import requests
 
@@ -1325,6 +1366,8 @@ async def _fetch_tradingview_quote(symbol: str) -> LivePriceQuote | LivePriceFai
         return _typed_failure(symbol, provider, "circuit_open", breaker_state=BreakerState.OPEN.value)
     started = time.perf_counter()
     try:
+        from services.asset_mapper import quote_scale
+
         canonical, _, _ = _provider_identity(symbol, provider)
         ticker = _tradingview_ticker(canonical)
         if not ticker:
@@ -1349,12 +1392,9 @@ async def _fetch_tradingview_quote(symbol: str) -> LivePriceQuote | LivePriceFai
         if str(mode or "").lower() != "streaming":
             breaker.record_failure()
             return _typed_failure(symbol, provider, f"not_streaming:{mode}")
-        try:
-            mid = (float(bid) + float(ask)) / 2.0
-        except (TypeError, ValueError):
-            mid, bid, ask = close, None, None
+        price, bid, ask = _tradingview_price(bid, ask, close, quote_scale(canonical, provider))
         quote = _typed_quote(
-            symbol=symbol, provider=provider, price=mid, bid=bid, ask=ask,
+            symbol=symbol, provider=provider, price=price, bid=bid, ask=ask,
             source_timestamp=bar_time, started=started, received_at=received_at,
             quote_kind=QuoteKind.BID_ASK.value if bid and ask else QuoteKind.TICKER.value,
             market_status="open",

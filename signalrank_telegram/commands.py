@@ -157,7 +157,7 @@ def _chart_symbol_for_broker(signal: dict | None = None) -> tuple[str, str]:
 		return broker_prefix, asset
 
 	# FX (OANDA or FX_IDC)
-	if len(asset) == 6 and asset.isalpha():
+	if looks_like_pair(asset):
 		broker_prefix = broker_map.get(broker, broker_map.get(fx_prefix, "OANDA"))
 		return broker_prefix, asset
 
@@ -3161,6 +3161,7 @@ import socket
 import random
 from datetime import datetime, timezone
 
+from core.market_catalog import looks_like_pair
 from .access import resolve_user_tier
 
 
@@ -3538,7 +3539,7 @@ async def dashboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 				s = str(sym or "").upper().strip()
 				if s.endswith(("USDT", "BUSD", "USDC", "BTC", "ETH")):
 					return "crypto"
-				if len(s) == 6 and s.isalpha():
+				if looks_like_pair(s):
 					return "fx"
 				if s in {"XAUUSD", "XAGUSD", "WTI", "BRENT", "CL=F", "GC=F", "SI=F"}:
 					return "commodity"

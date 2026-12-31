@@ -7,6 +7,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Iterable, Mapping
 
 from core.asset_classes import AssetClass, canonical_asset_class
+from core.market_catalog import get_market, open_seconds_between
 from engine.adaptive.data_quality import assess_candle_quality, candle_timestamp, normalise_candles
 
 
@@ -43,6 +44,12 @@ def _is_expected_closure(
         return False
     previous = datetime.fromtimestamp(previous_ms / 1000, tz=timezone.utc)
     current = datetime.fromtimestamp(current_ms / 1000, tz=timezone.utc)
+    market = get_market(symbol)
+    if market is not None and market.session:
+        # Coffee, sugar, corn ... keep their own hours: only trading time without candles is a hole.
+        # One bar of tolerance, because feeds stamp the opening bar on the hour or on the open.
+        missing = open_seconds_between(market, previous + timedelta(seconds=interval_seconds), current)
+        return missing <= interval_seconds
     if asset_class in {AssetClass.EQUITY, AssetClass.INDEX} and previous.date() != current.date():
         return True
     elapsed_hours = (current - previous).total_seconds() / 3600.0
@@ -102,6 +109,7 @@ def _is_expected_closure(
             lunch_windows = {
                 "japan_equity": ((11, 20), (12, 40)),
                 "hong_kong_equity": ((11, 50), (13, 10)),
+                "singapore_equity": ((11, 50), (13, 10)),
             }
             window = lunch_windows.get(spec.session_calendar)
             if window and local_previous.date() == local_current.date():
@@ -141,6 +149,7 @@ _CASH_SESSIONS = {
     "japan_equity": ((9, 0), (15, 30)),
     "australia_equity": ((10, 0), (16, 15)),
     "hong_kong_equity": ((9, 30), (16, 15)),
+    "singapore_equity": ((9, 0), (17, 20)),
 }
 
 
@@ -180,6 +189,19 @@ def _is_cash_index_feed(rows: list[dict[str, Any]], symbol: str | None, interval
         elif minute > closed or minute + interval_seconds // 60 <= opened:
             return False
     return True
+
+
+def _missing_bars(previous_ms: int, current_ms: int, expected_ms: int, symbol: str | None) -> int:
+    """Bars missing between two candles; for markets with short exchange hours only trading time counts.
+
+    Otherwise one lost morning before Christmas counted the whole holiday weekend as missing coffee bars.
+    """
+    market = get_market(symbol)
+    if market is None or not market.session:
+        return max(1, round((current_ms - previous_ms) / expected_ms) - 1)
+    first_missing = datetime.fromtimestamp((previous_ms + expected_ms) / 1000, tz=timezone.utc)
+    current = datetime.fromtimestamp(current_ms / 1000, tz=timezone.utc)
+    return max(1, round(open_seconds_between(market, first_missing, current) * 1000 / expected_ms))
 
 
 def certify_market_candles(
@@ -223,7 +245,7 @@ def certify_market_candles(
                 previous, timestamp, canonical, symbol=symbol, interval_seconds=expected_ms // 1000
             )
         ):
-            session_gap_count += max(1, round((timestamp - previous) / expected_ms) - 1)
+            session_gap_count += _missing_bars(previous, timestamp, expected_ms, symbol)
             last_gap_index = index
         previous = timestamp
     if session_gap_count:

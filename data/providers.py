@@ -643,9 +643,15 @@ def fetch_yahoo_candles(symbol: str, timeframe: str) -> List[Dict]:
     # - FX: EURUSD / EUR-USD -> EURUSD=X
     # - Crypto: BTCUSDT -> BTC-USD
     # - Commodities: XAUUSD -> GC=F, XAGUSD -> SI=F, WTI/WTIUSD -> CL=F
+    requested = str(symbol or "")
     try:
         s = str(symbol or "").upper().strip().replace("/", "").replace("_", "").replace("-", "")
-        if s in {"XAUUSD", "GOLD"}:
+        from core.market_catalog import get_market, looks_like_pair
+
+        market = get_market(s)
+        if market is not None and market.yahoo:
+            symbol = market.yahoo
+        elif s in {"XAUUSD", "GOLD"}:
             symbol = "GC=F"
         elif s in {"XAGUSD", "SILVER"}:
             symbol = "SI=F"
@@ -673,7 +679,7 @@ def fetch_yahoo_candles(symbol: str, timeframe: str) -> List[Dict]:
             symbol = "^AXJO"
         elif s.endswith("USDT") and len(s) > 4:
             symbol = f"{s[:-4]}-USD"
-        elif len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+        elif looks_like_pair(s):
             # EURUSD, GBPUSD etc
             symbol = f"{s}=X"
     except Exception:
@@ -734,7 +740,9 @@ def fetch_yahoo_candles(symbol: str, timeframe: str) -> List[Dict]:
 
         logger.info(f"[yahoo] fetched symbol={symbol} tf={timeframe} candles={len(candles)}")
         _set_candles_cache(symbol, timeframe, candles)
-        return candles
+        from data.spot_basis import to_spot
+
+        return to_spot(requested, symbol, candles)
 
     except asyncio.TimeoutError:
         logger.warning(f"[yahoo] timeout symbol={symbol} tf={timeframe}")
@@ -767,6 +775,9 @@ def fetch_oanda_candles(instrument: str, timeframe: str) -> List[Dict]:
     if not api_key or _is_cooldown_active("oanda"):
         return []
 
+    from services.asset_mapper import quote_scale
+
+    scale = quote_scale(instrument, "oanda")
     # Canonical symbol -> OANDA instrument (EURUSD -> EUR_USD, GER40 -> DE30_EUR, WTI -> WTICO_USD).
     if "_" not in instrument:
         try:
@@ -827,7 +838,7 @@ def fetch_oanda_candles(instrument: str, timeframe: str) -> List[Dict]:
                     continue  # Skip incomplete candles
 
                 dt = datetime.fromisoformat(bar["time"].replace("Z", "+00:00"))
-                mid = bar["mid"]
+                mid = {key: float(value) * scale for key, value in bar["mid"].items()}
                 candles.append(
                     {
                         "timestamp": int(dt.timestamp() * 1000),

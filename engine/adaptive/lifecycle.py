@@ -109,6 +109,9 @@ def health_monitor_snapshot(state_store: Any) -> dict[str, Any]:
         return {"status": "UNAVAILABLE", "fresh": False, "broker_fills_certified": False}
 
 
+_DEFERRED_RETRY_SECONDS = 300
+
+
 async def adaptive_learning_loop(stop: asyncio.Event) -> None:
     """Canonical bounded challenger loop, shared by analytics and legacy worker."""
     from .learning import AdaptiveLearningWorker
@@ -126,12 +129,19 @@ async def adaptive_learning_loop(stop: asyncio.Event) -> None:
             pass
     worker = AdaptiveLearningWorker()
     while not stop.is_set():
+        wait = interval
         try:
             result = await worker.run_once()
             logger.info("[adaptive_learning] completed result=%s", result)
         except Exception as exc:
-            logger.warning("[adaptive_learning] iteration failed error_type=%s", type(exc).__name__)
+            if type(exc).__name__ == "AnalyticsWorkDeferred":
+                # The database was busy for a moment. Waiting the full six hours meant that a
+                # container restarted once a day never ran the loop at all (30 Dec 2026).
+                wait = min(interval, _DEFERRED_RETRY_SECONDS)
+                logger.info("[adaptive_learning] database busy; retry_in=%ss", wait)
+            else:
+                logger.warning("[adaptive_learning] iteration failed error_type=%s", type(exc).__name__)
         try:
-            await asyncio.wait_for(stop.wait(), timeout=interval)
+            await asyncio.wait_for(stop.wait(), timeout=wait)
         except asyncio.TimeoutError:
             pass

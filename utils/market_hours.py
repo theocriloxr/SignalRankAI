@@ -14,6 +14,8 @@ Supported Brokers:
 from datetime import datetime, time
 import logging
 
+from core.market_catalog import looks_like_pair
+
 logger = logging.getLogger(__name__)
 
 # Broker mapping for different exchanges
@@ -63,7 +65,7 @@ def resolve_broker(symbol: str) -> str:
         return BROKER_MAP["TVC"]
 
     # FOREX pairs (6-char alphabetic or common FX patterns)
-    if len(sym) == 6 and sym.isalpha():
+    if looks_like_pair(sym):
         return BROKER_MAP["OANDA"]
     if "JPY" in sym or "EUR" in sym or "USD" in sym or "GBP" in sym:
         return BROKER_MAP["OANDA"]

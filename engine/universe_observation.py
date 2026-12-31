@@ -53,6 +53,26 @@ def _members(value: Any) -> list[str]:
     return list(value)
 
 
+def considered_sources(
+    managed: Sequence[str], pinned: Sequence[str], discovered: Sequence[str], considered: Sequence[str],
+) -> tuple[dict[str, list[str]], list[str]]:
+    """The three sources limited to the markets really considered, and their merged candidate list.
+
+    The engine removes pegged coins after merging its sources and adds broker and catalogue markets
+    that no source named. Passing the raw sources made every observation fail its own source check,
+    so no cycle's market list was ever recorded (30 Dec 2026). Added markets count as pinned: they
+    come from configuration.
+    """
+    allowed = set(considered)
+    named = {*managed, *pinned, *discovered}
+    sources = {
+        "managed": list(dict.fromkeys(a for a in managed if a in allowed)),
+        "pinned": list(dict.fromkeys([*(a for a in pinned if a in allowed), *(a for a in considered if a not in named)])),
+        "discovered": list(dict.fromkeys(a for a in discovered if a in allowed)),
+    }
+    return sources, list(dict.fromkeys(a for key in SOURCES for a in sources[key]))
+
+
 @dataclass(frozen=True, slots=True)
 class UniverseObservation:
     content_hash: str

@@ -15,6 +15,8 @@ Without this, yfinance silently returns 0 candles because it can't find the symb
 import os
 import logging
 
+from core.market_catalog import looks_like_pair
+
 logger = logging.getLogger(__name__)
 
 # Known crypto bases for detection
@@ -153,7 +155,7 @@ def format_symbol_for_yahoo(symbol: str) -> str:
         # Otherwise it's likely a forex pair or commodity
 
     # Check for forex: 6 char pair like EURUSD, GBPJPY
-    if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+    if looks_like_pair(s):
         base = s[:3]
         quote = s[3:]
         # If both base and quote are currency codes

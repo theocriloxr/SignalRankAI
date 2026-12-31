@@ -9,6 +9,8 @@ import logging
 import pytz
 from zoneinfo import ZoneInfo
 
+from core.market_catalog import get_market, is_open
+
 logger = logging.getLogger(__name__)
 
 # NYSE trading hours (Eastern Time)
@@ -253,6 +255,11 @@ def get_market_session_status(
         holiday = is_commodity_holiday(now)
         if holiday:
             return result(False, holiday, "closed")
+        market = get_market(canonical)
+        if market is not None and market.session:
+            if is_open(market, now):
+                return result(True, f"{market.label} session open", "exchange")
+            return result(False, f"{market.label} closed outside its exchange hours", "closed")
         if weekday == 5:
             return result(False, "Commodities closed Saturday", "closed")
         if weekday == 6 and minute_utc < 23 * 60:
@@ -283,6 +290,7 @@ def get_market_session_status(
         "japan_equity": ("Asia/Tokyo", time(9, 0), time(15, 0), "Japan cash"),
         "australia_equity": ("Australia/Sydney", time(10, 0), time(16, 0), "Australia cash"),
         "hong_kong_equity": ("Asia/Hong_Kong", time(9, 30), time(16, 0), "Hong Kong cash"),
+        "singapore_equity": ("Asia/Singapore", time(9, 0), time(17, 0), "Singapore cash"),
     }
     if spec.session_calendar in regional_hours and asset_class in {"stock", "index", "volatility"}:
         tz_name, open_time, close_time, label = regional_hours[spec.session_calendar]

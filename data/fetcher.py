@@ -1322,8 +1322,18 @@ def get_index_candles(asset, timeframe):
     return fetch_yahoo_candles(normalize_index_symbol(asset), timeframe)
 
 
+def _catalogue_class(asset) -> str | None:
+    """Class of a market defined in core.market_catalog; the name-based rules below would guess."""
+    from core.market_catalog import get_market
+
+    market = get_market(asset)
+    return market.asset_class if market is not None else None
+
+
 def is_crypto(asset):
     a = (asset or "").upper().strip()
+    if _catalogue_class(a) is not None:
+        return False
     # Treat Binance-style symbols as crypto by default (e.g., BTCUSDT, ETHUSDT).
     if a.endswith("USDT") or a.endswith("BUSD") or a.endswith("USDC"):
         return True
@@ -1368,6 +1378,11 @@ def is_fx(asset):
             "TRY",
             "MXN",
             "ZAR",
+            "CNH",
+            "HUF",
+            "CZK",
+            "THB",
+            "ILS",
         }
         return base in fx_currencies and quote in fx_currencies
 
@@ -1436,6 +1451,13 @@ def is_stock(asset):
 def is_commodity(asset):
     """Check if asset is a commodity ticker (e.g., XAUUSD, XAGUSD, WTI, BRENT, etc.)."""
     a = (asset or "").upper().strip()
+    known = _catalogue_class(a)
+    if known is not None:
+        return known == "commodity"
+    if a.endswith(("USDT", "USDC", "BUSD")):  # XAUTUSDT is a coin backed by gold, traded as crypto
+        return False
+    if a in {"NG", "NG=F", "NGAS", "NATURALGAS", "XNGUSD"}:
+        return True
     # Common commodity codes (expand as needed)
     commodity_keywords = [
         "XAU",
@@ -1444,8 +1466,7 @@ def is_commodity(asset):
         "XPD",  # Precious metals
         "WTI",
         "BRENT",
-        "OIL",
-        "NG",  # Energy
+        "OIL",  # Energy ("NG" is matched exactly above: it also occurs inside share tickers)
         "COPPER",
         "PLATINUM",
         "PALLADIUM",
@@ -1512,6 +1533,11 @@ def normalize_index_symbol(asset: str) -> str:
     clean = raw.replace("/", "").replace("_", "").replace("-", "")
     if raw.startswith("^"):
         return raw
+    from core.market_catalog import get_market
+
+    market = get_market(clean)
+    if market is not None and market.asset_class == "index" and market.yahoo:
+        return market.yahoo
     return INDEX_SYMBOL_ALIASES.get(clean, raw)
 
 
@@ -1521,6 +1547,9 @@ def is_index(asset):
     if namespace and namespace.upper() in {"INDEX", "INDICES", "IDX"}:
         return True
     a = str(raw_symbol or asset or "").upper().strip()
+    known = _catalogue_class(a)
+    if known is not None:
+        return known == "index"
     clean = a.replace("/", "").replace("_", "").replace("-", "")
     if a.startswith("^"):
         return True
@@ -1848,11 +1877,12 @@ def validate_price_sanity(asset: str, price: float, lastKnownPrice: float | None
         "XAGUSD": (5.0, 500.0),
         "SILVER": (5.0, 500.0),
         "SI=F": (5.0, 500.0),
-        "NATURALGAS": (0.25, 100.0),
-        "NATGAS": (0.25, 100.0),
         "NG=F": (0.25, 100.0),
     }
-    bounds = special_bounds.get(symbol)
+    from core.market_catalog import get_market
+
+    market = get_market(symbol)
+    bounds = market.bounds if market is not None else special_bounds.get(symbol)
     if bounds is not None and not (bounds[0] <= price <= bounds[1]):
         logger.warning(
             "[price_validator] GHOST INSTRUMENT price for %s: %.6f outside %.2f..%.2f",
@@ -2944,7 +2974,14 @@ async def async_get_candles(asset, timeframe):
                 continue
 
         _track_provider_error(asset, timeframe, f"all_{asset_type}_providers_failed")
-        logger.warning("[WARN] All providers failed for %s, skipping...", asset)
+        try:
+            from data.market_hours import get_market_session_status
+
+            _open = bool(get_market_session_status(asset).is_open)
+        except Exception:
+            _open = True
+        logger.log(logging.WARNING if _open else logging.INFO,
+                   "[data][async] no usable candles asset=%s tf=%s market_open=%s", asset, timeframe, _open)
         return []
     except Exception:
         logger.exception("async_get_candles failed for %s %s", asset, timeframe)

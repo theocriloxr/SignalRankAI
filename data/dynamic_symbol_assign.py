@@ -21,6 +21,8 @@ import os
 import logging
 from typing import Optional, Tuple
 
+from core.market_catalog import looks_like_pair
+
 logger = logging.getLogger(__name__)
 
 # Minimum candles required for technical indicators
@@ -123,7 +125,7 @@ def detect_asset_type(symbol: str) -> str:
             return "crypto"
 
     # Forex detection (6 char currency pairs)
-    if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+    if looks_like_pair(s):
         base = s[:3]
         quote = s[3:]
         if base in FOREX_BASES and quote in FOREX_BASES:
@@ -176,7 +178,7 @@ def format_symbol_for_yahoo(symbol: str) -> Tuple[str, str]:
             return f"{base}-USD", f"crypto_usd:{original}->{base}-USD"
 
     # Forex pairs (6 char)
-    if len(s) == 6 and s[:3].isalpha() and s[3:].isalpha():
+    if looks_like_pair(s):
         base = s[:3]
         quote = s[3:]
         if base in FOREX_BASES and quote in FOREX_BASES:

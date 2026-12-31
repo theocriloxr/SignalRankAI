@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from core.market_catalog import get_market, looks_like_pair
 from engine.signal_analytics import calculate_volume_delta
 import logging
 import pandas as pd
@@ -31,7 +32,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 def _is_fx(symbol: str) -> bool:
     s = str(symbol or "").upper().strip()
-    return len(s) == 6 and s.isalpha()
+    return looks_like_pair(s)
 
 
 def _is_crypto(symbol: str) -> bool:
@@ -41,6 +42,9 @@ def _is_crypto(symbol: str) -> bool:
 
 def _is_commodity(symbol: str) -> bool:
     s = str(symbol or "").upper().strip()
+    market = get_market(s)
+    if market is not None:
+        return market.asset_class == "commodity"
     return s in {"XAUUSD", "XAGUSD", "WTI", "BRENT", "CL=F", "GC=F", "SI=F"}
 
 

@@ -115,6 +115,12 @@ def get_asset_class(asset: str) -> str:
     """
     a = str(asset or "").upper().strip()
 
+    from core.market_catalog import get_market
+
+    market = get_market(a)
+    if market is not None:
+        return market.asset_class
+
     # Crypto detection (USDT/USDC/BUSD endings)
     if a.endswith(("USDT", "USDC", "BUSD", "BTC", "ETH", "BNB")):
         return "crypto"
@@ -124,12 +130,13 @@ def get_asset_class(asset: str) -> str:
     if len(clean) == 6:
         base = clean[:3]
         quote = clean[3:]
-        fx_currencies = {"EUR", "GBP", "USD", "JPY", "CHF", "CAD", "AUD", "NZD", "HKD", "SGD"}
+        fx_currencies = {"EUR", "GBP", "USD", "JPY", "CHF", "CAD", "AUD", "NZD", "HKD", "SGD",
+                         "SEK", "NOK", "DKK", "PLN", "HUF", "CZK", "TRY", "ZAR", "MXN", "CNH", "THB", "ILS"}
         if base in fx_currencies and quote in fx_currencies:
             return "fx"
 
     # Commodity detection
-    commodity_keywords = ["XAU", "XAG", "XPT", "XPD", "WTI", "BRENT", "CL"]
+    commodity_keywords = ["XAU", "XAG", "XPT", "XPD", "WTI", "BRENT", "CL=F"]
     for kw in commodity_keywords:
         if kw in a:
             return "commodity"

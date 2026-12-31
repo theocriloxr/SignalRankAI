@@ -184,13 +184,18 @@ async def _load_events_from_db() -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+_FEED_ANSWERED_AT: datetime | None = None
+_FINNHUB_DENIED_UNTIL = datetime.min.replace(tzinfo=timezone.utc)
+
+
 async def _fetch_finnhub(from_dt: datetime, to_dt: datetime) -> list[dict]:
     """Fetch economic calendar from Finnhub API.
 
     Docs: https://finnhub.io/docs/api/economic-calendar
     """
+    global _FINNHUB_DENIED_UNTIL
     api_key = os.getenv("FINNHUB_API_KEY", "")
-    if not api_key:
+    if not api_key or datetime.now(timezone.utc) < _FINNHUB_DENIED_UNTIL:
         return []
     url = "https://finnhub.io/api/v1/calendar/economic"
     params = {
@@ -228,10 +233,11 @@ async def _fetch_finnhub(from_dt: datetime, to_dt: datetime) -> list[dict]:
     except httpx.HTTPStatusError as exc:
         # httpx exception text includes the full request URL. Finnhub places
         # its API token in the query string, so log only non-secret evidence.
-        logger.warning(
-            "[economic_calendar] Finnhub fetch failed status=%s",
-            getattr(exc.response, "status_code", "unknown"),
-        )
+        status = getattr(exc.response, "status_code", "unknown")
+        if status in {401, 403}:
+            # The calendar is not part of this key's plan: asking again every few minutes cannot help.
+            _FINNHUB_DENIED_UNTIL = datetime.now(timezone.utc) + timedelta(hours=24)
+        logger.warning("[economic_calendar] Finnhub fetch failed status=%s", status)
         return []
     except Exception as exc:
         logger.warning(
@@ -243,6 +249,7 @@ async def _fetch_finnhub(from_dt: datetime, to_dt: datetime) -> list[dict]:
 
 async def _fetch_forex_factory(from_dt: datetime, to_dt: datetime) -> list[dict]:
     """Fetch the free weekly calendar feed used by Forex Factory/Fair Economy."""
+    global _FEED_ANSWERED_AT
     if not _FOREX_FACTORY_URL:
         return []
     try:
@@ -302,6 +309,8 @@ async def _fetch_forex_factory(from_dt: datetime, to_dt: datetime) -> list[dict]
                     "source": "forex_factory",
                 }
             )
+        if payload:
+            _FEED_ANSWERED_AT = datetime.now(timezone.utc)
         logger.info("[economic_calendar] Forex Factory feed returned %d events", len(events))
         return events
     except Exception as exc:
@@ -347,7 +356,7 @@ async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
         not force_refresh
         and _CACHE_FETCHED_AT is not None
         and (now - _CACHE_FETCHED_AT).total_seconds() < ttl
-        and _EVENTS_CACHE
+        and (_EVENTS_CACHE or not _CACHE_IS_FALLBACK)
     ):
         return _EVENTS_CACHE
 
@@ -379,6 +388,11 @@ async def fetch_economic_events(force_refresh: bool = False) -> list[dict]:
         if not events:
             events = await _fetch_finnhub(from_dt, to_dt)
 
+    if not events and _FEED_ANSWERED_AT is not None and _FEED_ANSWERED_AT >= now:
+        # The feed answered and lists nothing important: a quiet week (30 Dec 2026), not a failure.
+        _EVENTS_CACHE, _CACHE_FETCHED_AT, _CACHE_IS_FALLBACK = [], now, False
+        logger.info("[economic_calendar] the published calendar lists no medium or high impact events ahead")
+        return []
     if not events:
         logger.warning("[economic_calendar] All API providers failed; using fallback static list")
         # Emit a synthetic "unknown time" warning record so engine can still
@@ -409,9 +423,10 @@ def calendar_status() -> dict[str, object]:
 
 
 _FIAT = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD", "CNY", "CNH", "SEK", "NOK", "HUF", "PLN", "CZK",
-         "DKK", "MXN", "ZAR", "SGD", "HKD", "TRY"}
+         "DKK", "MXN", "ZAR", "SGD", "HKD", "TRY", "THB", "ILS"}
 _INDEX_CURRENCY = {"GER40": "EUR", "GER30": "EUR", "EU50": "EUR", "FRA40": "EUR", "NTH25": "EUR", "UK100": "GBP",
-                   "JP225": "JPY", "AUS200": "AUD", "HK50": "CNY", "SWI20": "CHF"}
+                   "JP225": "JPY", "AUS200": "AUD", "HK50": "CNY", "SWI20": "CHF",
+                   "ESP35": "EUR", "IT40": "EUR", "SGP30": "SGD"}
 
 
 def event_currencies(symbol: str) -> set[str]:
@@ -426,7 +441,7 @@ def event_currencies(symbol: str) -> set[str]:
     if str(os.getenv("NEWS_WINDOW_ALL_CURRENCIES", "1")).strip().lower() not in {"1", "true", "yes", "on"}:
         return {"USD"} if sym in _USD_SENSITIVE_SYMBOLS else set()
     out: set[str] = {"USD"} if sym in _USD_SENSITIVE_SYMBOLS else set()
-    if len(sym) == 6 and sym[:3] in _FIAT | {"XAU", "XAG", "XPT"} and sym[3:] in _FIAT:
+    if len(sym) == 6 and sym[:3] in _FIAT | {"XAU", "XAG", "XPT", "XPD"} and sym[3:] in _FIAT:
         out |= {c for c in (sym[:3], sym[3:]) if c in _FIAT}
     if sym in _INDEX_CURRENCY:
         out.add(_INDEX_CURRENCY[sym])

@@ -1113,6 +1113,7 @@ from .extended_commands import (
 )
 
 # Import tier-based notification manager
+from core.market_catalog import looks_like_pair
 from engine.tier_notifications import TierNotificationManager
 
 # Initialize tier notification manager
@@ -6420,7 +6421,12 @@ def run_bot() -> None:
                         ) as session:
                             rows = (
                                 await session.execute(
-                                    select(User).order_by(User.id.desc()).limit(bulk_limit)
+                                    # Web-only accounts have no Telegram id; one of them used to
+                                    # end the whole refresh with int(None).
+                                    select(User)
+                                    .where(User.telegram_user_id.is_not(None))
+                                    .order_by(User.id.desc())
+                                    .limit(bulk_limit)
                                 )
                             ).scalars().all()
                             for user in rows:
@@ -9774,7 +9780,7 @@ def run_bot() -> None:
 
             def _pip_size(asset: str) -> float:
                 a = str(asset or "").upper()
-                is_fx = len(a) == 6 and a.isalpha()
+                is_fx = looks_like_pair(a)
                 if is_fx:
                     return 0.01 if "JPY" in a else 0.0001
                 if a.startswith("XAU") or a.startswith("XAG"):

@@ -27,6 +27,8 @@ import logging
 import os
 from typing import Any, Dict, Optional, Tuple
 
+from core.market_catalog import get_market, looks_like_pair
+
 logger = logging.getLogger(__name__)
 
 
@@ -139,11 +141,14 @@ def _detect_asset_class(symbol: str) -> str:
             return "index"
     except Exception:
         pass
+    market = get_market(sym)
+    if market is not None:
+        return market.asset_class
     # Crypto: ends with USDT / USDC / BTC / ETH / BNB suffix
     if sym.endswith(("USDT", "USDC", "BTC", "ETH", "BNB")):
         return "crypto"
     # FX: standard 6-char currency pairs or contains a slash
-    if "/" in sym or (len(sym) == 6 and sym.isalpha()):
+    if "/" in sym or looks_like_pair(sym):
         return "fx"
     # Commodities: common tickers
     if sym in {"XAUUSD", "XAGUSD", "WTIUSD", "BRENTUSD", "XAUEUR", "GOLD", "SILVER", "OIL", "CRUDE"}:
