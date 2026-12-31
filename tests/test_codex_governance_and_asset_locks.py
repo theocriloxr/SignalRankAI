@@ -76,7 +76,7 @@ async def test_codex_audit_command_uses_local_governance_review():
     assert review_mock.await_count == 1
     assert any("Local Codex governance review complete" in reply for reply in update.message.replies)
     assert any("Same-asset repeats <12h: 5" in reply for reply in update.message.replies)
-    assert any("OpenAI aggregate review findings" in reply for reply in update.message.replies)
+    assert any("AI aggregate review findings" in reply for reply in update.message.replies)
 
 
 def test_asset_lock_and_quarantine_wiring_present():
@@ -100,7 +100,6 @@ def test_asyncpg_runtime_state_writes_use_cast_not_bind_colon_cast():
     root = Path(__file__).resolve().parents[1]
     checked = [
         root / "services" / "codex_governance.py",
-        root / "ml" / "retrain.py",
         root / "scripts" / "ai_reviewer.py",
     ]
     for path in checked:

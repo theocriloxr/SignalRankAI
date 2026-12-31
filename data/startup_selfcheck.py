@@ -11,6 +11,7 @@ Controls:
 """
 
 from __future__ import annotations
+from utils.binance_endpoints import BINANCE_SPOT_DATA_URL
 
 import os
 import time
@@ -27,7 +28,9 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 def _log(msg: str) -> None:
     logger.info(msg)
@@ -64,7 +67,7 @@ def check_binance(timeout_seconds: float = 6.0) -> bool:
     symbol = _first_crypto_symbol()
 
     # Use klines as a stronger check than /ping.
-    url = "https://api.binance.com/api/v3/klines"
+    url = BINANCE_SPOT_DATA_URL + "/api/v3/klines"
     params = {"symbol": symbol, "interval": "1h", "limit": 2}
     try:
         resp = requests.get(url, params=params, timeout=timeout_seconds)

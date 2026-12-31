@@ -102,7 +102,7 @@ class TestConnectorsAndValidators(unittest.TestCase):
                 return resp
 
         with patch("data.connectors.coinbase_adapter.httpx_client.get_client", return_value=DummyClient()):
-            out = get_candles("BTCUSDT", "1h", limit=10)
+            out = get_candles("BTCUSD", "1h", limit=10)
 
         self.assertEqual(len(out), 2)
         self.assertEqual(out[0]["timestamp"], 1620000000000)

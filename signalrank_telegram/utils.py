@@ -5,6 +5,7 @@ from functools import lru_cache
 from datetime import datetime, timedelta
 from telegram import InlineKeyboardMarkup, InlineKeyboardButton
 from core.redis_state import state
+from core.market_catalog import looks_like_pair
 from core.tier_constants import TIER_SCORE_THRESHOLDS
 from core.command_limits import PUBLIC_COMMAND_RATE_LIMIT, REQUIRE_TIER_RATE_LIMIT
 from core.tier_policy import evaluate_command_access, tier_rank as canonical_tier_rank
@@ -193,7 +194,6 @@ def _build_signal_action_keyboard(signal: Optional[Dict[str, Any]] = None) -> Op
 
 def _chart_symbol_for_broker(signal: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
     """Map asset → TradingView symbol + broker prefix."""
-    import os
     asset = str((signal or {}).get("asset") or "").upper().strip()
     broker_hint = str((signal or {}).get("broker") or "").upper().strip()
     
@@ -205,7 +205,7 @@ def _chart_symbol_for_broker(signal: Optional[Dict[str, Any]] = None) -> Tuple[s
         return broker_hint or default_broker, asset
     
     # FX pairs (6 chars)
-    if len(asset) == 6 and asset.isalpha():
+    if looks_like_pair(asset):
         return fx_prefix, asset
     
     # Commodities

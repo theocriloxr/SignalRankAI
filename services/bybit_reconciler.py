@@ -1,4 +1,5 @@
 """Worker-owned reconciliation for SignalRankAI-managed Bybit positions."""
+
 from __future__ import annotations
 
 import asyncio
@@ -26,8 +27,8 @@ _TERMINAL_ORDER_REJECTS = {"rejected", "cancelled", "deactivated"}
 _FILLED_ORDER_STATES = {"filled", "partiallyfilled"}
 
 
-def _state_key(telegram_user_id: int) -> str:
-    return f"broker_exchange:{int(telegram_user_id)}:bybit"
+def _state_key(telegram_user_id: int, provider: str = "bybit") -> str:
+    return f"broker_exchange:{int(telegram_user_id)}:{provider}"
 
 
 def _as_float(value: Any) -> float:
@@ -48,17 +49,20 @@ async def _credentials(
     user_id: int,
     telegram_user_id: int,
     connection_id: str | None,
+    provider: str = "bybit",
 ) -> BybitCredentials | None:
     canonical: BrokerConnection | None = None
     async with get_session(label="bybit.reconcile.credentials", timeout_seconds=6.0) as session:
         if connection_id:
             canonical = (
                 await session.execute(
-                    select(BrokerConnection).where(
+                    select(BrokerConnection)
+                    .where(
                         BrokerConnection.user_id == int(user_id),
                         BrokerConnection.connection_id == str(connection_id),
-                        BrokerConnection.platform == "bybit",
-                    ).limit(1)
+                        BrokerConnection.platform == provider,
+                    )
+                    .limit(1)
                 )
             ).scalar_one_or_none()
             if canonical is not None:
@@ -66,12 +70,14 @@ async def _credentials(
 
         # Compatibility state is loaded only for pre-canonical records that
         # genuinely have no canonical application-managed credential.
-        state = None
+        legacy_value: dict = {}
         if canonical is None or not canonical.secret_encrypted:
             state = await session.get(
                 RuntimeState,
-                _state_key(int(telegram_user_id)),
+                _state_key(int(telegram_user_id), provider),
             )
+            # rollback() expires loaded rows: copy the value first.
+            legacy_value = dict(getattr(state, "value", {}) or {}) if state is not None else {}
         await session.rollback()
 
     if canonical is not None and canonical.secret_encrypted:
@@ -95,7 +101,7 @@ async def _credentials(
             return None
         return BybitCredentials(key, secret, sandbox)
 
-    value = dict(getattr(state, "value", {}) or {}) if state is not None else {}
+    value = legacy_value
     key = decrypt_secret(str(value.get("api_key_enc") or ""))
     secret = decrypt_secret(str(value.get("api_secret_enc") or ""))
     if not key or not secret:
@@ -147,12 +153,11 @@ async def _mark(
     realized_pnl_pct: float | None = None,
     closed: bool = False,
     account_ledger_events: list[dict[str, Any]] | None = None,
+    provider: str = "bybit",
 ) -> None:
     async with get_session(label="bybit.reconcile.write", timeout_seconds=8.0) as session:
         row = (
-            await session.execute(
-                select(BrokerExecution).where(BrokerExecution.id == int(row_id)).with_for_update()
-            )
+            await session.execute(select(BrokerExecution).where(BrokerExecution.id == int(row_id)).with_for_update())
         ).scalar_one_or_none()
         if row is None:
             return
@@ -187,14 +192,14 @@ async def _mark(
                     session,
                     user_id=int(row.user_id),
                     connection_id=str(row.connection_id),
-                    provider="bybit",
+                    provider=provider,
                     **event,
                 )
         await session.commit()
 
 
-async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]:
-    """Reconcile non-terminal Bybit executions; all uncertainty remains fail-closed."""
+async def reconcile_bybit_executions_once(*, limit: int = 100, provider: str = "bybit") -> dict[str, int]:
+    """Reconcile non-terminal Bybit (or Binance) executions; all uncertainty remains fail-closed."""
     stats = {"fetched": 0, "open": 0, "closed": 0, "rejected": 0, "errors": 0}
     async with get_session(label="bybit.reconcile.scan", timeout_seconds=8.0) as session:
         rows = (
@@ -202,8 +207,10 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
                 select(BrokerExecution, User.telegram_user_id)
                 .join(User, User.id == BrokerExecution.user_id)
                 .where(
-                    BrokerExecution.provider == "bybit",
-                    BrokerExecution.status.in_(("reserved", "submitting", "ambiguous", "confirmed", "open", "reconciliation_pending")),
+                    BrokerExecution.provider == provider,
+                    BrokerExecution.status.in_(
+                        ("reserved", "submitting", "ambiguous", "confirmed", "open", "reconciliation_pending")
+                    ),
                 )
                 .order_by(BrokerExecution.created_at.asc())
                 .limit(max(1, int(limit)))
@@ -217,12 +224,19 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
                 int(execution.user_id),
                 int(telegram_user_id),
                 str(execution.connection_id or "") or None,
+                provider,
             )
             if creds is None:
-                await _mark(int(execution.id), status=str(execution.status), error="credentials_unavailable")
+                await _mark(int(execution.id), status=str(execution.status), error="credentials_unavailable",
+                            provider=provider)
                 stats["errors"] += 1
                 continue
-            client = BybitV5Client(creds)
+            if provider == "binance":
+                from services.binance_futures_client import BinanceUsdmClient
+
+                client = BinanceUsdmClient(creds)
+            else:
+                client = BybitV5Client(creds)
             order = await client.get_order(
                 symbol=str(execution.symbol),
                 order_id=str(execution.provider_order_id or "") or None,
@@ -230,7 +244,8 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
             )
             order_status = str((order or {}).get("orderStatus") or "").strip().lower()
             if order_status in _TERMINAL_ORDER_REJECTS:
-                await _mark(int(execution.id), status=order_status, error=f"bybit_order_{order_status}", closed=True)
+                await _mark(int(execution.id), status=order_status, error=f"{provider}_order_{order_status}", closed=True,
+                            provider=provider)
                 await release_user_execution_quota(int(execution.user_id))
                 stats["rejected"] += 1
                 continue
@@ -238,13 +253,11 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
             positions = await client.get_positions(symbol=str(execution.symbol))
             active = next((item for item in positions if _as_float(item.get("size")) > 0), None)
             if active is not None:
-                position_event_time = str(
-                    active.get("updatedTime")
-                    or active.get("createdTime")
-                    or ""
-                ).strip()
+                position_event_time = str(active.get("updatedTime") or active.get("createdTime") or "").strip()
                 await _mark(
-                    int(execution.id), status="open",
+                    int(execution.id),
+                    provider=provider,
+                    status="open",
                     meta={
                         "order_status": order_status or None,
                         "position_size": active.get("size"),
@@ -262,11 +275,8 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
                                 ),
                                 "correlation_id": str(execution.idempotency_key),
                                 "order_ref": execution.provider_order_id,
-                                "position_ref": str(
-                                    active.get("positionIdx")
-                                    or execution.provider_order_id
-                                    or ""
-                                ) or None,
+                                "position_ref": str(active.get("positionIdx") or execution.provider_order_id or "")
+                                or None,
                                 "provider_timestamp": (
                                     datetime.fromtimestamp(
                                         int(float(position_event_time)) / 1000.0,
@@ -293,24 +303,31 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
             # Never infer closure before the entry order was filled or the row was previously open.
             if order_status not in _FILLED_ORDER_STATES and str(execution.status) != "open":
                 await _mark(
-                    int(execution.id), status=str(execution.status),
+                    int(execution.id),
+                    provider=provider,
+                    status=str(execution.status),
                     meta={"order_status": order_status or None, "last_reconciled_at": now_utc_naive().isoformat()},
                 )
                 continue
 
             closed_rows = await client.get_closed_pnl(
-                symbol=str(execution.symbol), start_time_ms=_created_ms(execution), limit=20,
+                symbol=str(execution.symbol),
+                start_time_ms=_created_ms(execution),
+                limit=20,
             )
             closed = next(
                 (
-                    item for item in closed_rows
+                    item
+                    for item in closed_rows
                     if int(_as_float(item.get("updatedTime") or item.get("createdTime"))) >= _created_ms(execution)
                 ),
                 None,
             )
             if closed is None:
                 await _mark(
-                    int(execution.id), status="reconciliation_pending",
+                    int(execution.id),
+                    provider=provider,
+                    status="reconciliation_pending",
                     meta={"order_status": order_status or None, "last_reconciled_at": now_utc_naive().isoformat()},
                 )
                 stats["errors"] += 1
@@ -318,11 +335,7 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
             pnl = _as_float(closed.get("closedPnl"))
             entry_value = abs(_as_float(closed.get("cumEntryValue")))
             pnl_pct = (pnl / entry_value * 100.0) if entry_value > 0 else 0.0
-            close_event_time = str(
-                closed.get("updatedTime")
-                or closed.get("createdTime")
-                or ""
-            ).strip()
+            close_event_time = str(closed.get("updatedTime") or closed.get("createdTime") or "").strip()
             close_ref = str(
                 closed.get("orderId")
                 or execution.provider_order_id
@@ -385,7 +398,11 @@ async def reconcile_bybit_executions_once(*, limit: int = 100) -> dict[str, int]
                     }
                 )
             await _mark(
-                int(execution.id), status="closed", realized_pnl_pct=pnl_pct, closed=True,
+                int(execution.id),
+                provider=provider,
+                status="closed",
+                realized_pnl_pct=pnl_pct,
+                closed=True,
                 meta={
                     "closed_pnl": pnl,
                     "closed_pnl_pct": pnl_pct,
@@ -411,9 +428,10 @@ async def bybit_reconciliation_loop(stop_event: asyncio.Event) -> None:
     logger.info("[bybit_reconciler] started interval=%ss batch=%s", interval, batch)
     while not stop_event.is_set():
         try:
-            stats = await reconcile_bybit_executions_once(limit=batch)
-            if stats["fetched"]:
-                logger.info("[bybit_reconciler] %s", stats)
+            for provider in ("bybit", "binance"):
+                stats = await reconcile_bybit_executions_once(limit=batch, provider=provider)
+                if stats["fetched"]:
+                    logger.info("[exchange_reconciler] provider=%s %s", provider, stats)
         except Exception:
             logger.exception("[bybit_reconciler] iteration failed")
         try:

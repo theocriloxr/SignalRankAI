@@ -2,6 +2,7 @@
 
 Stooq is historical/best-effort only and must not be used as execution truth.
 """
+
 from __future__ import annotations
 
 import csv
@@ -9,6 +10,7 @@ from io import StringIO
 import logging
 from typing import Any, Dict, List
 
+from core.market_catalog import looks_like_pair
 from utils.async_runner import run_sync
 from utils import httpx_client
 
@@ -21,12 +23,14 @@ def _symbol(value: str) -> str:
         return raw
     if raw.startswith("^"):
         return raw[1:]
-    if len(raw) == 6 and raw.isalpha():
+    if looks_like_pair(raw):
         return raw
     return f"{raw}.us"
 
 
-async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, timeout: float = 10.0) -> List[Dict[str, Any]]:
+async def _async_get_candles(
+    symbol: str, timeframe: str, limit: int = 200, timeout: float = 10.0
+) -> List[Dict[str, Any]]:
     if str(timeframe or "").lower() not in {"1d", "d", "day", "daily"}:
         return []
     client = httpx_client.get_client("stooq")
@@ -56,7 +60,7 @@ async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, time
                 )
             except (KeyError, TypeError, ValueError):
                 continue
-        return rows[-max(2, int(limit or 200)):]
+        return rows[-max(2, int(limit or 200)) :]
     except Exception as exc:
         logger.debug("stooq candle request failed: %s", exc)
         return []

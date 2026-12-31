@@ -14,12 +14,14 @@ Usage:
 
     asset_class  = classify_asset("BTCUSDT")        # -> "crypto"
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, Optional
 
 from core.asset_registry import canonicalize_asset, resolve_asset_spec
+from core.market_catalog import get_market, rows
 
 # ---------------------------------------------------------------------------
 # Canonical symbol overrides per provider
@@ -227,20 +229,55 @@ _INDEX_MAP: Dict[str, Dict[str, str]] = {
 
 # Additional registry-backed instruments that previously drifted into the US
 # equity default or had no deterministic provider mapping.
-_INDEX_MAP.update({
-    "JP225": {"yfinance": "^N225", "polygon": None, "twelvedata": "N225", "mt5": "JP225"},
-    "FRA40": {"yfinance": "^FCHI", "polygon": None, "twelvedata": "CAC", "mt5": "FRA40"},
-    "EU50": {"yfinance": "^STOXX50E", "polygon": None, "twelvedata": "STOXX50E", "mt5": "EU50"},
-    "AUS200": {"yfinance": "^AXJO", "polygon": None, "twelvedata": "ASX200", "mt5": "AUS200"},
-    "HK50": {"yfinance": "^HSI", "polygon": None, "twelvedata": "HSI", "mt5": "HK50"},
-})
-_COMMODITY_MAP.update({
-    "WTI": {"yfinance": "CL=F", "polygon": None, "twelvedata": "WTI/USD", "mt5": "USOIL"},
-    "BRENT": {"yfinance": "BZ=F", "polygon": None, "twelvedata": "XBR/USD", "mt5": "UKOIL"},
-})
-_CRYPTO_MAP.update({
-    "XAUTUSDT": {"binance": "XAUTUSDT", "coingecko": "tether-gold", "yfinance": "XAUT-USD", "polygon": None, "twelvedata": "XAUT/USD", "mt5": "XAUTUSD"},
-})
+_INDEX_MAP.update(
+    {
+        "JP225": {"yfinance": "^N225", "polygon": None, "twelvedata": "N225", "mt5": "JP225"},
+        "US2000": {"yfinance": "^RUT", "polygon": None, "twelvedata": "RUT", "mt5": "US2000"},
+        "FRA40": {"yfinance": "^FCHI", "polygon": None, "twelvedata": "CAC", "mt5": "FRA40"},
+        "EU50": {"yfinance": "^STOXX50E", "polygon": None, "twelvedata": "STOXX50E", "mt5": "EU50"},
+        "AUS200": {"yfinance": "^AXJO", "polygon": None, "twelvedata": "ASX200", "mt5": "AUS200"},
+        "HK50": {"yfinance": "^HSI", "polygon": None, "twelvedata": "HSI", "mt5": "HK50"},
+    }
+)
+_STOCK_MAP.update(
+    {
+        sym: {"yfinance": yf, "polygon": None, "twelvedata": sym, "mt5": sym}
+        for sym, yf in (("ADS", "ADS.DE"), ("BAYN", "BAYN.DE"), ("BMW", "BMW.DE"), ("MBG", "MBG.DE"),
+                        ("VOW3", "VOW3.DE"), ("MC", "MC.PA"))
+    }
+)
+_COMMODITY_MAP.update(
+    {
+        "WTI": {"yfinance": "CL=F", "polygon": None, "twelvedata": "WTI/USD", "mt5": "USOIL"},
+        "BRENT": {"yfinance": "BZ=F", "polygon": None, "twelvedata": "XBR/USD", "mt5": "UKOIL"},
+    }
+)
+# Markets from the shared catalogue. Providers without a checked symbol are marked unsupported, so
+# they are skipped instead of being asked for a different instrument with the same letters.
+_NO_SYMBOL = dict.fromkeys(("binance", "polygon", "twelvedata", "fmp", "fcs", "alphavantage", "tiingo", "finnhub", "eodhd"))
+for _row in rows("commodity"):
+    _pair = _row.symbol in {"XPTUSD", "XPDUSD"}
+    _COMMODITY_MAP[_row.symbol] = {
+        **_NO_SYMBOL, "yfinance": _row.yahoo, "oanda": _row.oanda, "mt5": _row.symbol,
+        "polygon": f"C:{_row.symbol}" if _pair else None,
+        "twelvedata": f"{_row.symbol[:3]}/USD" if _pair else None,
+    }
+for _row in rows("index"):
+    _INDEX_MAP[_row.symbol] = {
+        **_NO_SYMBOL, "yfinance": _row.yahoo, "oanda": _row.oanda, "mt5": _row.symbol,
+    }
+_CRYPTO_MAP.update(
+    {
+        "XAUTUSDT": {
+            "binance": "XAUTUSDT",
+            "coingecko": "tether-gold",
+            "yfinance": "XAUT-USD",
+            "polygon": None,
+            "twelvedata": "XAUT/USD",
+            "mt5": "XAUTUSD",
+        },
+    }
+)
 
 # Combined lookup: canonical -> providers
 _ALL_MAPS: Dict[str, Dict[str, str]] = {}
@@ -299,6 +336,19 @@ def classify_asset(symbol: str) -> str:
     return resolve_asset_spec(symbol).asset_class
 
 
+# 26 Nov 2026: OANDA v20 CFD instruments (free practice API, real-time with tick times). Free
+# Yahoo index data is delayed 15 min and CME futures 10 min, so the 15-30 s final-send age
+# limit refused every index, oil and gold quote.
+_OANDA_CFD = {
+    "GER40": "DE30_EUR", "GER30": "DE30_EUR", "UK100": "UK100_GBP", "US30": "US30_USD",
+    "US500": "SPX500_USD", "NAS100": "NAS100_USD", "US100": "NAS100_USD", "US2000": "US2000_USD",
+    "JP225": "JP225_USD", "HK50": "HK33_HKD", "EU50": "EU50_EUR", "FRA40": "FR40_EUR",
+    "AUS200": "AU200_AUD",
+    "WTI": "WTICO_USD", "USOUSD": "WTICO_USD", "USOIL": "WTICO_USD", "BRENT": "BCO_USD", "UKOUSD": "BCO_USD",
+    "XAUUSD": "XAU_USD", "XAGUSD": "XAG_USD",
+}
+
+
 def map_symbol(symbol: str, provider: str) -> Optional[str]:
     """Map a canonical symbol to the provider-specific format.
 
@@ -343,9 +393,11 @@ def map_symbol(symbol: str, provider: str) -> Optional[str]:
         return s
     if p == "oanda":
         cls = classify_asset(s)
-        if cls == "forex" and len(s) == 6:
+        if s in _OANDA_CFD:
+            return _OANDA_CFD[s]
+        if cls in {"forex", "commodity"} and len(s) == 6:
             return f"{s[:3]}_{s[3:]}"
-        return s
+        return None if cls in {"index", "stock"} else s
     if p == "fmp":
         cls = classify_asset(s)
         if cls == "forex":
@@ -378,6 +430,12 @@ def map_symbol(symbol: str, provider: str) -> Optional[str]:
             return s
         return None
     return s
+
+
+def quote_scale(symbol: str, provider: str) -> float:
+    """Factor from a provider's price unit to ours (dollar quotes of markets traded in US cents)."""
+    market = get_market(symbol)
+    return market.quote_scale if market is not None and provider in {"oanda", "tradingview"} else 1.0
 
 
 def get_all_providers_for_asset(symbol: str) -> Dict[str, Optional[str]]:
@@ -437,12 +495,11 @@ def get_instrument_spec(symbol: str) -> InstrumentSpec:
     return InstrumentSpec(
         canonical_symbol=spec.canonical_symbol,
         asset_class=spec.asset_class,
-        tick_size=tick_sizes.get(spec.asset_class, 0.01),
+        tick_size=0.001 if spec.canonical_symbol in {"COPPER", "NATGAS"} else tick_sizes.get(spec.asset_class, 0.01),
         session_calendar=spec.session_calendar,
         final_quote_kinds=final_quote_kinds,
         provider_symbols=get_all_providers_for_asset(spec.canonical_symbol),
     )
-
 
 
 __all__ = [
@@ -452,4 +509,5 @@ __all__ = [
     "get_all_providers_for_asset",
     "get_instrument_spec",
     "map_symbol",
+    "quote_scale",
 ]

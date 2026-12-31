@@ -58,7 +58,7 @@ def test_live_price_provider_routing_metals_prioritizes_configured_broker(monkey
     monkeypatch.setenv("OANDA_ACCOUNT_ID", "account")
     monkeypatch.setenv("TWELVEDATA_API_KEY", "key")
     providers = _get_providers_for_asset("XAGUSD")
-    assert providers == ["metaapi", "oanda", "twelvedata", "yahoo"]
+    assert providers == ["metaapi", "oanda", "twelvedata", "tradingview", "yahoo"]
 
 
 def test_live_price_provider_routing_skips_unconfigured_keyed_providers(monkeypatch):
@@ -71,7 +71,7 @@ def test_live_price_provider_routing_skips_unconfigured_keyed_providers(monkeypa
         "TWELVEDATA_API_KEY", "TWELVE_DATA_API_KEY", "FCS_API_KEY", "FCS_API_SECRET",
     ):
         monkeypatch.delenv(name, raising=False)
-    assert _get_providers_for_asset("XAGUSD") == ["yahoo"]
+    assert _get_providers_for_asset("XAGUSD") == ["tradingview", "yahoo"]
 
 
 def test_rich_message_builder_uses_table_and_details():

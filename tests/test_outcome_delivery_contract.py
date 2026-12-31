@@ -16,7 +16,9 @@ def test_outcome_notification_idempotency_wired_in_pg_features() -> None:
     source = pg_path.read_text(encoding="utf-8")
     assert "queue_outcome_notifications_for_outcome" in source
     assert "idempotency_key = f\"outcome:{signal_id}:{int(telegram_user_id)}:{status_l}\"" in source
-    assert "OutcomeNotification.idempotency_key == idempotency_key[:128]" in source
+    # Batched since 28 Dec 2026: one lookup for all recipients' keys, same key format.
+    assert "OutcomeNotification.idempotency_key.in_(wanted)" in source
+    assert "if idempotency_key[:128] in existing_keys:" in source
 
 
 def test_realtime_tracker_queues_and_delivers_from_db_state() -> None:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -23,6 +23,12 @@ PROFILE_ALIASES = {
     "position_trader": "position",
     "longterm": "position",
     "long_term": "position",
+    # Account flipping: fast, high-reward setups for growing a small account.
+    "flip": "flip",
+    "flipper": "flip",
+    "account_flip": "flip",
+    "flipping": "flip",
+    "small_account": "flip",
     "all": "all",
 }
 
@@ -85,7 +91,23 @@ TRADE_PROFILES: dict[str, TradeProfile] = {
         max_tp1_hours=42 * 24.0,
         min_rr=1.7,
     ),
+    # Fewer, faster, asymmetric trades: a 1-2 day horizon and at least 3R to the
+    # first target, so a small account can compound without a high win rate.
+    # It never raises position size; risk per trade stays the user's setting.
+    "flip": TradeProfile(
+        name="flip",
+        label="Account Flipper",
+        timeframes=("15m", "1h", "4h"),
+        target_atr_multipliers=(2.4, 4.0, 6.0),
+        stop_atr_multiplier=0.8,
+        expiry_minutes=2 * 24 * 60,
+        expected_duration="2 hours-2 days",
+        max_tp1_hours=48.0,
+        min_rr=3.0,
+    ),
 }
+
+FLIP_MIN_RR = 3.0
 
 
 def normalize_trade_profile(value: Any, default: str = "swing") -> str:
@@ -192,17 +214,25 @@ def estimate_time_to_target(signal: dict[str, Any], profile_name: str | None = N
     # Practical approximation until replay-calibrated empirical distributions exist.
     tf = str(signal.get("timeframe") or "").lower()
     tf_minutes = {
-        "1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30,
-        "1h": 60, "2h": 120, "4h": 240, "6h": 360, "8h": 480,
-        "12h": 720, "1d": 1440, "24h": 1440, "1w": 10080,
+        "1m": 1,
+        "3m": 3,
+        "5m": 5,
+        "15m": 15,
+        "30m": 30,
+        "1h": 60,
+        "2h": 120,
+        "4h": 240,
+        "6h": 360,
+        "8h": 480,
+        "12h": 720,
+        "1d": 1440,
+        "24h": 1440,
+        "1w": 10080,
     }.get(tf, 60)
     tp1_hours = max(0.05, (tp1_distance_atr * tf_minutes * 4.0) / 60.0)
     score = max(0.0, min(100.0, (profile.max_tp1_hours / max(tp1_hours, 0.05)) * 100.0))
     horizons = (1, 4, 12, 24, 72, 168)
-    probabilities = {
-        f"tp1_{h}h": round(max(0.0, min(0.99, h / max(tp1_hours * 1.35, 0.1))), 3)
-        for h in horizons
-    }
+    probabilities = {f"tp1_{h}h": round(max(0.0, min(0.99, h / max(tp1_hours * 1.35, 0.1))), 3) for h in horizons}
     return {
         "profile": profile.name,
         "expected_duration": profile.expected_duration,
@@ -232,9 +262,7 @@ def apply_trade_profile_to_signal(signal: dict[str, Any], preferred_profile: str
     is_long = direction in {"long", "buy"}
     is_short = direction in {"short", "sell"}
     stop = _as_float(sig.get("stop_loss") or sig.get("stop"), 0.0)
-    original_levels = _parse_tp_levels(
-        sig.get("take_profit") or sig.get("targets") or sig.get("tp_levels")
-    )
+    original_levels = _parse_tp_levels(sig.get("take_profit") or sig.get("targets") or sig.get("tp_levels"))
 
     geometry_valid = bool(
         entry > 0
@@ -265,9 +293,7 @@ def apply_trade_profile_to_signal(signal: dict[str, Any], preferred_profile: str
     # Canonical R:R is always recalculated from the geometry that will actually
     # be displayed/persisted.
     final_stop = _as_float(sig.get("stop_loss") or sig.get("stop"), 0.0)
-    final_levels = _parse_tp_levels(
-        sig.get("take_profit") or sig.get("targets") or sig.get("tp_levels")
-    )
+    final_levels = _parse_tp_levels(sig.get("take_profit") or sig.get("targets") or sig.get("tp_levels"))
     risk = abs(entry - final_stop) if entry > 0 and final_stop > 0 else 0.0
     target_rrs = [
         abs(float(level) - entry) / risk
@@ -304,11 +330,95 @@ def apply_trade_profile_to_signal(signal: dict[str, Any], preferred_profile: str
         sig["profile_score_blended"] = False
     return sig
 
+
+def _extend_target_ladder(sig: dict[str, Any], entry: float, stop: float, levels: list[float],
+                          is_long: bool) -> None:
+    """Give one- and two-target signals a real TP2/TP3 (owner request, 8 Nov 2026).
+
+    The tracker, the paper desk and broker trade management all work the plan
+    50% at TP1 (stop to entry), 25% at TP2, the rest at TP3. Strategies that
+    author only TP1 left half the position with no target. Missing levels are
+    added in steps of ``SIGNAL_TARGET_LADDER_STEP_R`` (default 1R) beyond the
+    last authored target; they are stored on the signal, so the tracker,
+    paper trades and cards all follow the same levels. Authored targets are
+    never moved; ``take_profit_authored`` keeps them for audit.
+    """
+    if not _env_bool("SIGNAL_TARGET_LADDER_ENABLED", True) or not levels or len(levels) >= 3:
+        return
+    risk = abs(entry - stop)
+    if risk <= 0:
+        return
+    try:
+        step_r = float(os.getenv("SIGNAL_TARGET_LADDER_STEP_R", "1.0") or 1.0)
+    except (TypeError, ValueError):
+        step_r = 1.0
+    step_r = max(0.25, min(5.0, step_r))
+    ordered = sorted(levels, reverse=not is_long)
+    sign = 1.0 if is_long else -1.0
+    ladder = list(ordered)
+    while len(ladder) < 3:
+        nxt = ladder[-1] + sign * step_r * risk
+        if nxt <= 0:
+            return
+        ladder.append(round(float(nxt), 8))
+    sig["take_profit_authored"] = list(ordered)
+    sig["take_profit"] = ladder
+    sig["target_ladder"] = {"source": "r_steps", "step_r": step_r, "authored_targets": len(ordered)}
+    sig["target_model"] = f"{sig.get('target_model') or 'strategy_preserved'}+ladder"
+
+
+def apply_target_ladder(signal: dict[str, Any]) -> dict[str, Any]:
+    """Add TP2/TP3 to a signal that has passed every gate (9 Nov 2026).
+
+    Production, 9 Nov: the ladder was added during profile shaping, before the
+    gates. The production quality guard caps the R:R of the farthest target
+    (FX 4.5), so a ladder TP3 rejected FX setups it used to accept
+    ("quality_rr 4.88 > 4.50 (fx)") and no signal passed all day. The ladder
+    is now applied only after selection, so every gate sees exactly the
+    strategy's own geometry. Returns the same dict.
+    """
+    entry = _as_float(signal.get("entry"), 0.0)
+    stop = _as_float(signal.get("stop_loss") or signal.get("stop"), 0.0)
+    direction = str(signal.get("direction") or "").strip().lower()
+    is_long = direction in {"long", "buy"}
+    levels = _parse_tp_levels(signal.get("take_profit") or signal.get("targets") or signal.get("tp_levels"))
+    if entry <= 0 or stop <= 0 or not levels or direction not in {"long", "buy", "short", "sell"}:
+        return signal
+    if not all((level > entry if is_long else level < entry) for level in levels):
+        return signal
+    _extend_target_ladder(signal, entry, stop, levels, is_long)
+    if signal.get("take_profit_authored"):
+        risk = abs(entry - stop)
+        signal["rr_ladder_final"] = round(abs(float(signal["take_profit"][-1]) - entry) / risk, 4)
+    return signal
+
+
+def _max_target_rr(signal: dict[str, Any]) -> float:
+    for key in ("rr_final", "rr_ratio", "rr_estimate"):
+        value = _as_float(signal.get(key), 0.0)
+        if value > 0 and key == "rr_final":
+            return value
+    entry = _as_float(signal.get("entry"), 0.0)
+    stop = _as_float(signal.get("stop_loss") or signal.get("stop"), 0.0)
+    levels = _parse_tp_levels(signal.get("take_profit") or signal.get("targets") or signal.get("tp_levels"))
+    risk = abs(entry - stop)
+    if entry > 0 and risk > 0 and levels:
+        return max(abs(level - entry) / risk for level in levels)
+    return _as_float(signal.get("rr_ratio") or signal.get("rr_estimate"), 0.0)
+
+
 def signal_matches_user_profile(signal: dict[str, Any], user_profile: str | None) -> bool:
     normalized = normalize_trade_profile(user_profile or "all", default="all")
     if normalized == "all":
         return True
-    return infer_trade_profile(signal) == normalized
+    inferred = infer_trade_profile(signal)
+    if normalized == "flip":
+        # Flippers get explicit flip setups plus any 15m-4h setup paying at least 3R.
+        if inferred == "flip":
+            return True
+        timeframe = str(signal.get("timeframe") or "").strip().lower()
+        return timeframe in TRADE_PROFILES["flip"].timeframes and _max_target_rr(signal) >= FLIP_MIN_RR
+    return inferred == normalized
 
 
 async def get_user_trade_profile(session, telegram_user_id: int) -> str:
@@ -329,16 +439,16 @@ async def get_user_trade_profile(session, telegram_user_id: int) -> str:
 
 async def set_user_trade_profile(session, telegram_user_id: int, profile: str) -> str:
     normalized = normalize_trade_profile(profile, default="")
-    if normalized not in {"scalp", "day", "swing", "position", "all"}:
+    if normalized not in {"scalp", "day", "swing", "position", "flip", "all"}:
         raise ValueError("invalid_trade_profile")
     payload = json.dumps({"profile": normalized})
     await session.execute(
         text(
             """
             INSERT INTO runtime_state(key, value, expires_at, updated_at)
-            VALUES (:key, CAST(:value AS JSONB), NULL, NOW())
+            VALUES (:key, :value, NULL, CURRENT_TIMESTAMP)
             ON CONFLICT (key) DO UPDATE
-            SET value = EXCLUDED.value, expires_at = NULL, updated_at = NOW()
+            SET value = EXCLUDED.value, expires_at = NULL, updated_at = CURRENT_TIMESTAMP
             """
         ),
         {"key": f"trade_profile:{int(telegram_user_id)}", "value": payload},
@@ -353,10 +463,11 @@ def format_trade_profile_options(current: str = "all") -> str:
         "day": "Day Trader: 5m-1h, same-day targets",
         "swing": "Swing Trader: 4h/1d, multi-day targets",
         "position": "Position Trader: daily/weekly, multi-week targets",
+        "flip": "Account Flipper: 15m-4h, 3R+ targets, hours to 2 days (fewer, higher-risk setups)",
         "all": "All: receive any matching high-quality profile",
     }
     lines = ["Trading Profile", "", f"Current: {current.upper()}", ""]
     lines.extend(f"- {name}: {desc}" for name, desc in labels.items())
     lines.append("")
-    lines.append("Use /profile scalp, /profile day, /profile swing, /profile position, or /profile all.")
+    lines.append("Use /profile scalp, /profile day, /profile swing, /profile position, /profile flip, or /profile all.")
     return "\n".join(lines)

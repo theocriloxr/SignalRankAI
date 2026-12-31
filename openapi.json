@@ -165,6 +165,209 @@
         ]
       }
     },
+    "/api/v1/platform/public/track-record": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Public Track Record",
+        "description": "Live record of delivered signals, misses included; no login needed (9 Nov 2026).",
+        "operationId": "public_track_record_api_v1_platform_public_track_record_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Public Track Record Api V1 Platform Public Track Record Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/trade-ideas": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Trade Idea History",
+        "description": "The user's analysed ideas, how each ended, and their hit rate.",
+        "operationId": "trade_idea_history_api_v1_platform_trade_ideas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Trade Idea History Api V1 Platform Trade Ideas Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Trade Idea Analyse",
+        "description": "Analyse a trade the user plans to take, save it and track how it ends (10 Nov 2026).",
+        "operationId": "trade_idea_analyse_api_v1_platform_trade_ideas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeIdeaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Trade Idea Analyse Api V1 Platform Trade Ideas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/learning/lessons": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Learning Lessons",
+        "description": "What the bot has learned from every resolved trade (ml/trade_review.py).",
+        "operationId": "learning_lessons_api_v1_platform_learning_lessons_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Learning Lessons Api V1 Platform Learning Lessons Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/signals/{signal_id}/review": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Signal Review",
+        "description": "Why this signal worked or failed, what helped, what hurt, and what to change.",
+        "operationId": "signal_review_api_v1_platform_signals__signal_id__review_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "signal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Signal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Signal Review Api V1 Platform Signals  Signal Id  Review Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/public/daily-top": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Public Daily Top",
+        "description": "Top three delivered signals per asset class in the last 24h, no levels (10 Nov 2026).",
+        "operationId": "public_daily_top_api_v1_platform_public_daily_top_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Public Daily Top Api V1 Platform Public Daily Top Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/platform/capabilities": {
       "get": {
         "tags": [
@@ -301,6 +504,88 @@
         ]
       }
     },
+    "/api/v1/platform/operator/request-identity": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Request Identity",
+        "description": "Owner check after deployment: which client address the server derived, and from where.\n\nEchoes only the caller's own request. Open it in a browser and compare\n``client_ip`` with your public address; a forged X-Forwarded-For must not change it.",
+        "operationId": "operator_request_identity_api_v1_platform_operator_request_identity_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operator Request Identity Api V1 Platform Operator Request Identity Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/operator/ai-spend": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Ai Spend",
+        "description": "Estimated OpenAI/Gemini spend by provider, workload, model and user, with budgets and alerts.",
+        "operationId": "operator_ai_spend_api_v1_platform_operator_ai_spend_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Ai Spend Api V1 Platform Operator Ai Spend Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/platform/operator/kill-switch": {
       "post": {
         "tags": [
@@ -347,6 +632,194 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/platform/operator/kill-switch/scoped": {
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Scoped Kill Switch",
+        "description": "Engage or release one strategy, instrument or asset-class execution switch.",
+        "operationId": "operator_scoped_kill_switch_api_v1_platform_operator_kill_switch_scoped_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorScopedKillSwitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operator Scoped Kill Switch Api V1 Platform Operator Kill Switch Scoped Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/operator/account-merges": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Account Merges",
+        "description": "Telegram/web merges waiting for review (owners and admins).",
+        "operationId": "operator_account_merges_api_v1_platform_operator_account_merges_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operator Account Merges Api V1 Platform Operator Account Merges Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/operator/account-merges/{merge_id}": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Account Merge Preview",
+        "description": "Read-only preview of what a merge would move, keep and never move.",
+        "operationId": "operator_account_merge_preview_api_v1_platform_operator_account_merges__merge_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "merge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merge Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Account Merge Preview Api V1 Platform Operator Account Merges  Merge Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/operator/account-merges/{merge_id}/apply": {
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Account Merge Apply",
+        "description": "Complete a reviewed merge; owner only, confirmed, recent sign-in, single transaction.",
+        "operationId": "operator_account_merge_apply_api_v1_platform_operator_account_merges__merge_id__apply_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "merge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merge Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAccountMergeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Account Merge Apply Api V1 Platform Operator Account Merges  Merge Id  Apply Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/platform/operator/maintenance": {
@@ -567,6 +1040,157 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/platform/operator/research": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Research",
+        "operationId": "operator_research_api_v1_platform_operator_research_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Research Api V1 Platform Operator Research Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/operator/health-baseline": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Health Baseline",
+        "operationId": "operator_health_baseline_api_v1_platform_operator_health_baseline_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Health Baseline Api V1 Platform Operator Health Baseline Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Operator Approve Health Baseline",
+        "operationId": "operator_approve_health_baseline_api_v1_platform_operator_health_baseline_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorHealthBaselineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Operator Approve Health Baseline Api V1 Platform Operator Health Baseline Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/platform/operator/business": {
@@ -1010,6 +1634,51 @@
         ]
       }
     },
+    "/api/v1/platform/auth/logout-mobile": {
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Logout Mobile",
+        "operationId": "logout_mobile_api_v1_platform_auth_logout_mobile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileLogoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Logout Mobile Api V1 Platform Auth Logout Mobile Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/platform/me": {
       "get": {
         "tags": [
@@ -1291,6 +1960,67 @@
         }
       }
     },
+    "/api/v1/platform/signals/{signal_id}/candles": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Signal Live Candles",
+        "description": "Candles newer than ``after_ms`` for a delivered signal's chart, plus its live state.\n\nOwner request, 8 Nov 2026: show the candles of a signal flowing in real time.\nRead only; the same delivery proof as the detail view authorizes it. The bar\nstill forming is included (its close moves as new prices arrive).",
+        "operationId": "signal_live_candles_api_v1_platform_signals__signal_id__candles_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "signal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Signal Id"
+            }
+          },
+          {
+            "name": "after_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "After Ms"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Signal Live Candles Api V1 Platform Signals  Signal Id  Candles Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/platform/signals/{signal_id}/execute": {
       "post": {
         "tags": [
@@ -1357,7 +2087,7 @@
           "platform"
         ],
         "summary": "Submit Signal Feedback",
-        "description": "Persist delivery-scoped signal feedback in the canonical account ledger.",
+        "description": "Persist delivery-scoped signal feedback in the canonical account ledger.\n\nTelegram /feedback records through the same service, so both channels\naccept only signals the person received and write the same event.",
         "operationId": "submit_signal_feedback_api_v1_platform_signals__signal_id__feedback_post",
         "security": [
           {
@@ -2175,6 +2905,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/push/vapid-public-key": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Web Push Public Key",
+        "description": "The server's Web Push (VAPID) public key, for the browser's push subscription.",
+        "operationId": "web_push_public_key_api_v1_platform_push_vapid_public_key_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Web Push Public Key Api V1 Platform Push Vapid Public Key Get"
                 }
               }
             }
@@ -3053,6 +3812,84 @@
         ]
       }
     },
+    "/api/v1/platform/account/export": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Export Account Data",
+        "description": "Return a machine-readable copy of the caller's own account data.\n\nEach section reuses the same owner-scoped read used by its screen, so the\nexport can never include another user's records. Plan-gated sections the\ncaller cannot read are reported as unavailable rather than silently empty.",
+        "operationId": "export_account_data_api_v1_platform_account_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Export Account Data Api V1 Platform Account Export Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/account/deletion-request": {
+      "post": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Request Account Deletion",
+        "description": "Open an audited deletion review; nothing is deleted by this call.",
+        "operationId": "request_account_deletion_api_v1_platform_account_deletion_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Request Account Deletion Api V1 Platform Account Deletion Request Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/auth/mfa/complete": {
       "post": {
         "tags": [
@@ -3848,6 +4685,35 @@
         }
       }
     },
+    "/api/v1/platform/setup-records": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Setup Records",
+        "description": "Each setup's measured record and what it allows (owner request, 8 Nov 2026).\n\nA setup (strategy x timeframe x direction) may signal only while the lower\nbound of its TP1 rate beats the break-even of the plan it publishes,\n``1 / (1 + f1 x RR_TP1)``. Solving for RR gives the smallest TP1 reward/risk\nthe record supports; a setup with no record supports none. Read only; the\nsame 60-day snapshot the engine uses.",
+        "operationId": "setup_records_api_v1_platform_setup_records_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Setup Records Api V1 Platform Setup Records Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/platform/broker/risk-presets": {
       "get": {
         "tags": [
@@ -4290,6 +5156,205 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Update Broker Account Policy Api V1 Platform Broker Connections  Connection Id  Policy Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/broker/prop-presets": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Broker Prop Presets",
+        "description": "Published prop-firm rule presets (core/prop_rules.py) with their source and check date.",
+        "operationId": "broker_prop_presets_api_v1_platform_broker_prop_presets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Broker Prop Presets Api V1 Platform Broker Prop Presets Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/platform/broker/connections/{connection_id}/prop-preset": {
+      "put": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Apply Broker Prop Preset",
+        "description": "Configure a PROP account from a firm preset. Execution stays disabled until certification.",
+        "operationId": "apply_broker_prop_preset_api_v1_platform_broker_connections__connection_id__prop_preset_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connection Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropPresetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Apply Broker Prop Preset Api V1 Platform Broker Connections  Connection Id  Prop Preset Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/broker/connections/{connection_id}/prop-dashboard": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Broker Prop Dashboard",
+        "description": "Limit usage, trading days and target progress from the account's own policy and ledger.",
+        "operationId": "broker_prop_dashboard_api_v1_platform_broker_connections__connection_id__prop_dashboard_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connection Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Broker Prop Dashboard Api V1 Platform Broker Connections  Connection Id  Prop Dashboard Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/broker/connections/{connection_id}/prop-objectives": {
+      "put": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Update Broker Prop Objectives",
+        "description": "Display-only objectives from the firm's rules; the risk policy and certification are untouched.",
+        "operationId": "update_broker_prop_objectives_api_v1_platform_broker_connections__connection_id__prop_objectives_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connection Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropObjectivesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Broker Prop Objectives Api V1 Platform Broker Connections  Connection Id  Prop Objectives Put"
                 }
               }
             }
@@ -5959,48 +7024,10 @@
         }
       }
     },
-    "/readyz": {
-      "get": {
-        "summary": "Health",
-        "description": "Liveness + readiness probe.\n\nRailway healthcheck - should return quickly even if DB is slow/unavailable.\nUses a deadline to avoid blocking Railway's healthcheck.",
-        "operationId": "health_readyz_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/ready": {
-      "get": {
-        "summary": "Health",
-        "description": "Liveness + readiness probe.\n\nRailway healthcheck - should return quickly even if DB is slow/unavailable.\nUses a deadline to avoid blocking Railway's healthcheck.",
-        "operationId": "health_ready_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/healthz": {
       "get": {
         "summary": "Health",
-        "description": "Liveness + readiness probe.\n\nRailway healthcheck - should return quickly even if DB is slow/unavailable.\nUses a deadline to avoid blocking Railway's healthcheck.",
+        "description": "Process liveness only. Never perform database/provider work here.",
         "operationId": "health_healthz_get",
         "responses": {
           "200": {
@@ -6019,7 +7046,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "Liveness + readiness probe.\n\nRailway healthcheck - should return quickly even if DB is slow/unavailable.\nUses a deadline to avoid blocking Railway's healthcheck.",
+        "description": "Process liveness only. Never perform database/provider work here.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -6028,6 +7055,63 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness",
+        "description": "Bounded dependency readiness for traffic admission.\n\nReadiness is deliberately distinct from liveness: a process can stay alive\nfor diagnostics while refusing trading/API traffic when its durable state\ndependencies are unavailable.",
+        "operationId": "readiness_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Readiness",
+        "description": "Bounded dependency readiness for traffic admission.\n\nReadiness is deliberately distinct from liveness: a process can stay alive\nfor diagnostics while refusing trading/API traffic when its durable state\ndependencies are unavailable.",
+        "operationId": "readiness_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "summary": "Version",
+        "description": "Immutable release provenance exposed without secrets.",
+        "operationId": "version_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
                 }
               }
             }
@@ -6778,6 +7862,33 @@
         ],
         "title": "AIAnalyzeRequest"
       },
+      "AccountDeletionRequest": {
+        "properties": {
+          "confirm_phrase": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Confirm Phrase"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirm_phrase"
+        ],
+        "title": "AccountDeletionRequest"
+      },
       "AccountFreezeRequest": {
         "properties": {
           "frozen": {
@@ -7070,6 +8181,11 @@
             "pattern": "^NGN$",
             "title": "Currency",
             "default": "NGN"
+          },
+          "recurring_acknowledged": {
+            "type": "boolean",
+            "title": "Recurring Acknowledged",
+            "default": false
           }
         },
         "type": "object",
@@ -7136,7 +8252,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^(auto|mt4|mt5|bybit)$"
+                "pattern": "^(auto|mt4|mt5|bybit|binance)$"
               },
               {
                 "type": "null"
@@ -7225,21 +8341,11 @@
           "uptime": {
             "type": "number",
             "title": "Uptime"
-          },
-          "signals_active": {
-            "type": "integer",
-            "title": "Signals Active"
-          },
-          "cache_hit_rate": {
-            "type": "number",
-            "title": "Cache Hit Rate"
           }
         },
         "type": "object",
         "required": [
-          "uptime",
-          "signals_active",
-          "cache_hit_rate"
+          "uptime"
         ],
         "title": "HealthResponse"
       },
@@ -7628,6 +8734,21 @@
         ],
         "title": "MetricsResponse"
       },
+      "MobileLogoutRequest": {
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 20,
+            "title": "Refresh Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "title": "MobileLogoutRequest"
+      },
       "NotificationPreferenceRequest": {
         "properties": {
           "telegram_enabled": {
@@ -7725,6 +8846,26 @@
         "type": "object",
         "title": "NotificationPreferenceRequest"
       },
+      "OperatorAccountMergeRequest": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          },
+          "confirm_merge_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Confirm Merge Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirm_merge_id"
+        ],
+        "title": "OperatorAccountMergeRequest"
+      },
       "OperatorAdaptiveRequest": {
         "properties": {
           "action": {
@@ -7813,6 +8954,38 @@
         },
         "type": "object",
         "title": "OperatorForceSignalRequest"
+      },
+      "OperatorHealthBaselineRequest": {
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Profile Id"
+          },
+          "profile_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Profile Version"
+          },
+          "conditions": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Conditions"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_id",
+          "profile_version",
+          "conditions"
+        ],
+        "title": "OperatorHealthBaselineRequest"
       },
       "OperatorKillSwitchRequest": {
         "properties": {
@@ -7907,6 +9080,55 @@
         },
         "type": "object",
         "title": "OperatorReplayRequest"
+      },
+      "OperatorScopedKillSwitchRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "pattern": "^(status|on|off)$",
+            "title": "Action"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(strategy|instrument|asset_class)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "OperatorScopedKillSwitchRequest"
       },
       "OrganizationCreateRequest": {
         "properties": {
@@ -8119,7 +9341,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^(?i:tp1|tp2|tp3)$"
+                "pattern": "^(?i:tp1|tp2|tp3|plan)$"
               },
               {
                 "type": "null"
@@ -8399,6 +9621,58 @@
         "type": "object",
         "title": "ProfileUpdateRequest"
       },
+      "PropObjectivesRequest": {
+        "properties": {
+          "starting_balance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting Balance"
+          },
+          "profit_target_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Target Pct"
+          },
+          "min_trading_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Trading Days"
+          }
+        },
+        "type": "object",
+        "title": "PropObjectivesRequest"
+      },
       "PropPolicyCertificationRequest": {
         "properties": {
           "confirm": {
@@ -8425,17 +9699,110 @@
         ],
         "title": "PropPolicyCertificationRequest"
       },
+      "PropPresetRequest": {
+        "properties": {
+          "preset": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Preset"
+          },
+          "initial_balance": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Initial Balance"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "funded": {
+            "type": "boolean",
+            "title": "Funded",
+            "default": false
+          },
+          "safety_buffer_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.05,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Safety Buffer Pct",
+            "default": "0.005"
+          },
+          "max_risk_per_trade_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.02,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Max Risk Per Trade Pct",
+            "default": "0.005"
+          },
+          "max_open_positions": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Open Positions",
+            "default": 3
+          },
+          "reset_timezone": {
+            "type": "string",
+            "title": "Reset Timezone",
+            "default": "UTC"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "preset",
+          "initial_balance"
+        ],
+        "title": "PropPresetRequest"
+      },
       "PushDeviceRequest": {
         "properties": {
           "provider": {
             "type": "string",
-            "pattern": "^(expo|fcm|apns)$",
+            "pattern": "^(expo|fcm|apns|webpush)$",
             "title": "Provider",
             "default": "expo"
           },
           "push_token": {
             "type": "string",
-            "maxLength": 512,
+            "maxLength": 2048,
             "minLength": 10,
             "title": "Push Token"
           },
@@ -8475,6 +9842,27 @@
           "platform"
         ],
         "title": "PushDeviceRequest"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessResponse"
       },
       "RefreshRequest": {
         "properties": {
@@ -8548,6 +9936,26 @@
               }
             ],
             "title": "Display Name"
+          },
+          "platform_terms_accepted": {
+            "type": "boolean",
+            "title": "Platform Terms Accepted",
+            "default": false
+          },
+          "privacy_acknowledged": {
+            "type": "boolean",
+            "title": "Privacy Acknowledged",
+            "default": false
+          },
+          "age_eligibility_confirmed": {
+            "type": "boolean",
+            "title": "Age Eligibility Confirmed",
+            "default": false
+          },
+          "marketing_consent": {
+            "type": "boolean",
+            "title": "Marketing Consent",
+            "default": false
           },
           "client_type": {
             "type": "string",
@@ -8725,7 +10133,7 @@
           },
           "provider": {
             "type": "string",
-            "pattern": "^(mt4|mt5|bybit)$",
+            "pattern": "^(mt4|mt5|bybit|binance)$",
             "title": "Provider",
             "default": "mt5"
           },
@@ -8898,6 +10306,26 @@
             "minLength": 10,
             "title": "Password"
           },
+          "platform_terms_accepted": {
+            "type": "boolean",
+            "title": "Platform Terms Accepted",
+            "default": false
+          },
+          "privacy_acknowledged": {
+            "type": "boolean",
+            "title": "Privacy Acknowledged",
+            "default": false
+          },
+          "age_eligibility_confirmed": {
+            "type": "boolean",
+            "title": "Age Eligibility Confirmed",
+            "default": false
+          },
+          "marketing_consent": {
+            "type": "boolean",
+            "title": "Marketing Consent",
+            "default": false
+          },
           "client_type": {
             "type": "string",
             "pattern": "^(web|mobile|pwa)$",
@@ -9041,6 +10469,62 @@
         ],
         "title": "TokenRequest"
       },
+      "TradeIdeaRequest": {
+        "properties": {
+          "asset": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 2,
+            "title": "Asset"
+          },
+          "direction": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 3,
+            "title": "Direction"
+          },
+          "entry": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Entry"
+          },
+          "stop_loss": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Stop Loss"
+          },
+          "take_profit": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Take Profit"
+          },
+          "timeframe": {
+            "type": "string",
+            "maxLength": 4,
+            "title": "Timeframe",
+            "default": "1h"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset",
+          "direction",
+          "entry",
+          "stop_loss",
+          "take_profit"
+        ],
+        "title": "TradeIdeaRequest"
+      },
       "TradingAccountPolicyUpdateRequest": {
         "properties": {
           "confirm": {
@@ -9079,7 +10563,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Risk Per Trade Pct",
@@ -9093,7 +10578,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Daily Loss Pct",
@@ -9107,7 +10593,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Weekly Loss Pct",
@@ -9121,7 +10608,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Total Drawdown Pct",
@@ -9142,7 +10630,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Leverage",
@@ -9156,7 +10645,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Spread Bps",
@@ -9170,7 +10660,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Max Slippage Bps",
@@ -9184,7 +10675,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Min Confidence",
@@ -9198,7 +10690,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Min Expected Rr",
@@ -9212,7 +10705,8 @@
                 "minimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               }
             ],
             "title": "Safety Buffer Pct",
@@ -9226,7 +10720,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9242,7 +10737,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9258,7 +10754,8 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
@@ -9692,6 +11189,49 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VersionResponse": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "git_sha": {
+            "type": "string",
+            "title": "Git Sha"
+          },
+          "git_branch": {
+            "type": "string",
+            "title": "Git Branch"
+          },
+          "build_id": {
+            "type": "string",
+            "title": "Build Id"
+          },
+          "build_timestamp": {
+            "type": "string",
+            "title": "Build Timestamp"
+          },
+          "image_digest": {
+            "type": "string",
+            "title": "Image Digest"
+          },
+          "schema_head": {
+            "type": "string",
+            "title": "Schema Head"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "git_sha",
+          "git_branch",
+          "build_id",
+          "build_timestamp",
+          "image_digest",
+          "schema_head"
+        ],
+        "title": "VersionResponse"
       },
       "WatchlistCreateRequest": {
         "properties": {

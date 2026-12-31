@@ -4,14 +4,15 @@ Intraday data is classified as delayed/historical evidence unless the account
 and endpoint certification prove otherwise.  The adapter never labels it as an
 execution quote.
 """
+
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
 import os
 from typing import Any, Dict, List
 
+from core.market_catalog import looks_like_pair
 from services.asset_mapper import classify_asset
 from utils.async_runner import run_sync
 from utils import httpx_client
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 def _ticker(symbol: str) -> str:
     raw = str(symbol or "").upper().strip().replace("/", "").replace("_", "").replace("-", "")
     kind = str(classify_asset(raw)).lower()
-    if kind in {"fx", "forex"} or (len(raw) == 6 and raw[:3].isalpha() and raw[3:].isalpha()):
+    if kind in {"fx", "forex"} or looks_like_pair(raw):
         return f"{raw}.FOREX"
     if kind == "crypto" or raw.endswith(("USDT", "USDC")) or raw.startswith(("BTC", "ETH")):
         base = raw.removesuffix("USDT").removesuffix("USDC").removesuffix("USD")
@@ -36,7 +37,9 @@ def _interval(timeframe: str) -> str | None:
     return {"1m": "1m", "5m": "5m", "1h": "1h"}.get(str(timeframe or "").lower())
 
 
-async def _async_get_candles(symbol: str, timeframe: str, limit: int = 200, timeout: float = 10.0) -> List[Dict[str, Any]]:
+async def _async_get_candles(
+    symbol: str, timeframe: str, limit: int = 200, timeout: float = 10.0
+) -> List[Dict[str, Any]]:
     token = str(os.getenv("EODHD_API_KEY") or os.getenv("EODHD_API_TOKEN") or "").strip()
     if not token:
         return []

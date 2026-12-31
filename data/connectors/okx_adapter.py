@@ -36,7 +36,10 @@ def _map_timeframe(timeframe: str) -> str:
         "15m": "15m",
         "1h": "1H",
         "4h": "4H",
-        "1d": "1D",
+        # "1D" opens at 16:00 UTC (Hong Kong midnight); "1Dutc" opens at 00:00 UTC
+        # like every other provider.  Measured 14 Dec 2026: OKX's newest 1D bar
+        # started 8 h before Coinbase's and Binance's for the same day.
+        "1d": "1Dutc",
     }.get((timeframe or "").strip().lower(), "1H")
 
 

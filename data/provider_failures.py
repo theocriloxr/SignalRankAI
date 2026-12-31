@@ -5,6 +5,7 @@ strings so routing, circuit breakers, retry policy and operator tooling can
 classify outcomes deterministically. This module is the single taxonomy used
 across adapters; it deliberately matches the V2.0 programme section 8 list.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -46,35 +47,42 @@ class ProviderFailureReason(str, Enum):
 
 
 #: Failures that must never be retried automatically.
-PERMANENT_REASONS: frozenset[ProviderFailureReason] = frozenset({
-    ProviderFailureReason.UNSUPPORTED_CAPABILITY,
-    ProviderFailureReason.PERMISSION_FAILURE,
-    ProviderFailureReason.INVALID_INSTRUMENT,
-    ProviderFailureReason.UNSUPPORTED_SYMBOL,
-    ProviderFailureReason.INVALID_SYMBOL_MAPPING,
-    ProviderFailureReason.MALFORMED_PAYLOAD,
-    ProviderFailureReason.INVALID_PAYLOAD,
-    ProviderFailureReason.MINIMUM_SIZE_VIOLATION,
-    ProviderFailureReason.PRECISION_VIOLATION,
-    ProviderFailureReason.ORDER_REJECTED,
-    ProviderFailureReason.RECONCILIATION_REQUIRED,
-    ProviderFailureReason.LICENSING_RESTRICTED,
-    ProviderFailureReason.MISSING_CREDENTIALS,
-    ProviderFailureReason.HTTP_403,
-    ProviderFailureReason.HTTP_404,
-})
+PERMANENT_REASONS: frozenset[ProviderFailureReason] = frozenset(
+    {
+        ProviderFailureReason.UNSUPPORTED_CAPABILITY,
+        ProviderFailureReason.PERMISSION_FAILURE,
+        ProviderFailureReason.INVALID_INSTRUMENT,
+        ProviderFailureReason.UNSUPPORTED_SYMBOL,
+        ProviderFailureReason.INVALID_SYMBOL_MAPPING,
+        ProviderFailureReason.MALFORMED_PAYLOAD,
+        ProviderFailureReason.INVALID_PAYLOAD,
+        ProviderFailureReason.MINIMUM_SIZE_VIOLATION,
+        ProviderFailureReason.PRECISION_VIOLATION,
+        ProviderFailureReason.ORDER_REJECTED,
+        ProviderFailureReason.RECONCILIATION_REQUIRED,
+        ProviderFailureReason.LICENSING_RESTRICTED,
+        ProviderFailureReason.MISSING_CREDENTIALS,
+        ProviderFailureReason.HTTP_403,
+        ProviderFailureReason.HTTP_404,
+        # A jurisdiction/datacenter block does not clear on retry; it needs a
+        # different, entitled provider or deployment region.
+        ProviderFailureReason.REGION_RESTRICTED,
+    }
+)
 
 #: Failures that are safe and valuable to retry with backoff.
-RETRYABLE_REASONS: frozenset[ProviderFailureReason] = frozenset({
-    ProviderFailureReason.RATE_LIMITED,
-    ProviderFailureReason.PROVIDER_UNAVAILABLE,
-    ProviderFailureReason.PROVIDER_MAINTENANCE,
-    ProviderFailureReason.TIMEOUT,
-    ProviderFailureReason.PROVIDER_OUTAGE,
-    ProviderFailureReason.STALE_DATA,
-    ProviderFailureReason.SEQUENCE_GAP,
-    ProviderFailureReason.HTTP_429,
-})
+RETRYABLE_REASONS: frozenset[ProviderFailureReason] = frozenset(
+    {
+        ProviderFailureReason.RATE_LIMITED,
+        ProviderFailureReason.PROVIDER_UNAVAILABLE,
+        ProviderFailureReason.PROVIDER_MAINTENANCE,
+        ProviderFailureReason.TIMEOUT,
+        ProviderFailureReason.PROVIDER_OUTAGE,
+        ProviderFailureReason.STALE_DATA,
+        ProviderFailureReason.SEQUENCE_GAP,
+        ProviderFailureReason.HTTP_429,
+    }
+)
 
 #: HTTP status -> primary failure classification.
 HTTP_STATUS_REASONS: Mapping[int, ProviderFailureReason] = {
@@ -83,6 +91,8 @@ HTTP_STATUS_REASONS: Mapping[int, ProviderFailureReason] = {
     404: ProviderFailureReason.HTTP_404,
     409: ProviderFailureReason.PERMISSION_FAILURE,
     429: ProviderFailureReason.HTTP_429,
+    # "Unavailable For Legal Reasons": e.g. Binance refusing restricted regions.
+    451: ProviderFailureReason.REGION_RESTRICTED,
     500: ProviderFailureReason.PROVIDER_UNAVAILABLE,
     502: ProviderFailureReason.PROVIDER_OUTAGE,
     503: ProviderFailureReason.PROVIDER_MAINTENANCE,
@@ -132,9 +142,14 @@ def classify_failure(
     status_code: int | None = None,
     context: Mapping[str, Any] | None = None,
 ) -> ProviderFailure:
-    """Build a typed failure, inferring the reason from an HTTP status when present."""
+    """Build a typed failure, inferring the reason from an HTTP status when present.
+
+    An explicit, more specific reason supplied by the caller (for example a
+    REGION_RESTRICTED diagnosis from a 403 body) is never overwritten by the
+    generic status mapping.
+    """
     effective_reason = reason
-    if status_code is not None:
+    if status_code is not None and reason is ProviderFailureReason.UNKNOWN:
         effective_reason = classify_http_status(status_code)
     return ProviderFailure(
         provider=provider,

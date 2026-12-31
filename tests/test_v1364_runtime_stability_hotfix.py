@@ -80,8 +80,8 @@ def test_unconfigured_keyed_providers_do_not_consume_quote_budget(monkeypatch):
 
     from data.get_live_price import _get_providers_for_asset
 
-    assert _get_providers_for_asset("XAGUSD") == ["yahoo"]
-    assert _get_providers_for_asset("EURUSD") == ["yahoo"]
+    assert _get_providers_for_asset("XAGUSD") == ["tradingview", "yahoo"]
+    assert _get_providers_for_asset("EURUSD") == ["tradingview", "yahoo"]
 
 
 def test_production_readiness_exposes_fail_closed_provider_coverage():

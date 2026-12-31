@@ -23,11 +23,23 @@ def test_prometheus_metrics_text_contains_observations():
     assert "signalrank_http_request_seconds" in metrics_text
 
 
-def test_prometheus_endpoint_exposes_text_metrics():
+def test_prometheus_endpoint_is_hidden_without_the_scrape_token(monkeypatch):
     from web.app import app
 
     client = TestClient(app)
-    response = client.get("/metrics/prometheus")
+    monkeypatch.delenv("METRICS_SCRAPE_TOKEN", raising=False)
+    assert client.get("/metrics/prometheus").status_code == 404
+    monkeypatch.setenv("METRICS_SCRAPE_TOKEN", "s" * 32)
+    assert client.get("/metrics/prometheus").status_code == 404
+    assert client.get("/metrics/prometheus", headers={"Authorization": "Bearer wrong"}).status_code == 404
+
+
+def test_prometheus_endpoint_exposes_text_metrics(monkeypatch):
+    from web.app import app
+
+    monkeypatch.setenv("METRICS_SCRAPE_TOKEN", "s" * 32)
+    client = TestClient(app)
+    response = client.get("/metrics/prometheus", headers={"Authorization": "Bearer " + "s" * 32})
 
     assert response.status_code == 200
     assert "text/plain" in response.headers.get("content-type", "")

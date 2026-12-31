@@ -14,6 +14,7 @@ def run() -> None:
 
     uvicorn.run(
         "railway_main:app",
+        server_header=False,
         host=os.getenv("HOST", "0.0.0.0"),
         port=int(os.getenv("PORT", "8000")),
         log_level=os.getenv("UVICORN_LOG_LEVEL", "info"),

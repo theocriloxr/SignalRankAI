@@ -5,7 +5,9 @@ def test_openai_defaults_use_current_cost_tiered_models_and_local_fallback() -> 
     source = Path("services/openai_ai.py").read_text(encoding="utf-8")
     assert '"gpt-6-luna"' in source
     assert '"gpt-6-sol"' in source
-    assert 'AI_PROVIDER_ORDER") or "openai,gemini,local"' in source
+    # Claude joined the default chain on 8 Nov 2026 and became the default backend on 27 Dec 2026;
+    # with AI_BACKEND=openai the original OpenAI-first chain still applies.
+    assert '"claude,gemini,local" if _use_claude() else "openai,claude,gemini,local"' in source
     assert '"store": False' in source
     assert '"prompt_cache_key"' in source
     assert "OPENAI_SIGNAL_CACHE_TTL_SECONDS" in source
@@ -42,7 +44,7 @@ def test_ai_status_reports_cache_and_token_usage_without_key_material() -> None:
     block = source[start:end]
     assert 'status.get("cache")' in block
     assert 'status.get("usage_totals")' in block
-    assert "OpenAI tokens this process" in block
+    assert "tokens this process" in block
     assert "provider_status()" in block
     assert "_api_key()" not in block
     assert 'os.getenv("OPENAI_API_KEY")' not in block

@@ -36,6 +36,11 @@ def recovery_delivery_allowed(
     """
     if not bool((signal or {}).get("ml_recovery_mode")):
         return True
+    if str((signal or {}).get("ml_recovery_reason") or "") in {"ml_advisory_mode", "segment_evidence_override"}:
+        # Owner decision (2 Nov): with the ML model advisory these are the normal
+        # signal flow, delivered to every tier marked PAPER ONLY. Same for setups
+        # passed on their class's tracked evidence (owner, 21 Dec 2026).
+        return True
     mode = str(os.getenv("ML_RECOVERY_DELIVERY_AUDIENCE") or "owner_admin").strip().lower()
     if mode in {"all", "public"}:
         return True
@@ -110,21 +115,42 @@ class TierDeliveryManager:
         history so runtime memory usage stays low on constrained hosts.
         """
         import logging
+        from core.signal_quality_gate import meets_tier_score
+
         policy = get_entitlements(user_tier)
         min_score = policy.minimum_signal_score
-        if score < min_score:
+        if not meets_tier_score(score, min_score):
             if user_id is not None:
                 logging.debug(f"[delivery] User {user_id} ({policy.tier.value}) score {score} < {min_score}, not eligible.")
             return False
         
         return True
 
+    def asset_class_allowed(self, user_tier: str, signal: Dict) -> bool:
+        """Whether the tier's plan covers this signal's asset class (QA 21 Dec 2026).
+
+        The website already refused, e.g., stock signals for FREE (crypto and FX only), but
+        Telegram dispatch checked only the score, so paid classes reached free users there.
+        An unknown class is allowed, as on the website.
+        """
+        try:
+            from services.platform.signal_delivery import _normalized_asset_class
+
+            klass = _normalized_asset_class(dict(signal or {}))
+        except Exception:
+            return True
+        if not klass:
+            return True
+        return klass in set(get_entitlements(user_tier).allowed_asset_classes)
+
     async def should_send_signal_async(self, user_tier: str, score: float, user_id: Optional[str | int] = None, session=None) -> bool:
         """Async variant of should_send_signal for async contexts."""
         import logging
+        from core.signal_quality_gate import meets_tier_score
+
         policy = get_entitlements(user_tier)
         min_score = policy.minimum_signal_score
-        if score < min_score:
+        if not meets_tier_score(score, min_score):
             if user_id is not None:
                 logging.debug(f"[delivery] User {user_id} ({policy.tier.value}) score {score} < {min_score}, not eligible.")
             return False

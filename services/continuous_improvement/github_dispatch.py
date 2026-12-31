@@ -20,7 +20,7 @@ def eligible_refactor_recommendation(report: ReviewReport) -> dict[str, Any] | N
         targets = list(recommendation.proposed_change.get("target_paths") or [])
         if (
             recommendation.kind == RecommendationKind.CODE
-            and recommendation.provider in {"openai", "gemini"}
+            and recommendation.provider in {"openai", "gemini", "claude"}
             and recommendation.risk in {"low", "medium"}
             and targets
             and recommendation.evidence

@@ -57,9 +57,21 @@ def _fingerprint(signal: Mapping[str, Any]) -> str:
     safe = {
         key: signal.get(key)
         for key in (
-            "asset", "asset_class", "timeframe", "direction", "strategy_name",
-            "entry", "stop_loss", "take_profit", "targets", "score",
-            "confidence", "rr_ratio", "ml_probability", "regime", "session",
+            "asset",
+            "asset_class",
+            "timeframe",
+            "direction",
+            "strategy_name",
+            "entry",
+            "stop_loss",
+            "take_profit",
+            "targets",
+            "score",
+            "confidence",
+            "rr_ratio",
+            "ml_probability",
+            "regime",
+            "session",
         )
         if signal.get(key) is not None
     }
@@ -102,17 +114,21 @@ def _invalid_structure(signal: Mapping[str, Any]) -> bool:
     return direction not in {"long", "buy", "short", "sell"}
 
 
+# Claude joined on 8 Nov 2026 as the reviewer while OpenAI is unavailable.
+_EXTERNAL = ("openai", "claude", "gemini")
+
+
 def _provider_order() -> tuple[str, ...]:
     try:
         from services.openai_ai import provider_order
 
         return tuple(provider_order())
     except Exception:
-        raw = str(os.getenv("AI_PROVIDER_ORDER") or "openai,gemini,local")
+        raw = str(os.getenv("AI_PROVIDER_ORDER") or "openai,claude,gemini,local")
         order: list[str] = []
         for item in raw.split(","):
             value = item.strip().lower()
-            if value in {"openai", "gemini", "local"} and value not in order:
+            if value in {*_EXTERNAL, "local"} and value not in order:
                 order.append(value)
         if "local" not in order:
             order.append("local")
@@ -143,6 +159,18 @@ async def _review_gemini(
     return await review_signal_structured(signal, candles, news_sentiment)
 
 
+async def _review_claude(
+    signal: Mapping[str, Any],
+    candles: Sequence[Mapping[str, Any]] | None,
+    news_sentiment: float | None,
+) -> Mapping[str, Any]:
+    from services.claude_ai import claude_available, review_signal
+
+    if not claude_available():
+        return {"ok": False, "provider": "claude", "error": "not_available"}
+    return await review_signal(signal, candles, news_sentiment)
+
+
 async def _call_provider(
     provider: str,
     signal: Mapping[str, Any],
@@ -151,6 +179,8 @@ async def _call_provider(
 ) -> Mapping[str, Any]:
     if provider == "openai":
         return await _review_openai(signal, candles, news_sentiment)
+    if provider == "claude":
+        return await _review_claude(signal, candles, news_sentiment)
     if provider == "gemini":
         return await _review_gemini(signal, candles, news_sentiment)
     return {"ok": False, "provider": provider, "error": "local_fallback"}
@@ -198,9 +228,7 @@ def _consensus_result(results: list[dict[str, Any]]) -> dict[str, Any]:
         and disagreement <= max_disagreement
         and average_confidence >= min_confidence
     )
-    summary = " | ".join(
-        f"{row['provider']}:{row['score']:.1f}/10 {row['summary']}" for row in results
-    )[:900]
+    summary = " | ".join(f"{row['provider']}:{row['score']:.1f}/10 {row['summary']}" for row in results)[:900]
     return {
         "ok": True,
         "provider": "consensus",
@@ -209,16 +237,14 @@ def _consensus_result(results: list[dict[str, Any]]) -> dict[str, Any]:
             "approved": approved,
             "score": round(average_score, 3),
             "confidence": round(average_confidence, 4),
-            "risk_level": "high" if decision_disagreement or disagreement > max_disagreement else max(
+            "risk_level": "high"
+            if decision_disagreement or disagreement > max_disagreement
+            else max(
                 (str(row.get("risk_level") or "unknown") for row in results),
                 key=lambda value: {"critical": 4, "high": 3, "medium": 2, "low": 1}.get(value, 0),
             ),
             "summary": summary,
-            "veto_reasons": [
-                reason
-                for row in results
-                for reason in list(row.get("veto_reasons") or [])
-            ][:12],
+            "veto_reasons": [reason for row in results for reason in list(row.get("veto_reasons") or [])][:12],
             "provider_disagreement": round(disagreement, 4),
             "decision_disagreement": decision_disagreement,
         },
@@ -257,7 +283,7 @@ async def review_signal(
         }
 
     order = _provider_order()
-    external = [name for name in order if name in {"openai", "gemini"}]
+    external = [name for name in order if name in _EXTERNAL]
     mode = str(os.getenv("AI_SIGNAL_REVIEW_MODE") or "failover").strip().lower()
     if mode not in {"failover", "consensus"}:
         mode = "failover"
@@ -275,10 +301,19 @@ async def review_signal(
             for task in calls:
                 task.cancel()
         normalized: list[dict[str, Any]] = []
-        for item in raw_results:
-            if isinstance(item, Exception):
+        consensus_trace: list[dict[str, Any]] = []
+        for name, item in zip(external, raw_results):
+            if isinstance(item, BaseException):
+                consensus_trace.append({"provider": name, "ok": False, "error": type(item).__name__})
                 continue
             row = _normalize(item)
+            consensus_trace.append(
+                {
+                    "provider": name,
+                    "ok": row is not None,
+                    "error": None if row is not None else str(item.get("error") or "invalid_response")[:120],
+                }
+            )
             if row is not None:
                 normalized.append(row)
         require_two = _env_bool("AI_CONSENSUS_REQUIRE_TWO_PROVIDERS", False)
@@ -306,7 +341,12 @@ async def review_signal(
                 "usage": single["usage"],
                 "input_hash": single["input_hash"],
             }
-        return {"ok": False, "provider": "consensus", "error": "external_consensus_unavailable"}
+        return {
+            "ok": False,
+            "provider": "consensus",
+            "error": "external_consensus_unavailable",
+            "provider_trace": consensus_trace,
+        }
 
     provider_trace: list[dict[str, Any]] = []
     for provider in external:
@@ -362,11 +402,19 @@ async def _call_direction_provider(
 ) -> dict[str, Any]:
     if provider == "openai":
         from services.openai_ai import choose_direction, openai_available
+
         if not openai_available():
             return {"ok": False, "provider": "openai", "error": "not_available"}
         return dict(await choose_direction(asset, timeframe, long_candidates, short_candidates))
+    if provider == "claude":
+        from services.claude_ai import choose_direction as claude_choose_direction, claude_available
+
+        if not claude_available():
+            return {"ok": False, "provider": "claude", "error": "not_available"}
+        return dict(await claude_choose_direction(asset, timeframe, long_candidates, short_candidates))
     if provider == "gemini":
         from services.gemini_ml import choose_direction_structured, gemini_available
+
         if not gemini_available():
             return {"ok": False, "provider": "gemini", "error": "not_available"}
         return dict(
@@ -408,7 +456,7 @@ async def choose_direction(
     short_candidates: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
     """Provider-neutral conflict arbitration with conservative disagreement handling."""
-    providers = [name for name in _provider_order() if name in {"openai", "gemini"}]
+    providers = [name for name in _provider_order() if name in _EXTERNAL]
     mode = str(os.getenv("AI_DIRECTION_MODE") or "failover").strip().lower()
     min_confidence = _env_float(
         "AI_INLINE_MIN_CONFIDENCE",
@@ -447,10 +495,7 @@ async def choose_direction(
             for normalized in [_normalize_direction_result(item)]
             if normalized is not None
         ]
-        decisive = [
-            row for row in rows
-            if row["winner"] in {"long", "short"} and row["confidence"] >= min_confidence
-        ]
+        decisive = [row for row in rows if row["winner"] in {"long", "short"} and row["confidence"] >= min_confidence]
         if len(decisive) >= 2:
             winners = {row["winner"] for row in decisive}
             if len(winners) == 1:

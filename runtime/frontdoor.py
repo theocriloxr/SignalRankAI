@@ -14,6 +14,7 @@ def run() -> None:
     os.environ["RUN_WORKER_LOOP"] = "0"
     uvicorn.run(
         "railway_main:app",
+        server_header=False,
         host=os.getenv("HOST", "0.0.0.0"),
         port=int(os.getenv("PORT", "8000")),
         workers=1,
