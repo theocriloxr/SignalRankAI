@@ -10675,11 +10675,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 537243,
+      "line_count": 537251,
       "path": "docs/release/requirements.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "d5f6c8e707ad455901d4aff0cbd29953c97dee4082752464b6b2f79f4cfc47e5",
-      "size_bytes": 25109290
+      "sha256": "6050dfeb9b477d7b1187249bb33e642e4149eb3e35e04a9dd15ab59d2d8194ed",
+      "size_bytes": 25109828
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -10694,15 +10694,15 @@
       "line_count": null,
       "path": "docs/release/requirements_universe.jsonl",
       "reason": "documentation/specification/evidence",
-      "sha256": "32056930873b779317617f963e71f7437cc18a9b930335b7fce1c1a77cb3ef12",
-      "size_bytes": 18634582
+      "sha256": "ee92660fbec18e22b961e5dc5a38140c3c05ac80e0affe56c999ff942a7d3101",
+      "size_bytes": 18634583
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
       "line_count": 67,
       "path": "docs/release/source_coverage.json",
       "reason": "documentation/specification/evidence",
-      "sha256": "a0e8ddc3118202ee350d828557408ef68769b099643274c7ef3e4e0cab132529",
+      "sha256": "26eb24dc81546e0af531c14d63853fd637b8f3104e5018db07166a46054cfc15",
       "size_bytes": 2986
     },
     {
@@ -10755,11 +10755,11 @@
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
-      "line_count": 58,
+      "line_count": 60,
       "path": "docs/research/ALL_ASSET_CLASSES_20261230.md",
       "reason": "documentation/specification/evidence",
-      "sha256": "22c94dc58a2145bc546f11750c538e0a2fd27ffc88b4d880e3e30d2e0e7761aa",
-      "size_bytes": 3168
+      "sha256": "0ead8b676d162e78528da94ba87fe48df946d79992a364e97f0816813c3e4d95",
+      "size_bytes": 3373
     },
     {
       "disposition": "DOCUMENTATION_ONLY",
@@ -13483,11 +13483,11 @@
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
-      "line_count": 322,
+      "line_count": 337,
       "path": "market/data_quality_certification.py",
       "reason": "production/build source",
-      "sha256": "983510886e09e93a21ff15401a63eb752c1bcf0a8bfec574be85df13aa58a807",
-      "size_bytes": 13829
+      "sha256": "f8c25f2e4e565aa8db150647a96d00be84e9c91f1dd76e2b06cff3f3ca01bcff",
+      "size_bytes": 14384
     },
     {
       "disposition": "PRESERVE_BEHAVIOUR",
@@ -20171,11 +20171,11 @@
     },
     {
       "disposition": "TEST_ONLY",
-      "line_count": 246,
+      "line_count": 256,
       "path": "tests/test_market_catalog_20261230.py",
       "reason": "automated test evidence",
-      "sha256": "d7ff42d5ee7997f0638b0cd7603b72326ed74e544623661c30794a4cf0c25ff6",
-      "size_bytes": 11193
+      "sha256": "23c0ddae164556cc3d6cd64091aff89447fba5320a5d314d254888f010581051",
+      "size_bytes": 11746
     },
     {
       "disposition": "TEST_ONLY",

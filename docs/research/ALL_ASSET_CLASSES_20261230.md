@@ -56,3 +56,5 @@ The new markets have no evidence of their own yet, so the evidence filter may re
 - The adaptive learning loop slept six hours when the database was busy for a moment.
 - One web-only account stopped the refresh of Telegram menus for everybody after it.
 - A quiet holiday week in the news calendar was reported as a failure of all providers.
+- Australia's index was refused on every chart while its market was open: Sydney opens at 23:00 UTC,
+  so its nights lie inside one UTC day and were read as missing data. The market's own day decides now.

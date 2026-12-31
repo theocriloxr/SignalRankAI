@@ -484,7 +484,7 @@
   "summary": {
     "documents": 414,
     "requirements_and_source_sections": 10169,
-    "source_clauses": 61449,
+    "source_clauses": 61451,
     "interfaces": {
       "ENDPOINT": 209,
       "API": 184,
@@ -3494,9 +3494,9 @@
     },
     {
       "path": "docs/research/ALL_ASSET_CLASSES_20261230.md",
-      "sha256_lf": "22c94dc58a2145bc546f11750c538e0a2fd27ffc88b4d880e3e30d2e0e7761aa",
+      "sha256_lf": "0ead8b676d162e78528da94ba87fe48df946d79992a364e97f0816813c3e4d95",
       "encoding": "utf-8-sig",
-      "line_count": 58,
+      "line_count": 60,
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "section_count": 5
     },
@@ -249735,10 +249735,10 @@
       "associated_commit": "c411ebbb67d35fdad91d1281b667a7ee8272dd38",
       "classification": "HISTORICAL_CONTEXT_REQUIRES_RECONCILIATION",
       "failure_reason": "CLAUSE_ACCEPTANCE_NOT_ESTABLISHED",
-      "source_sha256": "f4767590e630f516ae213f36a574076cf667214cd70540cb5adb15e875fb562d",
+      "source_sha256": "f28fac0b626941c46ea1f51eed383f42bddb49c77e0402cc923928524479697b",
       "line_start": 50,
-      "line_end": 58,
-      "text": "## Other faults fixed\n\n- TradingView's bid and ask stood still for over 40 seconds while its last price moved (NAS100 0.18%\n  away). The last price is used; bid and ask only while they surround it.\n- The record of each cycle's market list failed its own check in every cycle.\n- A chart with fewer than 200 bars has no 200-bar average; that empty value voided the whole learning input.\n- The adaptive learning loop slept six hours when the database was busy for a moment.\n- One web-only account stopped the refresh of Telegram menus for everybody after it.\n- A quiet holiday week in the news calendar was reported as a failure of all providers.",
+      "line_end": 60,
+      "text": "## Other faults fixed\n\n- TradingView's bid and ask stood still for over 40 seconds while its last price moved (NAS100 0.18%\n  away). The last price is used; bid and ask only while they surround it.\n- The record of each cycle's market list failed its own check in every cycle.\n- A chart with fewer than 200 bars has no 200-bar average; that empty value voided the whole learning input.\n- The adaptive learning loop slept six hours when the database was busy for a moment.\n- One web-only account stopped the refresh of Telegram menus for everybody after it.\n- A quiet holiday week in the news calendar was reported as a failure of all providers.\n- Australia's index was refused on every chart while its market was open: Sydney opens at 23:00 UTC,\n  so its nights lie inside one UTC day and were read as missing data. The market's own day decides now.",
       "clauses": [
         {
           "line": 50,
@@ -249771,6 +249771,14 @@
         {
           "line": 58,
           "text": "- A quiet holiday week in the news calendar was reported as a failure of all providers."
+        },
+        {
+          "line": 59,
+          "text": "- Australia's index was refused on every chart while its market was open: Sydney opens at 23:00 UTC,"
+        },
+        {
+          "line": 60,
+          "text": "  so its nights lie inside one UTC day and were read as missing data. The market's own day decides now."
         }
       ]
     },

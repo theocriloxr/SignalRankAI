@@ -79,6 +79,16 @@ def test_gap_counts_trading_time_only():
     assert _missing_bars(ms(28, 17), ms(29, 11), 3_600_000, "COFFEE") < 5  # not the whole night
 
 
+def test_sydney_nights_are_not_missing_data():
+    from market.data_quality_certification import _is_expected_closure
+    from core.asset_classes import AssetClass
+
+    ms = lambda *a: int(datetime(2026, 12, *a, tzinfo=UTC).timestamp() * 1000)  # noqa: E731
+    assert _is_expected_closure(ms(29, 5), ms(29, 23), AssetClass.INDEX, symbol="AUS200")
+    assert not _is_expected_closure(ms(28, 23), ms(29, 4), AssetClass.INDEX, symbol="AUS200")  # midday hole
+    assert not _is_expected_closure(ms(29, 15), ms(29, 19), AssetClass.EQUITY, symbol="AAPL")
+
+
 def test_cent_quoted_markets_state_pip_value_in_dollars():
     from engine.order_plan import pip_spec
 

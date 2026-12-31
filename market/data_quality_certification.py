@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Iterable, Mapping
 
 from core.asset_classes import AssetClass, canonical_asset_class
@@ -32,6 +32,17 @@ class MarketDataCertification:
 _SECONDS = {"1m": 60, "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400}
 
 
+def _home_zone(symbol: str | None) -> tzinfo:
+    try:
+        from zoneinfo import ZoneInfo
+
+        from core.asset_registry import resolve_asset_spec
+
+        return ZoneInfo(resolve_asset_spec(str(symbol)).timezone) if symbol else timezone.utc
+    except Exception:
+        return timezone.utc
+
+
 def _is_expected_closure(
     previous_ms: int,
     current_ms: int,
@@ -50,8 +61,12 @@ def _is_expected_closure(
         # One bar of tolerance, because feeds stamp the opening bar on the hour or on the open.
         missing = open_seconds_between(market, previous + timedelta(seconds=interval_seconds), current)
         return missing <= interval_seconds
-    if asset_class in {AssetClass.EQUITY, AssetClass.INDEX} and previous.date() != current.date():
-        return True
+    if asset_class in {AssetClass.EQUITY, AssetClass.INDEX}:
+        # The market's own day decides: Sydney opens at 23:00 UTC, so its nights lie inside one UTC
+        # day and AUS200 was refused on every chart (30 Dec 2026).
+        zone = _home_zone(symbol)
+        if previous.astimezone(zone).date() != current.astimezone(zone).date():
+            return True
     elapsed_hours = (current - previous).total_seconds() / 3600.0
 
     def _dates_between():
